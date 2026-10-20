@@ -1,0 +1,29 @@
+# Visual Studio
+.vs/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node.js
+node_modules/
+
+# Frontend build
+dist/
+
+# Hardhat
+blockchain/artifacts/
+blockchain/cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Database locali
+*.db
+*.sqlite3
+
+# File temporanei
+*.log

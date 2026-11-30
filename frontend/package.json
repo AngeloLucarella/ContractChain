@@ -10,8 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "viem": "^2.58.8",
+    "wagmi": "^3.7.11"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

@@ -1,0 +1,640 @@
+CONTRACTCHAIN — GUIDA COMPLETA DI INSTALLAZIONE
+====================================================================
+
+OBIETTIVO
+Configurare sul secondo PC lo stesso ambiente di sviluppo di ContractChain,
+partendo dal repository GitHub già inizializzato. Non ricreare i progetti
+React/Vite e Hardhat: sono già presenti nel repository.
+
+La procedura principale presuppone che il collega abbia pubblicato i file
+aggiornati package.json, package-lock.json (frontend e blockchain),
+backend/requirements.txt, backend/.env.example, compose.yaml e .gitignore.
+Chiedere l'URL reale e il branch/commit concordato prima di iniziare.
+Se alcuni file mancano, consultare l'appendice A prima di procedere.
+
+====================================================================
+1. PREREQUISITI
+====================================================================
+
+Installare, se non già presenti:
+
+- Git: https://git-scm.com/download/win
+- Python 3.13: https://www.python.org/downloads/windows/
+- Node.js: https://nodejs.org/en/download
+  Usare le stesse versioni di Node e npm del primo sviluppatore;
+  scegliere una versione supportata da Hardhat 3 e Vite.
+- Docker Desktop (include Docker Compose):
+  https://www.docker.com/products/docker-desktop/
+  Abilitare virtualizzazione/WSL 2, se richiesto dall'installazione.
+- MetaMask, estensione ufficiale del browser:
+  https://metamask.io/download/
+- Visual Studio o VS Code, a scelta.
+- Account GitHub con accesso alla repository ContractChain.
+
+Dopo le installazioni, chiudere e riaprire PowerShell. Avviare Docker
+Desktop e attendere che il motore Docker risulti operativo.
+
+Verificare:
+
+  git --version
+  py -3.13 --version
+  node --version
+  npm.cmd --version
+  docker --version
+  docker compose version
+  docker info
+
+Confrontare le versioni con il primo sviluppatore. Non installare
+Hardhat, Vite, TypeScript o Solidity globalmente. Le dipendenze del
+progetto saranno installate localmente nelle rispettive cartelle.
+I comandi npm.cmd/npx.cmd funzionano anche quando PowerShell blocca
+npm.ps1/npx.ps1; npm/npx possono essere usati se già funzionanti.
+
+====================================================================
+2. CLONARE LA REPOSITORY
+====================================================================
+
+Accettare l'invito GitHub. Aprire PowerShell nella cartella in cui si
+vuole salvare il progetto. Sostituire URL e nome cartella con quelli reali:
+
+  git clone "URL_REALE_REPOSITORY"
+  Set-Location "ContractChain"
+  git status
+  git remote -v
+  git branch --show-current
+
+Se il nome della cartella clonata è Code o un altro nome, usare quello.
+Se il setup è su un branch diverso, sostituire NOME_BRANCH con il nome:
+
+  git switch NOME_BRANCH
+
+Se il repository è già clonato, dalla sua root verificare git status;
+se non ci sono modifiche locali e si è sul branch concordato:
+
+  git pull --ff-only
+
+Non usare git reset --hard per risolvere eventuali conflitti.
+
+La root è la cartella che contiene frontend/, backend/, blockchain/ e
+ docs/. Tutti i blocchi seguenti iniziano dalla root salvo indicazione.
+
+====================================================================
+3. FRONTEND — REACT, TYPESCRIPT, VITE E WEB3
+====================================================================
+
+  Set-Location frontend
+  npm.cmd ci
+  npm.cmd ls react typescript vite wagmi viem @tanstack/react-query --depth=0
+  npm.cmd run build
+  Set-Location ..
+
+npm ci riproduce le versioni presenti nel package-lock.json e ricrea
+node_modules. Non usare npm install per aggiornare le librerie già
+bloccate nel lockfile. Non usare --force o --legacy-peer-deps per
+aggirare problemi di compatibilità.
+
+Ruolo delle librerie:
+- React, TypeScript, Vite: interfaccia web e sviluppo frontend.
+- wagmi: collegamento del wallet e hook React per Web3.
+- viem: comunicazione EVM e preparazione delle transazioni.
+- @tanstack/react-query: gestione delle query utilizzate da wagmi.
+
+Per ora il build può riguardare soltanto il template React. La UI
+ContractChain e il collegamento effettivo a MetaMask saranno implementati
+successivamente con WagmiProvider, QueryClientProvider e connector.
+
+====================================================================
+4. BACKEND — PYTHON, FASTAPI E DIPENDENZE
+====================================================================
+
+  Set-Location backend
+  py -3.13 -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install --upgrade pip
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  .\.venv\Scripts\python.exe -m pip check
+  .\.venv\Scripts\python.exe -c "import fastapi,pydantic,uvicorn,web3,eth_account,yaml,httpx,dotenv,pytest,sqlite3,hashlib,smtplib; print('Backend OK')"
+
+Se .venv esiste già ed è funzionante, saltare il comando di creazione.
+Non copiare la .venv del collega: contiene percorsi locali al suo PC.
+
+Attivazione facoltativa:
+
+  .\.venv\Scripts\Activate.ps1
+  python --version
+  python -m pip --version
+  deactivate
+
+Se PowerShell blocca Activate.ps1, non serve cambiare le politiche di
+sicurezza: usare direttamente .\.venv\Scripts\python.exe come sopra.
+
+Problema già riscontrato: Fatal error in launcher.
+Se pip install fallisce, usare python -m pip oppure il percorso esplicito
+all'interprete della venv. Se anche l'interprete della venv non funziona,
+chiudere i terminali che la usano e, solo dentro backend/, ricrearla:
+
+  Get-Location
+  py -3.13 --version
+  Remove-Item -Recurse -Force .venv
+  py -3.13 -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install --upgrade pip
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  .\.venv\Scripts\python.exe -m pip check
+
+Il comando Remove-Item deve eliminare soltanto la cartella .venv, non
+il codice sorgente. Se Python 3.13 non è installato, installarlo prima.
+
+Dipendenze previste nel requirements.txt:
+  fastapi, pydantic, uvicorn, web3, eth-account, PyYAML, httpx,
+  python-dotenv, python-multipart, pytest (e relative dipendenze).
+
+SQLite (sqlite3), hashlib/SHA-256, json, pathlib e smtplib sono già
+inclusi in Python. Non richiedono installazione separata.
+PyYAML serve a leggere YAML; la canonicalizzazione OpenAPI condivisa
+tra backend e Deployment Gate deve essere implementata nel progetto.
+
+  Set-Location ..
+
+====================================================================
+5. BLOCKCHAIN — HARDHAT 3, SOLIDITY E OPENZEPPELIN
+====================================================================
+
+  Set-Location blockchain
+  npm.cmd ci
+  npm.cmd ls hardhat viem @openzeppelin/contracts --depth=0
+  npx.cmd hardhat --version
+  npx.cmd hardhat build
+  npx.cmd hardhat test
+
+Hardhat è già configurato (template Node Test Runner + Viem).
+Non eseguire hardhat --init. OpenZeppelin supporta controllo accessi e
+verifica delle firme delle attestazioni; il compilatore Solidity viene
+gestito da Hardhat. Quando saranno aggiunti gli import OpenZeppelin,
+verificare la compatibilità dei pragma Solidity.
+
+Risultato osservato sul primo PC il 30/11/2026:
+- Hardhat 3.20.0, Zod 3.25.76.
+- Compilazione di 2 file Solidity con solc 0.8.34 (target Osaka).
+- 5 test superati: 3 Solidity e 2 Node.js.
+Questi sono i risultati del template di esempio, non una validazione
+funzionale dei futuri smart contract di ContractChain. Il risultato
+può cambiare se il team ha nel frattempo aggiornato il codice.
+
+5.1. Vulnerabilità npm audit (situazione osservata sul primo PC)
+
+  npm.cmd audit
+  npm.cmd ls zod
+
+Il report mostrava 12 segnalazioni high riconducibili a una vulnerabilità
+Zod relativa all'esaurimento della memoria durante la validazione di
+collezioni sovradimensionate. Il report indicava Zod <4.6.6:
+https://github.com/advisories/GHSA-mrhx-c7xc-m3w5
+
+Il dry-run proponeva aggiornamenti Hardhat 3.20.0 -> 3.23.0, senza
+risolvere la vulnerabilità. Hardhat 3.23.0 dichiarava Zod ^3.23.8,
+quindi non accettava automaticamente la major 4.
+
+Decisione del setup: mantenere il lockfile verificato, senza forzare
+aggiornamenti o downgrade. Non eseguire npm audit fix --force e non
+imporre Zod 4 tramite overrides. Il fix forzato proposto comportava
+il passaggio incompatibile a Hardhat 2.30.0.
+
+Per analizzare aggiornamenti senza applicarli:
+
+  npm.cmd audit fix --dry-run
+  npm.cmd outdated
+
+Un audit può terminare con codice non zero in presenza di vulnerabilità:
+non equivale a un fallimento della compilazione. Se il report è diverso,
+confrontarlo con il collega prima di modificare i file di dipendenza.
+La vulnerabilità resta aperta: usare Hardhat soltanto in locale, evitare
+input non fidati e riesaminare gli aggiornamenti compatibili prima di
+qualsiasi esposizione esterna. Non considerare i test una prova di sicurezza.
+
+5.2. Avviso install-scripts / esbuild
+
+Sul primo PC npm ha bloccato lo script postinstall di esbuild@0.28.2.
+La compilazione e i test sono comunque riusciti. Se compare lo stesso
+avviso, verificare prima il funzionamento del progetto.
+
+  npm.cmd explain esbuild
+  npm.cmd install-scripts ls
+
+Il secondo comando esiste nelle versioni npm che supportano tale policy.
+Non disabilitare globalmente i controlli degli script. Se un build
+fallisce per questo motivo, verificare il pacchetto e concordare con il
+collega un'eventuale autorizzazione puntuale dello script legittimo.
+Rieseguire build e test dopo ogni modifica alla configurazione.
+
+  Set-Location ..
+
+====================================================================
+6. DOCKER COMPOSE E MAILPIT
+====================================================================
+
+Avviare Docker Desktop. Dalla root (dove si trova compose.yaml):
+
+  docker compose config
+  docker compose up -d mailpit
+  docker compose ps
+  Start-Process "http://localhost:8025"
+
+Il file compose.yaml iniziale deve contenere il servizio mailpit.
+Esempio (il team può aver fissato un tag/digest al posto di latest):
+
+  services:
+    mailpit:
+      image: axllent/mailpit:latest
+      ports:
+        - "127.0.0.1:1025:1025"
+        - "127.0.0.1:8025:8025"
+
+SMTP: 127.0.0.1:1025 (backend eseguito direttamente su Windows).
+Web UI: http://localhost:8025.
+Quando il backend sarà containerizzato sulla stessa rete Compose,
+utilizzerà mailpit:1025, non localhost.
+
+Mailpit intercetta le email di prova senza recapitarle a destinatari reali
+nella configurazione standard. Test dalla root:
+
+  .\backend\.venv\Scripts\python.exe -c "import smtplib; s=smtplib.SMTP('127.0.0.1',1025); s.sendmail('notifier@example.test',['consumer@example.test'],'Subject: ContractChain test\r\n\r\nMailpit OK'); s.quit()"
+
+Aprire l'interfaccia web e controllare che il messaggio sia presente.
+Se il servizio non parte:
+
+  docker compose logs mailpit
+
+Verificare che Docker sia avviato e che le porte 1025 e 8025 siano libere.
+Non esporre Mailpit pubblicamente. Per arrestarlo:
+
+  docker compose stop mailpit
+
+Per ora non sono necessari Dockerfile dei componenti non implementati.
+
+====================================================================
+7. GITHUB REST API E REPOSITORY DELLE SPECIFICHE
+====================================================================
+
+Il repository del codice ContractChain è distinto dal repository
+condiviso delle specifiche (nome proposto: ContractChain-API-Specs).
+Il Consortium Git & Notifier utilizzerà HTTPX per pubblicare le nuove
+specifiche e aprire pull request tramite GitHub REST API.
+
+Il primo sviluppatore/proprietario dovrà creare il repository delle
+specifiche, se non esiste, con un commit iniziale sul branch main e
+concedere al collega l'accesso. Non creare due repository duplicate.
+
+Quando servirà provare l'integrazione, un account autorizzato deve
+configurare un token con accesso limitato al repository delle specifiche:
+GitHub > Settings > Developer settings > Personal access tokens >
+Fine-grained tokens. Selezionare il repository e impostare:
+- Contents: Read and write
+- Pull requests: Read and write
+- Metadata: Read (normalmente automatico)
+- Scadenza appropriata.
+
+La disponibilità dei permessi dipende dal proprietario e dalle regole
+GitHub. Se un collaboratore esterno non può creare il token adatto,
+concordare la configurazione con il proprietario. Non condividere token
+personali, né usare token con permessi più ampi del necessario.
+Non serve un ulteriore SDK Python per GitHub.
+
+====================================================================
+8. METAMASK — CONFIGURAZIONE DETTAGLIATA DEI WALLET DI TEST
+====================================================================
+
+MetaMask custodisce le chiavi e firma le transazioni delle organizzazioni.
+Wagmi e viem collegheranno React al wallet e alla blockchain locale.
+FastAPI non deve custodire le chiavi del provider o del consumer.
+Il Notary Engine avrà una chiave separata per firmare le attestazioni.
+
+8.1. Installare MetaMask
+
+Scaricare l'estensione da https://metamask.io/download/ e verificare
+che sia quella ufficiale. Creare un wallet dedicato allo sviluppo,
+preferibilmente in un profilo browser separato da eventuali wallet reali.
+Custodire privatamente la frase di recupero. Non occorrono fondi reali,
+acquisti di criptovalute o collegamenti a conti bancari.
+
+8.2. Avviare il nodo Hardhat
+
+Aprire un terminale dedicato dalla root:
+
+  Set-Location blockchain
+  npx.cmd hardhat node --hostname 127.0.0.1
+
+Lasciare il terminale aperto. La rete locale usa normalmente la porta
+8545. Hardhat mostra gli indirizzi e le chiavi private degli account
+di test (normalmente 20 account con ETH simulati).
+
+Da un secondo terminale PowerShell verificare il Chain ID:
+
+  Invoke-RestMethod -Uri http://127.0.0.1:8545 -Method Post -ContentType 'application/json' -Body '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}'
+
+Risposta tipica: result = 0x7a69, equivalente a 31337. Utilizzare il
+valore effettivo se il team ha modificato la configurazione.
+
+8.3. Aggiungere la rete locale in MetaMask
+
+Aprire l'estensione. Dal selettore delle reti o dalle impostazioni
+Networks/Reti scegliere Add network / Aggiungi rete, quindi l'opzione
+manuale per una rete personalizzata (il testo varia con la versione).
+
+  Network Name:       ContractChain Local
+  RPC URL:            http://127.0.0.1:8545
+  Chain ID:           31337 (se confermato al punto precedente)
+  Currency Symbol:    ETH
+  Block Explorer URL: lasciare vuoto
+
+Salvare e selezionare la rete ContractChain Local.
+Se MetaMask ha già una rete localhost con lo stesso Chain ID, verificare
+che usi lo stesso RPC e utilizzare quella invece di duplicarla.
+
+8.4. Importare i due account Hardhat
+
+Nel terminale Hardhat individuare Account #0 e Account #1. Ogni account
+ha un indirizzo pubblico e una riga Private Key. Non copiare le chiavi
+nel codice, nei file condivisi, negli screenshot o in GitHub.
+
+Nell'estensione MetaMask:
+1) Cliccare sul nome dell'account nella parte alta (es. Account 1).
+2) Nell'elenco degli account, cliccare Add wallet / Aggiungi portafoglio.
+3) Selezionare Import an account / Importa un account (non Import a wallet).
+4) Selezionare l'importazione mediante Private key, se richiesto.
+5) Incollare esclusivamente la chiave privata di TEST di Account #0.
+6) Confermare con Import e rinominare l'account API Provider.
+7) Ripetere per Account #1, rinominandolo API Consumer.
+
+Se l'interfaccia è diversa, consultare la guida ufficiale con schermate:
+https://support.metamask.io/managing-my-wallet/accounts-and-addresses/how-to-import-an-account/
+
+8.5. Verificare gli account
+
+Selezionare ContractChain Local. Passare da API Provider a API Consumer
+nel selettore e verificare che entrambi mostrino il saldo simulato
+(tipicamente 10.000 ETH per account nella configurazione standard).
+Confrontare gli indirizzi pubblici con quelli mostrati dal nodo Hardhat.
+Non è necessario effettuare una transazione per verificare il setup.
+
+Ruoli proposti per la demo (da confermare durante l'implementazione):
+  Account #0: API Provider — crea proposte.
+  Account #1: API Consumer — può esprimere opposizione.
+  Account #2: Notary Engine — firma attestazioni tecniche (solo backend).
+  Account #3: Administrator — deploy e amministrazione del Registry.
+
+Importare nel wallet di test solo #0 e #1. Il Registry e gli smart
+contract dovranno ancora attribuire e verificare i rispettivi ruoli;
+rinominare un account in MetaMask non assegna alcun permesso on-chain.
+
+ATTENZIONE: le chiavi Hardhat predefinite sono pubblicamente note.
+Usarle esclusivamente sulla rete di sviluppo; mai su Ethereum reale,
+mai con fondi reali. Non importare chiavi di wallet reali nel backend.
+La demo con queste chiavi non dimostra una custodia indipendente reale.
+
+8.6. Uso su due computer
+
+Ogni sviluppatore può avviare il proprio nodo locale. Anche con lo stesso
+Chain ID e gli stessi account, i due nodi sono blockchain indipendenti:
+le proposte, i contratti e lo stato non vengono sincronizzati tra i PC.
+Per la demo condivisa usare un unico nodo concordato, in ambiente
+controllato, senza rendere pubblico il nodo di sviluppo. Per ora ciascuno
+lavora sul proprio nodo. Un riavvio del nodo locale normalmente azzera
+lo stato: i contratti dovranno essere ridistribuiti quando necessario.
+
+====================================================================
+9. VARIABILI D'AMBIENTE E SEGRETI
+====================================================================
+
+Dalla root, creare la configurazione locale solo se non esiste:
+
+  if (-not (Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
+
+Contenuto previsto del template backend/.env.example:
+
+  BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545
+  CHAIN_ID=31337
+  GOVERNANCE_CONTRACT_ADDRESS=
+  REGISTRY_CONTRACT_ADDRESS=
+  NOTARY_PRIVATE_KEY=
+  GITHUB_OWNER=
+  GITHUB_REPO=ContractChain-API-Specs
+  GITHUB_TOKEN=
+  SMTP_HOST=127.0.0.1
+  SMTP_PORT=1025
+
+I nomi delle variabili sono proposti e dovranno coincidere con il codice.
+Lasciare vuoti indirizzi dei contratti e segreti fino a quando saranno
+necessari. Non copiare il .env privato del collega. La chiave privata
+Notary è una chiave di test distinta da quelle delle organizzazioni;
+non deve avere autorizzazioni per proporre o votare.
+Non inserire segreti nelle variabili VITE_ (visibili dal client).
+
+Verificare che .gitignore escluda almeno:
+
+  .vs/
+  node_modules/
+  .venv/
+  __pycache__/
+  .pytest_cache/
+  dist/
+  blockchain/artifacts/
+  blockchain/cache/
+  .env
+  .env.*
+  !.env.example
+  *.db
+  *.sqlite3
+
+Non ignorare package-lock.json, requirements.txt, compose.yaml o
+.env.example. Verificare:
+
+  git check-ignore backend/.env
+  git ls-files backend/.env
+  git status --short
+
+Il primo comando deve indicare backend/.env, il secondo non deve
+restituire file. Se .env è già tracciato, fermarsi e concordare la
+rimozione dal repository e la revoca/rotazione di eventuali segreti
+esposti. .gitignore non protegge retroattivamente file già committati.
+
+====================================================================
+10. VERIFICA FINALE E AVVIO DEI SERVIZI
+====================================================================
+
+Usare terminali distinti, partendo ogni volta dalla root.
+
+Terminale 1 — blockchain:
+  Set-Location blockchain
+  npx.cmd hardhat node --hostname 127.0.0.1
+  RPC: http://127.0.0.1:8545
+
+Terminale 2 — frontend:
+  Set-Location frontend
+  npm.cmd run dev
+  Aprire l'URL mostrato da Vite, normalmente http://localhost:5173.
+
+Terminale 3 — Mailpit:
+  docker compose up -d mailpit
+  docker compose ps
+  Start-Process "http://localhost:8025"
+
+Terminale 4 — backend:
+  Set-Location backend
+  .\.venv\Scripts\python.exe -m pip check
+  .\.venv\Scripts\python.exe -m pytest
+
+Se non sono ancora presenti test Python, pytest può terminare con
+codice 5 (no tests collected). Non è un errore di installazione.
+Quando esisterà app/main.py con app = FastAPI(), si potrà avviare:
+
+  .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+
+Swagger UI: http://127.0.0.1:8000/docs.
+Non eseguire Uvicorn prima che l'entry point sia disponibile, oppure
+adattare il comando alla struttura effettiva del backend.
+
+Per arrestare i processi frontend, Hardhat e backend: Ctrl+C nei
+rispettivi terminali. Per Mailpit, dalla root: docker compose stop mailpit.
+
+Checklist:
+[ ] GitHub e branch/commit corretti
+[ ] Node/npm e Python coerenti con il collega
+[ ] Frontend npm ci e build riusciti
+[ ] Backend pip check e import riusciti
+[ ] Blockchain build e test riusciti
+[ ] Avvisi npm esaminati, nessun aggiornamento forzato
+[ ] Mailpit attivo e ricezione email di prova verificata
+[ ] MetaMask: rete locale e due account di test verificati
+[ ] .env escluso da Git; nessun segreto pubblicato
+[ ] git status: nessuna modifica inattesa ai lockfile
+
+====================================================================
+11. TECNOLOGIE DI SUPPORTO E STRUTTURA ATTESA
+====================================================================
+
+OpenAPI: specifica utilizzata dal progetto, non software da installare.
+Custom Compatibility Checker, Notary Engine, Deployment Gate e Notifier:
+componenti da sviluppare, non dipendenze da scaricare.
+SQLite, SHA-256, SMTP: supportati dalla libreria standard Python.
+PlantUML: opzionale per chi deve renderizzare localmente i diagrammi.
+Installare Java e Graphviz se necessari e scaricare plantuml.jar:
+https://plantuml.com/command-line
+
+  java -version
+  dot -V
+  java -jar plantuml.jar -testdot
+  java -jar plantuml.jar -tsvg percorso/diagramma.puml
+
+ADR/Markdown: nessuna installazione obbligatoria.
+oasdiff: tecnologia opzionale, non installare in questa fase.
+
+Struttura attesa (file principali):
+
+ContractChain/
+|-- .gitignore
+|-- compose.yaml
+|-- frontend/
+|   |-- package.json
+|   |-- package-lock.json
+|   |-- src/
+|   `-- node_modules/ (locale)
+|-- backend/
+|   |-- .venv/ (locale)
+|   |-- requirements.txt
+|   |-- .env.example
+|   |-- .env (locale)
+|   |-- app/{api,services,schemas,infrastructure}/
+|   |-- data/{contracts,reports}/
+|   `-- tests/
+|-- blockchain/
+|   |-- contracts/
+|   |-- ignition/
+|   |-- scripts/
+|   |-- test/
+|   |-- hardhat.config.ts
+|   |-- package.json
+|   |-- package-lock.json
+|   `-- node_modules/ (locale)
+`-- docs/adr/
+
+I Dockerfile e i microservizi dimostrativi v1/v2 con Deployment Gate
+saranno introdotti durante lo sviluppo.
+
+====================================================================
+APPENDICE A — SE I FILE DEL SETUP NON SONO ANCORA SU GITHUB
+====================================================================
+
+La soluzione preferita è aspettare che il responsabile del setup abbia
+pubblicato i file, quindi fare git pull --ff-only sul branch concordato.
+Non installare versioni differenti in autonomia su entrambi i PC.
+Se concordate di completare il setup su questo PC, usare i seguenti
+comandi UNA SOLA VOLTA e condividere i file risultanti.
+
+Frontend (dalla root):
+  Set-Location frontend
+  npm.cmd install wagmi viem@2 @tanstack/react-query
+  npm.cmd run build
+  Set-Location ..
+
+Backend:
+  Set-Location backend
+  py -3.13 -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install --upgrade pip
+  .\.venv\Scripts\python.exe -m pip install fastapi pydantic uvicorn web3 eth-account PyYAML httpx python-dotenv python-multipart pytest
+  .\.venv\Scripts\python.exe -m pip check
+  .\.venv\Scripts\python.exe -m pip freeze | Set-Content -Encoding ascii requirements.txt
+  Set-Location ..
+
+Eseguire pip freeze solo in una venv dedicata al progetto; se esiste
+un requirements.txt concordato, installarlo senza sovrascriverlo.
+
+Blockchain:
+  Set-Location blockchain
+  npm.cmd install @openzeppelin/contracts
+  npx.cmd hardhat build
+  npx.cmd hardhat test
+  Set-Location ..
+
+Creare compose.yaml secondo il punto 6 e backend/.env.example secondo
+il punto 9, senza sovrascrivere eventuali file esistenti. Dopo aver
+verificato Mailpit, concordare un tag o digest immutabile per l'immagine:
+  docker image inspect axllent/mailpit:latest --format '{{index .RepoDigests 0}}'
+Usare il riferimento restituito, se presente, nel compose.yaml condiviso.
+
+Aggiornare .gitignore, controllare i diff e condividere tramite Git:
+  git add frontend/package.json frontend/package-lock.json
+  git add blockchain/package.json blockchain/package-lock.json
+  git add backend/requirements.txt backend/.env.example compose.yaml .gitignore
+  git diff --cached --stat
+  git diff --cached
+  git commit -m "Configure ContractChain development dependencies"
+  git push -u origin HEAD
+
+Usare il branch concordato e aprire una PR se richiesto dal team.
+Non aggiungere .env, chiavi, node_modules o .venv. Il secondo PC dovrà
+usare i lockfile risultanti, non reinstallare separatamente le versioni.
+
+====================================================================
+RIFERIMENTI UFFICIALI
+====================================================================
+https://hardhat.org/docs/getting-started
+https://hardhat.org/docs/reference/configuration
+https://docs.npmjs.com/cli/commands/npm-ci/
+https://docs.npmjs.com/cli/commands/npm-install-scripts/
+https://vite.dev/guide/
+https://wagmi.sh/react/getting-started
+https://docs.openzeppelin.com/contracts/
+https://fastapi.tiangolo.com/
+https://web3py.readthedocs.io/
+https://eth-account.readthedocs.io/
+https://mailpit.axllent.org/docs/install/docker/
+https://docs.github.com/en/rest/pulls/pulls
+https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+https://support.metamask.io/managing-my-wallet/accounts-and-addresses/how-to-import-an-account/
+https://plantuml.com/command-line
+
+NOTA: guida aggiornata sulla base del setup e dei log comunicati dal
+primo sviluppatore. La repository reale e le versioni effettivamente
+committate non sono state ispezionate o eseguite qui. URL, branch, nomi
+delle cartelle, configurazioni e segreti locali vanno verificati dal team.
+
+FINE GUIDA

@@ -1,0 +1,54 @@
+# ARCHITECTURAL PATTERNS AND APPROACHES
+Questa sezione presenta i principali pattern e approcci progettuali adottati nell'architettura di ContractChain, descrivendone il ruolo e le modalità di applicazione all'interno del sistema.
+
+La loro selezione deriva dalle caratteristiche del dominio applicativo, dagli attributi di qualità individuati e dagli stili architetturali adottati. In particolare, i pattern supportano la separazione delle responsabilità, l'integrazione tra componenti on-chain e off-chain, la gestione del ciclo di vita delle proposte e il controllo delle autorizzazioni al rilascio.
+
+Gli elementi individuati sono organizzati in due categorie: Core Patterns, che supportano le funzionalità principali del sistema, e Complementary Patterns and Approaches, che riguardano prevalentemente la sicurezza, la governance e l'integrazione tra componenti.
+
+## CORE PATTERNS
+1. Blockchain Oracle Pattern (Inbound Attestation-Based)
+    Ruolo:
+    Permettere allo smart contract di conoscere il risultato dell'analisi tecnica fatta sui contratti OpenAPI.
+    Funzione:
+    Il Compatibility Checker confronta le specifiche API e produce un report di compatibilità. Il Notary Engine genera e firma un'attestazione contenente gli hash degli artefatti e l'indicatore hasBreaking. Lo smart contract verifica la firma e la corrispondenza del firmatario con l'indirizzo autorizzato alla notarizzazione prima di registrare la proposta.
+
+2. Off-Chain Storage & Hash Anchoring
+    Ruolo:
+    Evitare di salvare file pesanti direttamente sulla blockchain, consentendo di rilevare eventuali manomissioni.
+    Funzione:
+    Le specifiche API e i report tecnici vengono conservati off-chain tramite filesystem, mentre SQLite gestisce i relativi metadati. Le specifiche vengono inoltre pubblicate sul repository Git condiviso. Sulla blockchain vengono registrate le impronte crittografiche SHA-256 degli artefatti, calcolate sulla rappresentazione canonica nel caso delle specifiche API, insieme ai dati necessari alla governance.
+
+3. State Machine Pattern (Smart Contract Design)
+    Ruolo:
+    Gestire in modo rigido e sicuro il ciclo di vita di una proposta API, impedendo operazioni fuori sequenza.
+    Funzione:
+    Lo smart contract implementa una macchina a stati finiti Pending, Approved, Rejected. Le proposte compatibili vengono approvate automaticamente, mentre quelle contenenti breaking changes rimangono in Pending durante la finestra di opposizione. L'esito definitivo viene determinato secondo la soglia di opposizione e il principio del silenzio-assenso.
+
+4. Fail-Fast / Startup Guard (Pre-Flight Check)
+    Ruolo:
+    Subordinare l'avvio di una nuova versione del microservizio alla verifica dell'autorizzazione registrata on-chain.
+    Funzione:
+    Prima che il microservizio renda disponibili i propri endpoint, il Deployment Gate calcola l'hash SHA-256 della rappresentazione canonica del contratto OpenAPI generato dall'applicazione e verifica l'autorizzazione on-chain mediante isReleaseAuthorized. Se la verifica fallisce, il processo termina senza avviare il servizio.
+
+5. Strategy Pattern
+    Ruolo:
+    Rendere il motore di confronto tra le versioni OpenAPI v1 e v2 ordinato, modulare ed estendibile.
+    Funzione:
+    Il Compatibility Checker delega l'analisi a strategie intercambiabili che implementano un'interfaccia comune. Ogni strategia applica un insieme di regole di compatibilità secondo la politica di analisi selezionata.
+
+## COMPLEMENTARY PATTERNS AND APPROACHES
+1. Non-Custodial Client-Side Signing
+    Ruolo:
+    Il backend non gestisce mai le chiavi private degli utenti. Le transazioni di proposta e voto vengono firmate direttamente dal wallet dell'organizzazione, consentendo allo smart contract di verificare l'indirizzo del mittente e le relative autorizzazioni.
+
+2. On-Chain Registry Pattern
+    Ruolo:
+    Il Consumer Dependency Registry separa la gestione delle organizzazioni autorizzate dalla logica di governance dello smart contract principale, permettendo di determinare l'elettorato e le informazioni necessarie all'applicazione della soglia di opposizione.
+
+3. Optimistic Governance (Time-Bounded Objection)
+    Ruolo:
+    Applicato per evitare consumer lock-in: se un consumer registrato non vota entro la scadenza della finestra temporale, il suo silenzio vale come assenso.
+
+4. Event-Driven Notification (Git-Based Collaboration)
+    Ruolo:
+    Il salvataggio di una nuova specifica API attiva il Consortium Git & Notifier, che pubblica la specifica sul repository condiviso e apre una Pull Request. Successivamente, la registrazione della proposta di governance on-chain attiva l'invio delle notifiche ai consumer interessati, censiti nel Registry.

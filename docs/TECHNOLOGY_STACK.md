@@ -1,0 +1,115 @@
+# TECHNOLOGY STACK AND FRAMEWORKS
+Questa sezione descrive le tecnologie e i framework scelti per realizzare il prototipo di ContractChain, indicando per ciascuno la motivazione della scelta e il ruolo che svolge nell’architettura.
+
+La scelta delle tecnologie e dei framework privilegia la coerenza con l’architettura e con la letteratura considerata, l’uso di librerie consolidate per le funzioni critiche e la riproducibilità dell’ambiente in locale. Poiché il perimetro è quello di un prototipo, non si dipende da una blockchain pubblica o da token reali. Le tecnologie sono organizzate in tre gruppi: Core, necessarie al funzionamento del sistema; Support, dedicate a test e documentazione; Optional / To Be Evaluated, da valutare dopo l’implementazione di base.
+
+## CORE
+1. OpenAPI
+    Motivazione:
+    Formato standard che descrive i contratti REST tra i microservizi. Coerente con la letteratura selezionata sulle API e rende possibile confrontare in modo automatico due versioni dello stesso contratto.
+    Ruolo:
+    Rappresenta API v1/v2 e costituisce l'input del Compatibility Checker.
+
+2. Pydantic + FastAPI
+    Motivazione:
+    Consentono di sviluppare rapidamente un backend REST modulare, con tipizzazione, validazione automatica e supporto nativo alla generazione di specifiche OpenAPI.
+    Ruolo:
+    Implementano API Contract Manager, Compatibility Checker, Notary Engine, Consortium Git & Notifier e le API REST consumate dal frontend. Nel microservizio del provider, FastAPI supporta il controllo di autorizzazione all'avvio e la generazione automatica della specifica OpenAPI.
+
+3. React + TypeScript + Vite
+    Motivazione:
+    Consentono di sviluppare un frontend leggero e component-based. TypeScript riduce errori nelle interfacce client-server, mentre Vite semplifica build e sviluppo locale.
+    Ruolo:
+    UI per upload dei contratti, visualizzazione del compatibility report, creazione/consultazione delle proposal on-chain, sistema di votazione e accesso al repository condiviso.
+
+4. wagmi + viem
+    Motivazione:
+    Librerie per connettere il wallet Web3 dell'organizzazione e costruire e inviare le transazioni dal client, garantendo che le chiavi private rimangano nel wallet.
+    Ruolo:
+    Nei client di provider e consumer gestiscono la connessione ai wallet Web3, la preparazione e l'invio delle transazioni di governance. La firma crittografica viene eseguita direttamente dai rispettivi wallet.
+
+5. Custom Compatibility Checker
+    Motivazione:
+     Consente di applicare concretamente lo Strategy Pattern. Verranno gestiti pochi casi significativi di breaking change senza tentare di reimplementare strumenti industriali completi.
+    Ruolo:
+    Confronta le specifiche API attraverso strategie intercambiabili, rileva le modifiche incompatibili secondo la politica di analisi selezionata e produce il compatibility report con il relativo indicatore hasBreacking.
+
+6. Solidity
+    Motivazione:
+    Linguaggio per implementare la logica on-chain in un ambiente EVM (Ethereum Virtual Machine).
+    Ruolo:
+    Implementa la logica on-chain relativa al registro delle dipendenze, alla verifica delle attestazioni, alla creazione delle proposte, all'approvazione accelerata, alla finestra di opposizione, alla finalizzazione delle decisioni e alla verifica dell'autorizzazione al rilascio. Emette inoltre eventi per la tracciabilità delle operazioni.
+
+7. Hardhat
+    Motivazione:
+    Fornisce un ambiente di prototipazione locale per compilare, testare e deployare gli smart contract in Solidity senza dipendere da una blockchain pubblica o da token reali.
+    Ruolo:
+    Avvia il nodo EVM locale, effettua deploy e test degli smart contract e fornisce account locali.
+
+8. OpenZeppelin Contracts
+    Motivazione:
+    Librerie consolidate per il controllo degli accessi, che permettono di non riscrivere manualmente primitive di sicurezza comuni; includono anche utility per la verifica delle firme.
+    Ruolo:
+    Supporta il controllo degli accessi e la gestione dei privilegi amministrativi nel Consumer Dependency Registry. La verfica a livello crittografico delle firme prodotte dal Notary Engine avviene all'interno dello smart contract.
+
+9. SQLite + Filesystem
+    Motivazione:
+    Consentono di conservare gli artefatti e i dati applicativi off-chain, evitando di memorizzare documenti completi sulla blockchain. SQLite gestisce metadati, riferimenti agli artefatti e storico applicativo; il filesystem conserva le specifiche OpenAPI e i compatibility report.
+    Ruolo:
+    Il backend utilizza SQLite per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti.
+
+10. SHA-256
+    Motivazione:
+    Permette di calcolare impronte crittografiche degli artefatti, utilizzate per verificarne l'integrità. Le specifiche API vengono normalizzate attraverso una procedura deterministica prima del calcolo dell'hash.
+    Ruolo:
+    Calcola gli hash delle specifiche API e dei compatibility report, successivamente registrati on-chain. Il Deployment Gate utilizza lo stesso procedimento di normalizzazione e hashing per verificare la corrispondenza del contratto API generato a runtime con quello autorizzato.
+
+11. Docker
+    Motivazione:
+    Consente la riproducibilità dell’ambiente e permette di simulare localmente più componenti indipendenti.Consente la riproducibilità dell’ambiente e permette di simulare localmente più componenti indipendenti.
+    Ruolo:
+    Containerizza frontend, backend, nodo Hardhat e i servizi in oggetto.
+
+12. web3.py
+    Motivazione:
+    Libreria Python per interagire con gli smart contract EVM tramite JSON-RPC. Consente di consultare lo stato on-chain e recuperare gli eventi emessi dagli smart contract, utilizzando la relativa ABI.
+    Ruolo:
+    Utilizzata in sola lettura dal Consortium Git & Notifier per consultare il Consumer Dependency Registry e rilevare le nuove proposte, dal backend per recuperare gli esiti della governance e dal Deployment Gate per verificare l'autorizzazione al rilascio. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni. 
+
+13. eth-account
+    Motivazione:
+    Libreria Python per la firma crittografica di messaggi compatibili con l'ecosistema Ethereum.
+    Ruolo:
+    Utilizzata dal Notary Engine per firmare le attestazioni tecniche mediante la chiave di notarizzazione, consentendone la verifica nello smart contract.
+
+14. Git + GitHub
+    Motivazione:
+    Consentono il versionamento delle specifiche API e la consultazione delle differenze tra versioni mediante pull request.
+    Ruolo:
+    Utilizzati dal Consortium Git & Notifier per pubblicare le nuove specifiche e rendere consultabili le modifiche proposte ai consumer.
+
+15. SMTP + Mailpit
+    Motivazione:
+    Consentono di implementare e verificare l'invio di notifiche in un ambiente di test locale.
+    Ruolo:
+    Utilizzati dal Notifier per comunicare ai consumer interessati la registrazione di una proposta di governance e fornire i riferimenti alla pull request e alla relativa schermata di revisione.
+
+## SUPPORT
+1. pytest + Hardhat Tests
+    Motivazione:
+    Permettono di verificare separatamente logica applicativa e smart contract e di costruire un test end-to-end sul flusso principale. La separazione dei test facilita la manutenzione e individua più rapidamente gli errori.
+    Ruolo:
+    pytest copre il backend e misura i tempi dell'analisi di compatibilità. Hardhat verifica la logica degli smart contract, incluse autorizzazioni, attestazioni, creazione delle proposte, opposizioni, scadenze e stati finali. Consente inoltre di misurare il gas consumato dalle transazioni di governance.
+
+2. PlantUML + ADR + Markdown
+    Motivazione:
+    Permettono di redigere diagrammi testuali versionabili e ADR permettono di mantenere allineati architettura, decisioni e codice.
+    Ruolo:
+    Documentano C&C view, sequence/state diagrams e decisioni.
+
+## OPTIONAL/TO BE EVALUATED
+1. oasdiff
+    Motivazione:
+    È una possibile integrazione futura per confrontare il nostro Custom Compatibility Checker con uno strumento open source esistente, citato nello stato dell'arte.
+    Ruolo:
+    Da valutare come seconda Compatibility Strategy o come baseline di confronto dopo aver implementato e testato il checker custom.

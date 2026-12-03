@@ -4,7 +4,29 @@
 
 Il prototipo dispone della configurazione iniziale di frontend, backend, blockchain e SMTP di test. Nel codice esaminato il percorso dall’upload di una specifica all’autorizzazione del rilascio è ancora da implementare. La configurazione esaminata corrisponde alla revisione `a3ed85b` di `main`.
 
-**Raccolta delle informazioni sull’ambiente di sviluppo completata. Prossima fase prevista: Interface Design.**
+La raccolta delle informazioni sull’ambiente di sviluppo è completata.
+
+### Interface Design
+
+Il team ha completato la revisione e approvato **API Identity & Versioning**. [Documento approvato](design/API_IDENTITY.md)
+
+| Decisione | Regola approvata |
+|---|---|
+| D-01 – Organization Identity | Un indirizzo Ethereum stabile identifica l’organizzazione (`address` in Solidity). I ruoli Provider e Consumer dipendono dalla singola API. |
+| D-02 – API Identity | L’identificatore stabile `apiId`, di tipo `bytes32`, è calcolato con `keccak256(abi.encode(providerAddress, apiName))` sul nome normalizzato. SHA-256 verifica l’integrità degli artefatti. |
+| D-03 – API Versioning | La numerazione parte da 1. La candidata è l’ultima versione approvata più uno. Ogni tentativo ha un `proposalId` distinto e resta nello storico anche in caso di rigetto, che lascia invariata la versione approvata. |
+| D-04 – Initial Baseline Registration | L’amministratore autorizzato supervisiona il bootstrap manuale. Dopo validazione, canonicalizzazione e SHA-256 della specifica, la funzione provvisoriamente denominata `registerBaseline` registra la versione 1 una sola volta per API, con tracciabilità on-chain. |
+| D-05 – Baseline Selection | Il Compatibility Checker usa l’ultima versione approvata on-chain. Il Governance Smart Contract verifica che versione e hash della baseline analizzata siano ancora correnti. Una nuova approvazione aggiorna la baseline indipendentemente dal deployment. |
+| D-06 – Concurrent Proposals | È ammessa al massimo una proposta `Pending` per API. API diverse possono procedere in parallelo. Dopo l’approvazione o il rigetto si può presentare un nuovo tentativo. Una baseline superata comporta il rifiuto anche in fast-track. |
+
+**Questioni rinviate ai successivi documenti di progettazione**
+
+- Regola esatta di normalizzazione di `apiName`, compreso il trattamento di maiuscole, spazi e Unicode.
+- Regole per ottenere i byte canonici della specifica OpenAPI e codifica dell’attestazione firmata che collega analisi, baseline e candidata.
+- Generazione e tipo di `proposalId`, firme ABI ed eventi, endpoint REST e schema SQLite.
+- Politica di revoca delle autorizzazioni al rilascio delle versioni precedenti.
+
+**Prossima attività — OpenAPI Canonicalization.** Definire come ottenere dalla specifica OpenAPI i byte canonici su cui calcolare SHA-256. [Documento di progettazione](design/CANONICALIZATION.md)
 
 ### Versioni osservate
 
@@ -34,4 +56,4 @@ La guida riporta risultati di test per il template blockchain. La verifica di co
 
 ### Documentazione
 
-La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. I dieci file Markdown in `docs/design/` sono intenzionalmente vuoti e riservati alla progettazione implementativa. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni.
+La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni.

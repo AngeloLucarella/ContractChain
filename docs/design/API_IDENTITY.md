@@ -2,15 +2,15 @@
 
 ## 1. Obiettivo e perimetro
 
-Identificare la stessa API lungo la sua evoluzione e stabilire quale specifica OpenAPI usare per ogni confronto. Le decisioni si applicano dal bootstrap della versione 1 all’approvazione o al rigetto delle proposte successive.
+Identificare la stessa API lungo la sua evoluzione e stabilire quale specifica API usare per ogni confronto. Le decisioni si applicano dal bootstrap della versione 1 all’approvazione o al rigetto delle proposte successive.
 
 ## 2. Decisioni implementative
 
-**D-01 – Organization Identity.** L’indirizzo pubblico Ethereum del wallet identifica l’organizzazione. In Solidity si usa `address`. Il prototipo assume un indirizzo stabile per organizzazione e usa il wallet come unico sistema di identità. I ruoli dipendono dall’API. La stessa organizzazione può essere Provider per un’API e Consumer per un’altra.
+**D-01 – Organization Identity.** L’indirizzo pubblico Ethereum del wallet identifica l’organizzazione. In Solidity viene utilizzato `address`. Il prototipo assume un indirizzo stabile per organizzazione e usa il wallet come unico sistema di identità. I ruoli dipendono dall’API. La stessa organizzazione può essere Provider per un’API e Consumer per un’altra.
 
 **D-02 – API Identity.** Ogni API ha un identificatore univoco di tipo `bytes32`, calcolato come `apiId = keccak256(abi.encode(providerAddress, apiName))`. Il valore di `apiName` usato nel calcolo è normalizzato e stabile. L’evoluzione della specifica conserva lo stesso `apiId`. Keccak-256 identifica l’API a partire da Provider e nome. SHA-256 verifica l’integrità degli artefatti e, per una specifica OpenAPI, si applica ai suoi byte canonici.
 
-**D-03 – API Versioning.** La numerazione parte da 1. Dopo il bootstrap, la versione candidata è l’ultima versione approvata più uno. Ogni tentativo di proposta ha un `proposalId` distinto. Un rigetto lascia invariata la versione approvata. Il tentativo successivo può quindi proporre lo stesso numero di versione. Lo storico conserva entrambe le proposte e i rispettivi esiti.
+**D-03 – API Versioning.** La numerazione parte da 1 ed è incrementale. Dopo il bootstrap, la versione candidata è l’ultima versione approvata più uno. Ogni tentativo di proposta ha un `proposalId` distinto. Un rigetto lascia invariata la versione approvata. Il tentativo successivo può quindi proporre lo stesso numero di versione. Lo storico conserva entrambe le proposte e i rispettivi esiti.
 
 **D-04 – Initial Baseline Registration.** La versione 1 viene registrata con una procedura manuale supervisionata dall’amministratore autorizzato del consorzio. Prima della registrazione, la specifica OpenAPI viene validata, canonicalizzata e sottoposta a SHA-256. Una funzione dedicata del Governance Smart Contract, denominata provvisoriamente `registerBaseline`, registra la prima baseline. L’operazione richiede autorizzazione, è tracciabile on-chain e può riuscire una sola volta per `apiId`. Ogni ulteriore invocazione per la stessa API deve fallire, così la baseline esistente è protetta da sovrascrittura e ogni versione successiva segue la governance ordinaria.
 
@@ -22,16 +22,16 @@ Nel prototipo il team esercita il ruolo amministrativo con un account blockchain
 
 ## 3. Motivazioni
 
-L’indirizzo del wallet rende riconoscibile l’organizzazione nei diversi ruoli. Provider e nome stabile permettono di ritrovare un’API anche quando il contenuto cambia. Separare versione e tentativo consente di ricostruire i rigetti senza creare salti nella numerazione. Il bootstrap fornisce il primo termine di confronto. Il limite per API e il controllo della baseline impediscono che due decisioni usino stati incompatibili, lasciando indipendenti le API diverse.
+L’indirizzo del wallet rende riconoscibile l’organizzazione nei diversi ruoli per via della sua univocità. Provider e nome stabile permettono di ritrovare un’API anche quando il contenuto cambia. Separare versione e tentativo consente di ricostruire i rigetti senza creare salti nella numerazione. Il bootstrap fornisce il primo termine di confronto. Il limite per API e il controllo della baseline impediscono che due decisioni usino stati incompatibili, lasciando indipendenti le API diverse.
 
 ## 4. Modello concettuale dei dati
 
-| Dato | Significato |
-|---|---|
-| `apiId` | Identità stabile dell’API, condivisa da tutte le sue versioni e proposte. |
-| `version` | Posizione numerica nell’evoluzione di una singola API. Più tentativi possono candidarsi alla stessa posizione. |
-| `proposalId` | Identità di un singolo tentativo. Collega API, baseline analizzata, candidata ed esito nello storico. |
-| `openApiHash` | Digest SHA-256 di una specifica OpenAPI canonica. Permette di individuare il contenuto esatto usato come baseline o candidata. |
+|      Dato     |                                                        Significato                                                             |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------|
+|    `apiId`    | Identità stabile dell’API, condivisa da tutte le sue versioni e proposte.                                                      |
+|   `version`   | Posizione numerica nell’evoluzione di una singola API. Più tentativi possono candidarsi alla stessa posizione.                 |
+|  `proposalId` | Identità di un singolo tentativo. Collega API, baseline analizzata, candidata ed esito nello storico.                          |
+| `openApiHash` | Digest SHA-256 di una specifica OpenAPI canonica. Permette di individuare il contenuto esatto usato come baseline o candidata. | 
 
 Per un dato `apiId`, la baseline corrente è descritta dalla coppia approvata `(version, openApiHash)`. Una proposta si riferisce sia alla coppia usata come baseline sia alla coppia candidata.
 
@@ -39,12 +39,12 @@ Per un dato `apiId`, la baseline corrente è descritta dalla coppia approvata `(
 
 Per la stessa API, le lettere indicano tentativi distinti e gli hash sono simbolici.
 
-| Passaggio | Baseline dopo il passaggio |
-|---|---|
-| L’amministratore registra la versione 1 con hash H1. | (1, H1) |
-| A propone la versione 2 con hash H2a. A entra in `Pending` e poi viene rigettata. | (1, H1) in entrambi i momenti |
-| B propone una versione 2 rivista, con hash H2b. B viene approvata. A resta nello storico come `Rejected`. | (2, H2b), anche se il Provider esegue ancora la versione 1 |
-| Arriva un tentativo fast-track analizzato rispetto a (1, H1). Il contratto lo rifiuta perché la baseline è superata. | (2, H2b) |
+|                                                          Passaggio                                                   |                  Baseline dopo il passaggio                |
+|----------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------|
+| L’amministratore registra la versione 1 con hash H1.                                                                 |                           (1, H1)                          |
+| A propone la versione 2 con hash H2a. A entra in `Pending` e poi viene rigettata.                                    |                 (1, H1) in entrambi i momenti              |
+| B propone una versione 2 rivista, con hash H2b. B viene approvata. A resta nello storico come `Rejected`.            | (2, H2b), anche se il Provider esegue ancora la versione 1 |
+| Arriva un tentativo fast-track analizzato rispetto a (1, H1). Il contratto lo rifiuta perché la baseline è superata. |                           (2, H2b)                         |
 
 La successiva candidata è la versione 3 e il Checker deve confrontarla con la specifica di hash H2b.
 

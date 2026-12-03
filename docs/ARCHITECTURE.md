@@ -78,7 +78,7 @@ La soluzione rappresenta quindi un compromesso tra prestazioni, modificabilità,
     Motivation:
     Verificabilità delle decisioni dei partecipanti senza controllo esclusivo di una singola organizzazione
     Quality Attributes:
-    Integrità e Autenticità (QA-01), Auditabilità e Tracciabilità (QA-02), Sicurezza (QA-06)
+    Integrità e Autenticità (QA-01), Auditabilità e Tracciabilità (QA-02), Sicurezza (QA-03)
     Trade-Off:
     Maggiore complessità; l'indipendenza dipende da validatori, chiavi e amministrazione del registro
 

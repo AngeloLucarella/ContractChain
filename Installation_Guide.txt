@@ -16,15 +16,17 @@ Se alcuni file mancano, consultare l'appendice A prima di procedere.
 1. PREREQUISITI
 ====================================================================
 
+Le versioni rilevate sul PC Windows dello sviluppatore costituiscono il
+riferimento per configurare gli ambienti di sviluppo del team.
+
 Installare, se non già presenti:
 
 - Git: https://git-scm.com/download/win
-- Python 3.13: https://www.python.org/downloads/windows/
-- Node.js: https://nodejs.org/en/download
-  Usare le stesse versioni di Node e npm del primo sviluppatore;
-  scegliere una versione supportata da Hardhat 3 e Vite.
+- Python 3.13.7: https://www.python.org/downloads/windows/
+- Node.js 26.10.0 e npm 12.2.3: https://nodejs.org/en/download
 - Docker Desktop (include Docker Compose):
   https://www.docker.com/products/docker-desktop/
+  Versioni rilevate: Docker 29.9.3 (build 5457199) e Docker Compose 5.7.1.
   Abilitare virtualizzazione/WSL 2, se richiesto dall'installazione.
 - MetaMask, estensione ufficiale del browser:
   https://metamask.io/download/
@@ -44,7 +46,7 @@ Verificare:
   docker compose version
   docker info
 
-Confrontare le versioni con il primo sviluppatore. Non installare
+Confrontare le versioni con i riferimenti Windows indicati sopra. Non installare
 Hardhat, Vite, TypeScript o Solidity globalmente. Le dipendenze del
 progetto saranno installate localmente nelle rispettive cartelle.
 I comandi npm.cmd/npx.cmd funzionano anche quando PowerShell blocca
@@ -238,12 +240,12 @@ Avviare Docker Desktop. Dalla root (dove si trova compose.yaml):
   docker compose ps
   Start-Process "http://localhost:8025"
 
-Il file compose.yaml iniziale deve contenere il servizio mailpit.
-Esempio (il team può aver fissato un tag/digest al posto di latest):
+Sul PC Windows il container esegue Mailpit 1.34.0, compilato con Go 1.27.4
+per linux/amd64. Il servizio è configurato in compose.yaml come segue:
 
   services:
     mailpit:
-      image: axllent/mailpit:latest
+      image: axllent/mailpit:v1.34.0
       ports:
         - "127.0.0.1:1025:1025"
         - "127.0.0.1:8025:8025"
@@ -497,7 +499,7 @@ rispettivi terminali. Per Mailpit, dalla root: docker compose stop mailpit.
 
 Checklist:
 [ ] GitHub e branch/commit corretti
-[ ] Node/npm e Python coerenti con il collega
+[ ] Versioni di Node.js, npm, Python, Docker e Compose confrontate con il punto 1
 [ ] Frontend npm ci e build riusciti
 [ ] Backend pip check e import riusciti
 [ ] Blockchain build e test riusciti
@@ -595,10 +597,7 @@ Blockchain:
   Set-Location ..
 
 Creare compose.yaml secondo il punto 6 e backend/.env.example secondo
-il punto 9, senza sovrascrivere eventuali file esistenti. Dopo aver
-verificato Mailpit, concordare un tag o digest immutabile per l'immagine:
-  docker image inspect axllent/mailpit:latest --format '{{index .RepoDigests 0}}'
-Usare il riferimento restituito, se presente, nel compose.yaml condiviso.
+il punto 9, senza sovrascrivere eventuali file esistenti.
 
 Aggiornare .gitignore, controllare i diff e condividere tramite Git:
   git add frontend/package.json frontend/package-lock.json
@@ -633,8 +632,7 @@ https://support.metamask.io/managing-my-wallet/accounts-and-addresses/how-to-imp
 https://plantuml.com/command-line
 
 NOTA: guida aggiornata sulla base del setup e dei log comunicati dal
-primo sviluppatore. La repository reale e le versioni effettivamente
-committate non sono state ispezionate o eseguite qui. URL, branch, nomi
+primo sviluppatore. URL, branch, nomi
 delle cartelle, configurazioni e segreti locali vanno verificati dal team.
 
 FINE GUIDA

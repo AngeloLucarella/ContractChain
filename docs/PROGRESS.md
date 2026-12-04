@@ -1,5 +1,31 @@
 # Stato di avanzamento di ContractChain
 
+## 4 dicembre 2026
+
+### Interface Design — OpenAPI Canonicalization
+
+La progettazione di **OpenAPI Canonicalization** è completata. Il team ha revisionato e approvato il documento che definisce come backend e Deployment Gate ottengono gli stessi byte canonici e la stessa impronta per una specifica. [Documento approvato](design/CANONICALIZATION.md)
+
+| Decisione | Regola approvata |
+|---|---|
+| D-07 – OpenAPI Version Support | Sono ammesse solo specifiche OpenAPI 3.1.x, senza conversioni automatiche. La versione applicativa approvata fa fede on-chain. |
+| D-08 – Supported Input Formats | YAML e JSON in UTF-8 confluiscono nello stesso modello dati JSON tramite parsing sicuro con PyYAML e `json`. Le chiavi duplicate sono rifiutate a ogni livello. |
+| D-09 – Canonicalization Algorithm | La serializzazione JSON deterministica ordina ricorsivamente le chiavi e conserva ordine degli array, stringhe, metadati ed estensioni. Gli hash descrivono la rappresentazione canonica. La compatibilità richiede un’analisi distinta. |
+| D-10 – Reference Management | Le specifiche sono autocontenute. I riferimenti interni tramite JSON Pointer vengono verificati e conservati senza espansione. L’hash comprende anche `components`. I riferimenti esterni sono esclusi. |
+| D-11 – Document Validation | Sono previsti tre livelli di controllo: parsing, conformità OpenAPI e restrizioni ContractChain. Per la validazione offline è concordata la futura dipendenza `openapi-spec-validator`. Input invalidi, casi non supportati ed errori interrompono il flusso prima di un’attestazione utilizzabile. |
+| D-12 – Artifact Hashing | `openApiHash` e `reportHash` sono SHA-256 dei byte canonici dei rispettivi artefatti. Il report conservato è immutabile. Keccak-256 resta dedicato ad `apiId`. |
+| D-13 – Shared Canonicalization Library | È prevista l’introduzione del package Python `shared/contractchain_openapi/`, indipendente da FastAPI e dalla blockchain. Backend e Deployment Gate useranno la stessa versione per canonicalizzazione e hashing. |
+
+**Verifiche da svolgere durante l’implementazione**
+
+- **Strutture YAML cicliche.** Verificare che i cicli introdotti da alias YAML siano rilevati e rifiutati prima della serializzazione JSON. Verificare separatamente gli schemi con un `$ref` interno ricorsivo, che deve essere conservato senza espansione.
+- **Precisione numerica.** Verificare i casi limite del parsing e della serializzazione per individuare perdite di precisione. Includere il caso di `1` e `1.0`, che possono avere byte canonici distinti.
+- **Riproducibilità delle dipendenze.** Verificare che le dipendenze del package siano riproducibili negli ambienti del backend e del Gate. Eseguire gli stessi golden tests su Windows e in Docker Linux e confrontare byte e digest con i valori attesi.
+
+**Decisioni rinviate.** La struttura del Compatibility Report, le strategie di confronto, le breaking changes e i casi non analizzabili saranno definiti nel documento del Compatibility Checker. Campi e codifica firmata dell’attestazione spettano al [documento sull’attestazione](design/ATTESTATION.md). Restano per la fase implementativa il packaging, la distribuzione nei container, le interfacce Python e la configurazione di PyYAML e del validatore offline.
+
+**Prossima attività — Compatibility Checker.** Definire le strategie di confronto, i criteri di classificazione degli esiti e la struttura del report. [Documento di progettazione](design/COMPATIBILITY_CHECKER.md)
+
 ## 3 dicembre 2026
 
 Il prototipo dispone della configurazione iniziale di frontend, backend, blockchain e SMTP di test. Nel codice esaminato il percorso dall’upload di una specifica all’autorizzazione del rilascio è ancora da implementare. La configurazione esaminata corrisponde alla revisione `a3ed85b` di `main`.
@@ -26,7 +52,7 @@ Il team ha completato la revisione e approvato **API Identity & Versioning**. [D
 - Generazione e tipo di `proposalId`, firme ABI ed eventi, endpoint REST e schema SQLite.
 - Politica di revoca delle autorizzazioni al rilascio delle versioni precedenti.
 
-**Prossima attività — OpenAPI Canonicalization.** Definire come ottenere dalla specifica OpenAPI i byte canonici su cui calcolare SHA-256. [Documento di progettazione](design/CANONICALIZATION.md)
+**Attività prevista al 3 dicembre — OpenAPI Canonicalization.** Definire come ottenere dalla specifica OpenAPI i byte canonici su cui calcolare SHA-256. [Documento di progettazione](design/CANONICALIZATION.md)
 
 ### Versioni osservate
 

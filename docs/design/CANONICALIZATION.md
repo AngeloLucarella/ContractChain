@@ -1,0 +1,137 @@
+# Canonicalizzazione OpenAPI e integrità degli artefatti
+
+## 1. Obiettivo e perimetro
+
+Il backend e il Deployment Gate devono ottenere lo stesso `openApiHash` dalla specifica caricata dal Provider e da quella generata dal microservizio a runtime, quando entrambe hanno la stessa rappresentazione canonica. Il documento definisce anche i byte su cui calcolare `reportHash`. Identità dell’API, versione approvata e selezione della baseline seguono D-01–D-06. [API Identity & Versioning](API_IDENTITY.md)
+
+## 2. Decisioni implementative
+
+**D-07 – OpenAPI Version Support.** ContractChain accetta esclusivamente OpenAPI 3.1.x. Swagger 2.0, OpenAPI 3.0.x e le altre versioni sono fuori perimetro. Il sistema rifiuta questi input senza convertirli. Il campo `openapi` identifica la versione dello standard. Il campo `info.version` fa parte dei metadati della specifica. Per il versionamento applicativo fa fede la versione approvata on-chain.
+
+**D-08 – Supported Input Formats.** Sono ammessi YAML (`.yaml`, `.yml`) e JSON (`.json`) in UTF-8. PyYAML per YAML e la libreria standard Python `json` per JSON devono produrre lo stesso modello in memoria: oggetti con chiavi stringa, array, stringhe, numeri finiti, booleani e `null`. Il parsing deve essere sicuro e rilevare le chiavi duplicate a ogni livello, prima che la costruzione dell’oggetto possa sovrascrivere un valore. Il successo del parsing consente di iniziare la validazione.
+
+**D-09 – Canonicalization Algorithm.** Il parser YAML richiede una configurazione esplicita compatibile con il modello JSON. Le date senza virgolette e gli scalari testuali `on`, `off`, `yes`, `no` rimangono stringhe. Gli scalari senza virgolette `true` e `false` sono booleani. I numeri non finiti, inclusi NaN e Infinity, i set YAML, i valori binari e le chiavi diverse da stringhe devono essere rifiutati. Lo stesso vale per ogni valore la cui conversione in JSON altererebbe il significato. La canonicalizzazione non applica coercizioni per rendere questi valori serializzabili.
+
+Il riferimento implementativo preliminare è `json.dumps` con `sort_keys=True`, `separators=(",", ":")`, `ensure_ascii=False` e `allow_nan=False`. Le chiavi degli oggetti sono ordinate lessicograficamente a ogni livello. I commenti YAML scompaiono nel parsing, mentre la serializzazione elimina indentazione e spazi di formattazione. Conserva l’ordine degli array, il contenuto delle stringhe, inclusi gli spazi significativi, e tutti i campi della specifica, compresi descrizioni, metadati ed estensioni. Il testo JSON risultante viene codificato direttamente in UTF-8.
+
+La garanzia riguarda l’equivalenza di rappresentazione nel modello supportato. La semantica generale di OpenAPI va oltre questo confronto. La procedura non implementa integralmente RFC 8785 (JSON Canonicalization Scheme): per esempio, `1` e `1.0` possono produrre byte differenti. La compatibilità resta responsabilità del Compatibility Checker.
+
+**D-10 – Reference Management.** La specifica deve essere autocontenuta. Sono ammessi riferimenti interni tramite `$ref` e JSON Pointer, per esempio `#/components/schemas/Ordine`. Si controllano sintassi del puntatore ed esistenza della destinazione nel documento. Riferimenti a file esterni o risorse remote, `$dynamicRef` e modifiche dell’URI di base tramite `$id` sono fuori perimetro. Validazione e risoluzione operano senza accessi esterni. La canonicalizzazione conserva il riferimento e include l’intero documento, anche `components`, nell’hash. Il Checker può seguire i puntatori interni necessari all’analisi evitando espansioni ricorsive incontrollate.
+
+**D-11 – Document Validation.** Si distinguono tre livelli. La *Parsing Validation* verifica sintassi, unicità delle chiavi e conformità al modello dati. La *OpenAPI Validation* usa la dipendenza concordata `openapi-spec-validator` per verificare la conformità a OpenAPI 3.1. La *ContractChain Validation* applica i controlli specifici del prototipo, compresi quelli sui riferimenti. Le restrizioni che impediscono accessi esterni si verificano **prima** di qualsiasi operazione del validatore che potrebbe risolvere riferimenti. Tutta la validazione avviene offline.
+
+**D-12 – Artifact Hashing.** Le impronte sono definite sui byte canonici:
+
+- `openApiHash = SHA256(Canonicalize(OpenAPI))`
+- `reportHash = SHA256(Canonicalize(CompatibilityReport))`
+
+Per la specifica si usa l’output UTF-8 di D-09. Anche il Compatibility Report è serializzato in JSON deterministico. Ciascun digest è calcolato sul contenuto dell’artefatto escluso il valore del digest stesso. Il report prodotto è conservato immutato. Una modifica dà origine a un nuovo artefatto con la relativa impronta. Keccak-256 mantiene la funzione stabilita da D-02 per `apiId = keccak256(abi.encode(providerAddress, apiName))`. SHA-256 verifica l’integrità di specifiche e report.
+
+| Contesto | Rappresentazione di `openApiHash` e `reportHash` |
+|---|---|
+| Python | `bytes` di lunghezza 32. |
+| REST API | Stringa con prefisso `0x` seguito da 64 cifre esadecimali minuscole. |
+| TypeScript | Tipo compatibile con `0x${string}` e verifica a runtime di prefisso, lunghezza e caratteri. |
+| SQLite | Stringa esadecimale in formato uniforme e minuscolo. |
+| Solidity | `bytes32`. |
+
+**D-13 – Shared Canonicalization Library.** Backend e Deployment Gate usano la stessa implementazione Python di canonicalizzazione e hashing, distribuita nella stessa versione in entrambi gli ambienti. Il package è indipendente da FastAPI e dalla blockchain ed è utilizzato direttamente dai due processi, senza un microservizio dedicato.
+
+## 3. Motivazioni
+
+L’ordinamento delle chiavi e il parsing comune rendono riproducibile il confronto tra upload YAML e output JSON del microservizio. Conservare descrizioni, estensioni e schemi in `components` rende rilevabili anche le modifiche a queste parti dell’artefatto. Il rifiuto dei duplicati evita che due lettori selezionino valori diversi. I riferimenti locali mantengono l’hash indipendente dal filesystem e dalla rete, evitano accessi a risorse indicate dall’input e semplificano l’elaborazione degli schemi ricorsivi.
+
+## 4. Pipeline
+
+1. Decodificare l’input in UTF-8 ed eseguire il parsing sicuro. Rilevare duplicati e valori non rappresentabili prima di perdere informazione.
+2. Verificare la versione dello standard e controllare i riferimenti prima di attivare operazioni di risoluzione.
+3. Validare il documento OpenAPI offline e completare i controlli ContractChain, inclusa la validità dei puntatori interni. Solo il superamento di tutti i controlli ammette il documento.
+4. Serializzare l’intera specifica secondo D-09, codificare in UTF-8 e calcolare `openApiHash`.
+5. Nel flusso di proposta, confrontare la candidata con l’ultima baseline approvata on-chain. A conclusione dell’analisi, serializzare il report, calcolare `reportHash` e conservare l’artefatto corrispondente. Il Notary Engine può utilizzare le impronte soltanto a elaborazione riuscita.
+
+## 5. Esempi di equivalenza e differenza
+
+Questi due documenti hanno gli stessi byte canonici.
+
+```yaml
+openapi: 3.1.0
+paths: {}  # Nessun percorso esposto
+info:
+  version: "1"
+  title: Città
+```
+
+```json
+{"info": {"title": "Città", "version": "1"}, "paths": {}, "openapi": "3.1.0"}
+```
+
+Il risultato è la seguente riga JSON, codificata in UTF-8 senza aggiungere il ritorno a capo del blocco illustrativo:
+
+```json
+{"info":{"title":"Città","version":"1"},"openapi":"3.1.0","paths":{}}
+```
+
+I 70 byte producono `openApiHash` pari a `0x44e2df73a65f61c6e09ffe4b7ef1a722c7ff48de7a806b0256e9ddbc0867813a`.
+
+Cambiare il titolo da `Città` a `Città estesa` cambia i byte. Anche invertire gli elementi di un array, per esempio da `["a","b"]` a `["b","a"]` in un’estensione, cambia l’impronta. Nessuna delle due differenze, da sola, determina una breaking change.
+
+## 6. Errori e casi non supportati
+
+| Esito | Conseguenza per il workflow |
+|---|---|
+| Specifica valida e compatibile con la baseline | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=false` per il fast-track, soggetto ai controlli di governance. |
+| Specifica valida e incompatibile con la baseline | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=true` e attivare la finestra di opposizione. |
+| Specifica invalida | Un errore di sintassi, una chiave duplicata o una violazione OpenAPI interrompe il flusso. Il sistema non classifica l’errore come breaking change. |
+| Caratteristica non supportata | Una versione fuori perimetro, un tipo YAML escluso o un riferimento esterno impedisce l’ammissione. Nessun esito di compatibilità. |
+| Errore di elaborazione o analisi | Un errore di validazione tecnica, canonicalizzazione, hashing o analisi interrompe il flusso senza attribuire un valore di compatibilità. |
+
+Per documenti invalidi, casi non supportati ed errori non si produce alcuna attestazione notarile utilizzabile per creare una proposta. Un’analisi incompleta non abilita il fast-track.
+
+## 7. Invarianti
+
+- Gli stessi dati supportati, con la stessa rappresentazione canonica, producono gli stessi byte e lo stesso SHA-256 in backend e Gate.
+- Il calcolo include ogni campo del documento OpenAPI e conserva i riferimenti interni senza espanderli.
+- Il report conservato deve consentire di ricalcolare il `reportHash` associato a quella analisi.
+- Una differenza di hash segnala una differenza dell’artefatto. La decisione di compatibilità richiede il confronto del Checker.
+
+## 8. Organizzazione preliminare del package condiviso
+
+Struttura prevista per la fase implementativa:
+
+```text
+shared/
+└── contractchain_openapi/
+    ├── __init__.py
+    ├── parser.py
+    ├── validator.py
+    ├── canonicalizer.py
+    └── hashing.py
+```
+
+`parser.py` legge YAML e JSON con le regole di D-08 e D-09. `validator.py` coordina validazione OpenAPI offline e restrizioni applicative. `canonicalizer.py` produce i byte canonici. `hashing.py` calcola SHA-256.
+
+## 9. Scenari di testing e golden tests
+
+I golden tests assoceranno ogni input di riferimento ai **byte canonici e al digest attesi**, fissati come valori di confronto. Gli stessi vettori saranno eseguiti su Windows e in Docker Linux. Il primo vettore è l’esempio della sezione 5.
+
+| Scenario | Risultato da verificare |
+|---|---|
+| YAML e JSON equivalenti, chiavi annidate riordinate, commenti, formattazione e caratteri Unicode | Entrambi gli input riproducono esattamente i byte e il digest del vettore. |
+| Data senza virgolette, `on/off/yes/no`, `true/false` e stringa quotata `"true"` | Date e valori testuali restano stringhe. I booleani restano distinti dalle stringhe. |
+| Chiave duplicata anche annidata, chiave non stringa, numero non finito, set o binario YAML | Interruzione prima dell’hashing. I duplicati sono rilevati in entrambi i formati. |
+| Puntatore interno valido, destinazione assente, riferimento esterno, schema autoreferenziale | Riferimento valido preservato, destinazione assente rilevata, riferimento esterno bloccato senza accessi, nessuna espansione incontrollata. |
+| Array riordinato, descrizione modificata o modifica in `components` a parità di `$ref` | I byte e il digest riflettono la modifica. Il vettore numerico distingue anche `1` da `1.0`. |
+| Report conservato e copia con contenuto modificato | Il primo riproduce il digest atteso, la copia ha una propria impronta. |
+| Fallimento della validazione o dell’analisi | Nessuna attestazione utilizzabile. Un esito tecnico non viene interpretato come `hasBreaking=false`. |
+
+## 10. Implicazioni per gli altri componenti
+
+Il backend usa il package per le specifiche caricate e fornisce al Notary Engine le impronte dell’analisi. Al bootstrap la prima specifica segue validazione, canonicalizzazione e SHA-256 prima della registrazione amministrativa. Il Governance Smart Contract continua a verificare versione e hash della baseline corrente anche nel fast-track.
+
+Il Deployment Gate applica lo stesso package alla specifica generata a runtime e verifica on-chain l’autorizzazione del relativo `openApiHash`. Se la specifica è invalida, l’hash differisce da quello autorizzato o la verifica è impossibile, il Gate impedisce l’avvio della nuova versione.
+
+## 11. Limiti e decisioni rinviate
+
+- Il profilo JSON deterministico lascia distinti alcuni valori numericamente equivalenti. In fase implementativa andranno verificati i casi limite di precisione, evitando conversioni con perdita di significato.
+- La struttura del report, le strategie, la classificazione delle breaking changes e dei casi non analizzabili spettano a [COMPATIBILITY_CHECKER.md](COMPATIBILITY_CHECKER.md). La codifica e i campi dell’attestazione spettano a [ATTESTATION.md](ATTESTATION.md).
+- Il packaging, la distribuzione nei container, le interfacce Python definitive e la configurazione concreta di PyYAML e del validatore offline sono rinviati all’implementazione. La normalizzazione di `apiName` resta una questione distinta dalla canonicalizzazione del documento.

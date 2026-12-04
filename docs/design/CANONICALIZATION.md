@@ -27,13 +27,13 @@ La garanzia riguarda l’equivalenza di rappresentazione nel modello supportato.
 
 Per la specifica si usa l’output UTF-8 di D-09. Anche il Compatibility Report è serializzato in JSON deterministico. Ciascun digest è calcolato sul contenuto dell’artefatto escluso il valore del digest stesso. Il report prodotto è conservato immutato. Una modifica dà origine a un nuovo artefatto con la relativa impronta. Keccak-256 mantiene la funzione stabilita da D-02 per `apiId = keccak256(abi.encode(providerAddress, apiName))`. SHA-256 verifica l’integrità di specifiche e report.
 
-| Contesto | Rappresentazione di `openApiHash` e `reportHash` |
-|---|---|
-| Python | `bytes` di lunghezza 32. |
-| REST API | Stringa con prefisso `0x` seguito da 64 cifre esadecimali minuscole. |
+|  Contesto  |                       Rappresentazione di `openApiHash` e `reportHash`                      |
+|------------|---------------------------------------------------------------------------------------------|
+|   Python   |                                  `bytes` di lunghezza 32.                                   |
+|  REST API  |             Stringa con prefisso `0x` seguito da 64 cifre esadecimali minuscole.            |
 | TypeScript | Tipo compatibile con `0x${string}` e verifica a runtime di prefisso, lunghezza e caratteri. |
-| SQLite | Stringa esadecimale in formato uniforme e minuscolo. |
-| Solidity | `bytes32`. |
+|   SQLite   |                    Stringa esadecimale in formato uniforme e minuscolo.                     |
+|  Solidity  |                                        `bytes32`.                                           |
 
 **D-13 – Shared Canonicalization Library.** Backend e Deployment Gate usano la stessa implementazione Python di canonicalizzazione e hashing, distribuita nella stessa versione in entrambi gli ambienti. Il package è indipendente da FastAPI e dalla blockchain ed è utilizzato direttamente dai due processi, senza un microservizio dedicato.
 
@@ -77,13 +77,13 @@ Cambiare il titolo da `Città` a `Città estesa` cambia i byte. Anche invertire 
 
 ## 6. Errori e casi non supportati
 
-| Esito | Conseguenza per il workflow |
-|---|---|
-| Specifica valida e compatibile con la baseline | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=false` per il fast-track, soggetto ai controlli di governance. |
-| Specifica valida e incompatibile con la baseline | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=true` e attivare la finestra di opposizione. |
-| Specifica invalida | Un errore di sintassi, una chiave duplicata o una violazione OpenAPI interrompe il flusso. Il sistema non classifica l’errore come breaking change. |
-| Caratteristica non supportata | Una versione fuori perimetro, un tipo YAML escluso o un riferimento esterno impedisce l’ammissione. Nessun esito di compatibilità. |
-| Errore di elaborazione o analisi | Un errore di validazione tecnica, canonicalizzazione, hashing o analisi interrompe il flusso senza attribuire un valore di compatibilità. |
+|                      Esito                       |                    Conseguenza per il workflow                      |
+|--------------------------------------------------|---------------------------------------------------------------------|
+|  Specifica valida e compatibile con la baseline  | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=false` per il fast-track, soggetto ai controlli di governance.                                              |
+| Specifica valida e incompatibile con la baseline | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=true` e attivare la finestra di opposizione.                                                                |
+|              Specifica invalida                  | Un errore di sintassi, una chiave duplicata o una violazione OpenAPI interrompe il flusso. Il sistema non classifica l’errore come breaking change.                                           |
+|           Caratteristica non supportata          | Una versione fuori perimetro, un tipo YAML escluso o un riferimento esterno impedisce l’ammissione. Nessun esito di compatibilità.                                                                   |
+|         Errore di elaborazione o analisi         | Un errore di validazione tecnica, canonicalizzazione, hashing o analisi interrompe il flusso senza attribuire un valore di compatibilità.                                                        |
 
 Per documenti invalidi, casi non supportati ed errori non si produce alcuna attestazione notarile utilizzabile per creare una proposta. Un’analisi incompleta non abilita il fast-track.
 
@@ -114,8 +114,8 @@ shared/
 
 I golden tests assoceranno ogni input di riferimento ai **byte canonici e al digest attesi**, fissati come valori di confronto. Gli stessi vettori saranno eseguiti su Windows e in Docker Linux. Il primo vettore è l’esempio della sezione 5.
 
-| Scenario | Risultato da verificare |
-|---|---|
+|                               Scenario                           |             Risultato da verificare                   |
+|------------------------------------------------------------------|-------------------------------------------------------|
 | YAML e JSON equivalenti, chiavi annidate riordinate, commenti, formattazione e caratteri Unicode | Entrambi gli input riproducono esattamente i byte e il digest del vettore. |
 | Data senza virgolette, `on/off/yes/no`, `true/false` e stringa quotata `"true"` | Date e valori testuali restano stringhe. I booleani restano distinti dalle stringhe. |
 | Chiave duplicata anche annidata, chiave non stringa, numero non finito, set o binario YAML | Interruzione prima dell’hashing. I duplicati sono rilevati in entrambi i formati. |

@@ -32,7 +32,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
      Consente di applicare concretamente lo Strategy Pattern. Verranno gestiti pochi casi significativi di breaking change senza tentare di reimplementare strumenti industriali completi.
     Ruolo:
-    Confronta le specifiche API attraverso strategie intercambiabili, rileva le modifiche incompatibili secondo la politica di analisi selezionata e produce il compatibility report con il relativo indicatore hasBreaking.
+    Confronta le specifiche API attraverso strategie intercambiabili, classifica le singole modifiche come BREAKING, NON_BREAKING o UNKNOWN e produce il compatibility report. L’indicatore hasBreaking esprime la necessità di revisione secondo la politica autorizzata.
 
 6. Solidity
     Motivazione:

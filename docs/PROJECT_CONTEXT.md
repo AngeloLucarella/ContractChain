@@ -18,7 +18,7 @@ L'evoluzione controllata dei contratti API in un ambiente multi-organizzazione d
     Descrizione:
     Modifiche unilaterali al contratto possono causare incompatibilità ed errori nei sistemi dei consumer; d'altra parte, sottoporre ogni modifica a un processo di approvazione rallenterebbe i rilasci.
     Implicazione Architetturale:
-    Analisi automatizzata delle specifiche OpenAPI per distinguere modifiche considerate retrocompatibili (Fast-Track) da modifiche incompatibili, soggette a una finestra temporale di opposizione dei consumer autorizzati.
+    Analisi automatizzata delle specifiche OpenAPI per applicare il Fast-Track quando la politica di compatibilità lo consente. Le modifiche incompatibili, non classificabili o soggette a revisione per la politica restrittiva passano alla finestra temporale di opposizione dei consumer autorizzati.
 
 3. Rischio di stallo decisionale (Governance Lock-In)
     Descrizione:

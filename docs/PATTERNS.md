@@ -22,7 +22,7 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
     Ruolo:
     Gestire in modo rigido e sicuro il ciclo di vita di una proposta API, impedendo operazioni fuori sequenza.
     Funzione:
-    Lo smart contract implementa una macchina a stati finiti Pending, Approved, Rejected. Le proposte compatibili vengono approvate automaticamente, mentre quelle contenenti breaking changes rimangono in Pending durante la finestra di opposizione. L'esito definitivo viene determinato secondo la soglia di opposizione e il principio del silenzio-assenso.
+    Lo smart contract implementa una macchina a stati finiti Pending, Approved, Rejected. Per le proposte ammesse, hasBreaking=false consente il Fast-Track. Con hasBreaking=true la proposta rimane in Pending durante la finestra di opposizione, anche quando il report indica una modifica UNKNOWN o una modifica retrocompatibile soggetta a revisione secondo Strict. L'esito definitivo viene determinato secondo la soglia di opposizione e il principio del silenzio-assenso.
 
 4. Fail-Fast / Startup Guard (Pre-Flight Check)
     Ruolo:

@@ -18,7 +18,7 @@ La garanzia riguarda l’equivalenza di rappresentazione nel modello supportato.
 
 **D-10 – Reference Management.** La specifica deve essere autocontenuta. Sono ammessi riferimenti interni tramite `$ref` e JSON Pointer, per esempio `#/components/schemas/Ordine`. Si controllano sintassi del puntatore ed esistenza della destinazione nel documento. Riferimenti a file esterni o risorse remote, `$dynamicRef` e modifiche dell’URI di base tramite `$id` sono fuori perimetro. Validazione e risoluzione operano senza accessi esterni. La canonicalizzazione conserva il riferimento e include l’intero documento, anche `components`, nell’hash. Il Checker può seguire i puntatori interni necessari all’analisi evitando espansioni ricorsive incontrollate.
 
-**D-11 – Document Validation.** Si distinguono tre livelli. La *Parsing Validation* verifica sintassi, unicità delle chiavi e conformità al modello dati. La *OpenAPI Validation* usa la dipendenza concordata `openapi-spec-validator` per verificare la conformità a OpenAPI 3.1. La *ContractChain Validation* applica i controlli specifici del prototipo, compresi quelli sui riferimenti. Le restrizioni che impediscono accessi esterni si verificano **prima** di qualsiasi operazione del validatore che potrebbe risolvere riferimenti. Tutta la validazione avviene offline.
+**D-11 – Document Validation.** Si distinguono tre livelli. La *Parsing Validation* verifica sintassi, unicità delle chiavi e conformità al modello dati. La *OpenAPI Validation* usa la dipendenza concordata `openapi-spec-validator` per verificare la conformità a OpenAPI 3.1. La *ContractChain Validation* applica i controlli specifici del prototipo, compresi quelli sui riferimenti. Le restrizioni che impediscono accessi esterni si verificano **prima** di qualsiasi operazione del validatore che potrebbe risolvere riferimenti. Tutta la validazione avviene offline. Per un documento ammesso, una differenza rilevata ma fuori catalogo è classificabile come `UNKNOWN` secondo D-19.
 
 **D-12 – Artifact Hashing.** Le impronte sono definite sui byte canonici:
 
@@ -47,7 +47,7 @@ L’ordinamento delle chiavi e il parsing comune rendono riproducibile il confro
 2. Verificare la versione dello standard e controllare i riferimenti prima di attivare operazioni di risoluzione.
 3. Validare il documento OpenAPI offline e completare i controlli ContractChain, inclusa la validità dei puntatori interni. Solo il superamento di tutti i controlli ammette il documento.
 4. Serializzare l’intera specifica secondo D-09, codificare in UTF-8 e calcolare `openApiHash`.
-5. Nel flusso di proposta, confrontare la candidata con l’ultima baseline approvata on-chain. A conclusione dell’analisi, serializzare il report, calcolare `reportHash` e conservare l’artefatto corrispondente. Il Notary Engine può utilizzare le impronte soltanto a elaborazione riuscita.
+5. Nel flusso di proposta, confrontare la candidata con l’ultima baseline approvata on-chain. A conclusione dell’analisi, serializzare il report, calcolare `reportHash` e conservare l’artefatto corrispondente. A elaborazione riuscita, anche un report con modifiche `UNKNOWN` è attestabile. La politica richiede in quel caso la finestra di opposizione.
 
 ## 5. Esempi di equivalenza e differenza
 
@@ -79,20 +79,20 @@ Cambiare il titolo da `Città` a `Città estesa` cambia i byte. Anche invertire 
 
 |                      Esito                       |                    Conseguenza per il workflow                      |
 |--------------------------------------------------|---------------------------------------------------------------------|
-|  Specifica valida e compatibile con la baseline  | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=false` per il fast-track, soggetto ai controlli di governance.                                              |
-| Specifica valida e incompatibile con la baseline | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=true` e attivare la finestra di opposizione.                                                                |
+| Documenti ammessi, politica favorevole al fast-track | L’analisi conclusa con successo può produrre un’attestazione con `hasBreaking=false`, soggetta ai controlli di governance. |
+| Documenti ammessi, politica che richiede revisione | Una modifica `BREAKING`, una `UNKNOWN` o una modifica strutturale retrocompatibile soggetta a Strict comporta `hasBreaking=true`. Dopo un’analisi completa è possibile la notarizzazione per la finestra di opposizione. |
 |              Specifica invalida                  | Un errore di sintassi, una chiave duplicata o una violazione OpenAPI interrompe il flusso. Il sistema non classifica l’errore come breaking change.                                           |
-|           Caratteristica non supportata          | Una versione fuori perimetro, un tipo YAML escluso o un riferimento esterno impedisce l’ammissione. Nessun esito di compatibilità.                                                                   |
+| Caratteristica vietata dal profilo di input | Una versione fuori perimetro, un tipo YAML escluso o un riferimento esterno impedisce l’ammissione. Nessun esito di compatibilità. |
 |         Errore di elaborazione o analisi         | Un errore di validazione tecnica, canonicalizzazione, hashing o analisi interrompe il flusso senza attribuire un valore di compatibilità.                                                        |
 
-Per documenti invalidi, casi non supportati ed errori non si produce alcuna attestazione notarile utilizzabile per creare una proposta. Un’analisi incompleta non abilita il fast-track.
+Per documenti invalidi, caratteristiche vietate dal profilo di input ed errori non si produce alcuna attestazione notarile utilizzabile per creare una proposta. Un’analisi incompleta non abilita il fast-track.
 
 ## 7. Invarianti
 
 - Gli stessi dati supportati, con la stessa rappresentazione canonica, producono gli stessi byte e lo stesso SHA-256 in backend e Gate.
 - Il calcolo include ogni campo del documento OpenAPI e conserva i riferimenti interni senza espanderli.
 - Il report conservato deve consentire di ricalcolare il `reportHash` associato a quella analisi.
-- Una differenza di hash segnala una differenza dell’artefatto. La decisione di compatibilità richiede il confronto del Checker.
+- Una differenza di hash segnala una differenza dell’artefatto. La decisione di compatibilità richiede il confronto del Checker. Una modifica `UNKNOWN` in un’analisi conclusa richiede revisione; un errore tecnico impedisce di emettere un booleano attestabile.
 
 ## 8. Organizzazione preliminare del package condiviso
 
@@ -122,16 +122,17 @@ I golden tests assoceranno ogni input di riferimento ai **byte canonici e al dig
 | Puntatore interno valido, destinazione assente, riferimento esterno, schema autoreferenziale | Riferimento valido preservato, destinazione assente rilevata, riferimento esterno bloccato senza accessi, nessuna espansione incontrollata. |
 | Array riordinato, descrizione modificata o modifica in `components` a parità di `$ref` | I byte e il digest riflettono la modifica. Il vettore numerico distingue anche `1` da `1.0`. |
 | Report conservato e copia con contenuto modificato | Il primo riproduce il digest atteso, la copia ha una propria impronta. |
-| Fallimento della validazione o dell’analisi | Nessuna attestazione utilizzabile. Un esito tecnico non viene interpretato come `hasBreaking=false`. |
+| Analisi conclusa con una modifica `UNKNOWN` | Report attestabile con `hasBreaking=true` e finestra di opposizione. |
+| Input invalido o vietato, errore tecnico o analisi interrotta | Nessun booleano attestabile e nessuna attestazione utilizzabile. |
 
 ## 10. Implicazioni per gli altri componenti
 
-Il backend usa il package per le specifiche caricate e fornisce al Notary Engine le impronte dell’analisi. Al bootstrap la prima specifica segue validazione, canonicalizzazione e SHA-256 prima della registrazione amministrativa. Il Governance Smart Contract continua a verificare versione e hash della baseline corrente anche nel fast-track.
+Il backend usa il package per le specifiche caricate e fornisce al Notary Engine le impronte e l’esito di politica dopo un’analisi conclusa, anche in presenza di modifiche `UNKNOWN`. Al bootstrap la prima specifica segue validazione, canonicalizzazione e SHA-256 prima della registrazione amministrativa. Il Governance Smart Contract continua a verificare versione e hash della baseline corrente anche nel fast-track.
 
 Il Deployment Gate applica lo stesso package alla specifica generata a runtime e verifica on-chain l’autorizzazione del relativo `openApiHash`. Se la specifica è invalida, l’hash differisce da quello autorizzato o la verifica è impossibile, il Gate impedisce l’avvio della nuova versione.
 
 ## 11. Limiti e decisioni rinviate
 
 - Il profilo JSON deterministico lascia distinti alcuni valori numericamente equivalenti. In fase implementativa andranno verificati i casi limite di precisione, evitando conversioni con perdita di significato.
-- La struttura del report, le strategie, la classificazione delle breaking changes e dei casi non analizzabili spettano a [COMPATIBILITY_CHECKER.md](COMPATIBILITY_CHECKER.md). La codifica e i campi dell’attestazione spettano a [ATTESTATION.md](ATTESTATION.md).
+- La struttura del report, le strategie, la classificazione delle breaking changes e il trattamento distinto di modifiche non classificabili ed errori spettano a [COMPATIBILITY_CHECKER.md](COMPATIBILITY_CHECKER.md). La codifica e i campi dell’attestazione spettano a [ATTESTATION.md](ATTESTATION.md).
 - Il packaging, la distribuzione nei container, le interfacce Python definitive e la configurazione concreta di PyYAML e del validatore offline sono rinviati all’implementazione. La normalizzazione di `apiName` resta una questione distinta dalla canonicalizzazione del documento.

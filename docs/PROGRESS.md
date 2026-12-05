@@ -1,5 +1,30 @@
 # Stato di avanzamento di ContractChain
 
+## 5 dicembre 2026
+
+### Interface Design — Compatibility Checker
+
+Il team ha completato la progettazione del Compatibility Checker e ha approvato le decisioni D-14–D-23. Ha approvato anche l’allineamento di `design/CANONICALIZATION.md`, `ARCHITECTURE.md`, `PATTERNS.md`, `PROJECT_CONTEXT.md` e `TECHNOLOGY_STACK.md`. [Documento approvato](design/COMPATIBILITY_CHECKER.md)
+
+| Decisione | Regola approvata |
+|---|---|
+| D-14 – Modello di analisi | Il Checker confronta staticamente la candidata con l’ultima baseline approvata on-chain per lo stesso `apiId`. A parità di artefatti, strategia e versione della politica, il risultato è deterministico. |
+| D-15 – Strategie concrete | La configurazione autorizzata seleziona `BackwardCompatibilityStrategy` (predefinita) o `StrictCompatibilityStrategy`. Condividono la classificazione tecnica. Strict richiede revisione anche per le modifiche strutturali classificate `NON_BREAKING`. |
+| D-16 – Breaking rules | Le 20 regole BC-01–BC-20 identificano modifiche `BREAKING` tenendo conto degli effetti su operazioni, input e output. |
+| D-17 – Non-breaking rules | Le 12 regole NBC-01–NBC-12 identificano modifiche `NON_BREAKING` quando sono soddisfatte le rispettive precondizioni. |
+| D-18 – Riferimenti | Il resolver segue i JSON Pointer interni separatamente nella baseline e nella candidata e rileva i cicli. Gli artefatti canonici restano integri. |
+| D-19 – Modifiche non classificabili | Ogni differenza rilevante deve essere documentata. Se il confronto si completa ma una differenza resta fuori catalogo, il report la registra come `UNKNOWN` con posizione e motivo. Entrambe le strategie richiedono l’Objection Window. Input invalidi o vietati, errori tecnici e analisi interrotte bloccano il flusso prima dell’attestazione. |
+| D-20 – Compatibility Report | Il report JSON è deterministico, versionato e immutabile. Distingue la classificazione tecnica di ogni modifica dalla decisione di revisione presa dalla strategia. |
+| D-21 – Significato operativo di `hasBreaking` | Ad analisi conclusa, il flag è `true` se almeno una modifica ha `requiresReview=true`, anche con zero rotture accertate. L’esito è `REQUIRES_REVIEW` e si apre l’Objection Window. Con `false` l’esito è `COMPATIBLE` e la proposta può accedere al Fast-Track, subordinato ai controlli on-chain. Un’analisi fallita non produce un flag utilizzabile. |
+| D-22 – Interfaccia e struttura interna | Nel backend il Context riceve la strategia tramite dependency injection. Il confronto usa comparator, resolver, catalogo di regole e modelli Pydantic. |
+| D-23 – Test e benchmark | Sono previsti test pytest per regole, strategie e integrazione, benchmark del Checker e misure end-to-end. La verifica delle prestazioni resta da eseguire durante l’implementazione. |
+
+**Limiti.** Il Checker valuta le specifiche OpenAPI. Il comportamento a runtime e le aspettative non dichiarate dei Consumer restano fuori perimetro. Una proposta con rilievi `UNKNOWN` può essere approvata per silenzio-assenso secondo le regole on-chain. Il report conserva l’incertezza tecnica anche dopo l’approvazione.
+
+**Decisioni rinviate.** Restano da definire configurazione e autorizzazione della politica, firme Python, dettagli della serializzazione versionata del report (incluso l’ordinamento a parità di posizione) e perimetro esatto dei metadati ammessi. I documenti dedicati preciseranno le regole temporali e decisionali dell’opposizione, la struttura firmata dell’attestazione e le interfacce di persistenza e REST.
+
+**Prossima attività — Governance Rules.** Definire le regole di opposizione e finalizzazione delle proposte in [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md).
+
 ## 4 dicembre 2026
 
 ### Interface Design — OpenAPI Canonicalization

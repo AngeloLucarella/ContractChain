@@ -10,10 +10,10 @@ Identità, numerazione delle versioni e bootstrap seguono [API Identity](API_IDE
 
 | Decisione | Regola |
 |---|---|
-| D-24 – Roles & Access Control | Privilegi amministrativi del consorzio, Provider e Consumer per API, attestazione tecnica del Trusted Notary. |
+| D-24 – Roles & Access Control | Il consorzio amministra anche le chiavi notarili. Provider e Consumer hanno ruoli per API. Il Trusted Notary usa la sola chiave attiva (D-42). |
 | D-25 – Consumer Dependency Registration | Il consorzio amministra le dipendenze per identità stabile dell’API. |
 | D-26 – Proposal State Machine | Tre soli stati. Una richiesta che fallisce l’ammissione non entra nello storico delle proposte. |
-| D-27 – Proposal Admission & Fast-Track | Entrambi i percorsi richiedono gli stessi controlli. Il Fast-Track registra e autorizza in una transazione. |
+| D-27 – Proposal Admission & Fast-Track | Entrambi i percorsi richiedono la firma della chiave notarile attiva all’ammissione e gli stessi controlli. Il Fast-Track registra e autorizza in una transazione. |
 | D-28 – Objection Window Duration | Durata positiva stabilita al deployment, immutabile per istanza. |
 | D-29 – Objection Threshold | Per un elettorato non vuoto il rigetto richiede la maggioranza assoluta degli aventi diritto. |
 | D-30 – Objection Management | Una sola opposizione esplicita e irrevocabile per avente diritto e proposta. |
@@ -32,9 +32,10 @@ Il Consortium Administrator è rappresentato nel prototipo da un account blockch
 | Autorizzare la prima registrazione dell’API e della baseline | Consortium Administrator | Procedura manuale supervisionata D-04, una sola volta per API. Nessuna sovrascrittura. |
 | Registrare o rimuovere una dipendenza | Consortium Administrator | Solo nel Registry e per API già registrate. |
 | Aggiornare la politica globale | Consortium Administrator | Ogni aggiornamento effettivo incrementa la versione e genera un evento. |
+| Gestire gli indirizzi notarili | Consortium Administrator | Registra e ritira riserve, ruota o revoca l’attiva, attiva una Standby in assenza di un’attiva. Le transizioni e gli eventi seguono D-42. |
 | Presentare una proposta | API Provider proprietario | Firma con il proprio wallet e presenta un’attestazione valida per la propria API. Non sceglie politica, durata o aventi diritto. |
 | Presentare un’opposizione | API Consumer incluso nello snapshot | Firma con il proprio wallet, una volta per proposta durante la finestra. |
-| Produrre e firmare l’attestazione tecnica | Trusted Notary | Il backend custodisce la sola chiave dedicata del Notary. Sono attestabili solo analisi concluse con successo. |
+| Produrre e firmare l’attestazione tecnica | Trusted Notary | Il backend custodisce solo la privata attiva. Le riserve restano offline. Sono attestabili solo analisi concluse con successo. |
 | Finalizzare una proposta scaduta | Qualsiasi account | Operazione permissionless. Il mittente non può scegliere l’esito. |
 | Consultare politica, dipendenze, proposte e autorizzazioni | Qualsiasi account con accesso in lettura alla rete | La lettura dello stato on-chain non attribuisce privilegi di scrittura. |
 
@@ -63,7 +64,7 @@ L’API deve esistere. Il Registry rifiuta l’indirizzo zero, le iscrizioni dup
 Prima di usare `hasBreaking`, il Governance Smart Contract verifica per entrambi i percorsi:
 
 1. L’API esiste, la sua identità coincide con quella attestata e il mittente è il Provider proprietario.
-2. La firma è valida, il firmatario è un Trusted Notary autorizzato e i dati presentati corrispondono al contenuto firmato. L’attestazione supera i controlli contro il riutilizzo improprio.
+2. La firma EIP-712 è valida nel dominio del contratto e il firmatario recuperato coincide con l’attuale `activeNotary`. In assenza di un’attiva l’ammissione fallisce. Si usano i dati firmati, si verificano nonce libero e `block.timestamp < expiresAt`. Solo l’ammissione riuscita consuma il nonce e registra digest e firmatario. [Attestazione, D-40–D-44](ATTESTATION.md)
 3. Versione **e** hash della baseline attestata coincidono con quelli correnti on-chain. La versione candidata è l’ultima approvata più uno. Per lo stesso `apiId` non esiste un’altra proposta `Pending`.
 4. Identificatore della strategia e versione della politica attestati coincidono con entrambi i valori globali correnti on-chain.
 
@@ -177,6 +178,7 @@ Il prototipo conserva le autorizzazioni senza revoca amministrativa, scadenza au
 
 - Ogni API ammette al massimo una proposta `Pending`. Solo il Provider proprietario presenta una proposta per la propria API.
 - Ogni proposta ammessa corrisponde a identità, versione e hash della baseline corrente e alla politica autorizzata al momento dell’ammissione. Gli errori tecnici non producono attestazioni utilizzabili.
+- Una rotazione o una revoca conserva i nonce consumati, le proposte ammesse e le autorizzazioni delle release. La finalizzazione di una Pending non richiede una nuova attestazione né il ricontrollo della chiave attiva o della scadenza notarile.
 - Ogni opposizione appartiene a un indirizzo dello snapshot. Vale al massimo una volta per Consumer e proposta. Vale sempre `0 <= objectionCount <= eligibleConsumerCount`.
 - Snapshot, numerosità, soglia e deadline sono immutabili dall’apertura. Le opposizioni richiedono un timestamp strettamente inferiore alla deadline. La finalizzazione richiede un timestamp maggiore o uguale.
 - Gli stati terminali sono irreversibili. Un aggiornamento della politica non cambia le condizioni di una proposta ammessa.
@@ -189,6 +191,7 @@ La verifica prevista usa Hardhat sull’EVM locale per gli effetti on-chain e py
 | Area | Casi da verificare e risultati attesi |
 |---|---|
 | Access control e Registry | Registrare e autorizzare la baseline iniziale, rifiutarne la sovrascrittura. Consentire iscrizione e rimozione amministrative. Rifiutare operazioni amministrative da altri account, API inesistente, indirizzo zero, duplicato e autoiscrizione del Provider. Verificare gli eventi. Rifiutare proposte di terzi e firme di un Notary non autorizzato. |
+| Chiavi notarili | Ammettere con l’attiva e rifiutare Standby, Retired e chiavi estranee. Ruotare dopo la firma e prima dell’ammissione. Revocare senza sostituta, verificare il blocco delle nuove proposte, finalizzare una Pending preesistente e verificare una release già autorizzata. Ripristinare con una Standby e controllare firmatario storico ed eventi. |
 | Ammissione | Con attestazione valida provare entrambi i percorsi. In entrambi rifiutare baseline superata per versione o hash, versione candidata errata, firma invalida, dati discordanti e riutilizzo improprio. Uno slot occupato blocca una seconda proposta della stessa API anche in Fast-Track. Due API distinte procedono in parallelo. |
 | Opposizioni | Per elettorati pari e dispari provare zero opposizioni, conteggio sotto soglia, opposizioni di esattamente metà di un elettorato pari e maggioranza assoluta raggiunta. Rifiutare duplicati e mittenti estranei. Accettare ulteriori opposizioni dopo il raggiungimento della soglia se la finestra è aperta. |
 | Confini temporali | Con il tempo di Hardhat verificare il blocco subito prima della deadline, quello esattamente alla deadline e uno successivo. Opposizione ammessa solo prima. Finalizzazione anticipata sempre rifiutata, anche a maggioranza già raggiunta. Una durata zero al deployment è rifiutata. |
@@ -206,20 +209,19 @@ La verifica prevista usa Hardhat sull’EVM locale per gli effetti on-chain e py
 | Componente | Dato o azione richiesti |
 |---|---|
 | Backend e Compatibility Checker | Il livello applicativo recupera baseline e politica correnti, fornisce input e strategia al Checker e conserva il report immutabile. Il Checker resta indipendente da blockchain e REST. |
-| Notary Engine | Firma i risultati tecnici conclusivi con gli hash e la politica applicata. Non firma le transazioni delle organizzazioni né provvede alla finalizzazione. |
+| Notary Engine | All’avvio e prima di firmare verifica che la chiave configurata corrisponda all’attiva on-chain. Firma i risultati tecnici conclusivi con gli hash e la politica applicata. Non firma le transazioni delle organizzazioni né provvede alla finalizzazione. |
 | Frontend | Usa il wallet per proposta e opposizione. Mostra stato, deadline, soglia e conteggio. Dopo la scadenza offre l’azione di finalizzazione anche a un account estraneo alla proposta. |
 | Consortium Git & Notifier | Pubblica specifica e Pull Request. Per una finestra aperta ricava i destinatari dallo snapshot della proposta. |
-| Governance Smart Contract e Registry | Il primo verifica le attestazioni, mantiene politica, proposte, snapshot, baseline e autorizzazioni. Il secondo fornisce le adesioni correnti per API. |
+| Governance Smart Contract e Registry | Il primo gestisce gli indirizzi notarili, verifica le attestazioni rispetto alla chiave attiva, mantiene politica, proposte, snapshot, baseline e autorizzazioni. Il secondo fornisce le adesioni correnti per API. |
 | Deployment Gate e deployment Docker | Il Gate verifica la tripla della release in sola lettura prima dell’avvio. La procedura di deployment deve preservare la versione già in servizio se la candidata viene bloccata. |
 
 ## 19. Limiti, assunzioni di fiducia e decisioni rinviate
 
-Il bootstrap e le adesioni iniziali richiedono fiducia nell’amministrazione. La firma rende verificabili provenienza e politica dichiarata, mentre la correttezza dell’analisi dipende dal Trusted Notary e dal backend. La mancata opposizione non documenta una revisione umana. Un’API con pochi Consumer concentra il potere di opposizione, una con molti aumenta il costo dello snapshot. L’assenza di un finalizzatore obbligato lascia aperta la possibilità di attesa dopo la deadline. La permanenza delle autorizzazioni abilita il rollback anche verso release successivamente considerate insicure.
+Il bootstrap, le adesioni iniziali e la gestione delle chiavi notarili richiedono fiducia nell’amministrazione. La revoca d’emergenza può sospendere le nuove ammissioni fino all’attivazione di una riserva e al riallineamento del backend. La finalizzazione delle proposte ammesse e il controllo delle release autorizzate continuano. Rimangono efficaci le decisioni già registrate, anche se una chiave è riconosciuta come compromessa in seguito. La firma rende verificabili provenienza e politica dichiarata, mentre la correttezza dell’analisi dipende dal Trusted Notary e dal backend. La mancata opposizione non documenta una revisione umana. Un’API con pochi Consumer concentra il potere di opposizione, una con molti aumenta il costo dello snapshot. L’assenza di un finalizzatore obbligato lascia aperta la possibilità di attesa dopo la deadline. La permanenza delle autorizzazioni abilita il rollback anche verso release successivamente considerate insicure.
 
 | Documento successivo | Dettagli da definire |
 |---|---|
-| [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md) | Firme e nomi ABI definitivi, tipi dell’identificatore di strategia e degli identificatori di proposta, strutture Solidity, eventi e accesso allo snapshot e alle autorizzazioni. |
-| [ATTESTATION.md](ATTESTATION.md) | Formato, tipi, codifica firmata e meccanismo definitivo di replay protection, incluso il legame della politica con gli altri dati attestati. |
+| [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md) | Firme e nomi ABI definitivi, tipo degli identificatori di proposta, strutture Solidity, eventi e accesso allo snapshot e alle autorizzazioni. |
 | [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Recupero dello snapshot e invio delle notifiche agli aventi diritto. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Verifica operativa di identità, versione e hash runtime, rollback e continuità del deployment Docker. |
 | [REST_API.md](REST_API.md) e [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Interfacce applicative e persistenza off-chain nei rispettivi perimetri. |

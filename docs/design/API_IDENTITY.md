@@ -65,6 +65,6 @@ Lo storico off-chain conserva anche i riferimenti agli artefatti delle proposte 
 ## 8. Decisioni rinviate
 
 - **Nomi API.** Restano da concordare la regola esatta di normalizzazione di `apiName` e il trattamento di maiuscole, spazi e Unicode. Questa scelta è distinta dalla canonicalizzazione dei documenti OpenAPI.
-- **Artefatti e attestazioni.** La rappresentazione canonica delle specifiche e il calcolo delle impronte crittografiche sono definiti in [CANONICALIZATION.md](CANONICALIZATION.md). Restano da definire il formato e la codifica firmata dell'attestazione che collega API, baseline, candidata, report di compatibilità e politica autorizzata.
+- **Artefatti e attestazioni.** La rappresentazione canonica delle specifiche e il calcolo delle impronte crittografiche sono definiti in [CANONICALIZATION.md](CANONICALIZATION.md). La struttura e la codifica EIP-712 che collegano API, baseline, candidata, report di compatibilità e politica autorizzata sono definite in [ATTESTATION.md](ATTESTATION.md).
 - **Interfacce e persistenza.** I documenti dedicati preciseranno generazione e tipo di `proposalId`, firme ABI ed eventi, endpoint REST e schema SQLite.
 - **Autorizzazioni di rilascio.** D-35 conserva le autorizzazioni delle release approvate, inclusa la baseline iniziale, senza revoca nel prototipo. Restano da definire l’interfaccia del Gate e i dettagli operativi. [Governance Rules](GOVERNANCE_RULES.md)

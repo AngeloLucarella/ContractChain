@@ -58,13 +58,13 @@ La successiva candidata è la versione 3 e il Checker deve confrontarla con la s
 
 ## 7. Implicazioni per gli altri componenti
 
-Il Consumer Dependency Registry determina i Consumer abilitati per API. Il frontend usa il wallet dell’organizzazione e distingue i tentativi tramite `proposalId`. Il Checker recupera la specifica off-chain corrispondente alla baseline on-chain. L’attestazione del Notary Engine deve permettere al Governance Smart Contract di ricondurre l’analisi alla baseline effettivamente usata.
+Il Consumer Dependency Registry fornisce le adesioni per API. Per ciascuna proposta aperta valgono i diritti fissati nello snapshot. Il frontend usa il wallet dell’organizzazione e distingue i tentativi tramite `proposalId`. Il livello applicativo fornisce al Checker la specifica off-chain corrispondente alla baseline on-chain. L’attestazione del Notary Engine deve permettere al Governance Smart Contract di ricondurre l’analisi alla baseline effettivamente usata.
 
-Lo storico off-chain conserva anche i riferimenti agli artefatti delle proposte rigettate. Prima dell’avvio del servizio, il Deployment Gate verifica on-chain l’autorizzazione dell’hash della specifica generata a runtime e impedisce l’avvio se la verifica fallisce.
+Lo storico off-chain conserva anche i riferimenti agli artefatti delle proposte rigettate. Prima dell’avvio del servizio, il Deployment Gate verifica on-chain l’autorizzazione della tripla `(apiId, version, runtimeHash)` e impedisce l’avvio se la verifica fallisce.
 
 ## 8. Decisioni rinviate
 
 - **Nomi API.** Restano da concordare la regola esatta di normalizzazione di `apiName` e il trattamento di maiuscole, spazi e Unicode. Questa scelta è distinta dalla canonicalizzazione dei documenti OpenAPI.
-- **Artefatti e attestazioni.** Restano da definire i byte canonici della specifica e la codifica firmata che collega analisi, baseline e candidata.
+- **Artefatti e attestazioni.** La rappresentazione canonica delle specifiche e il calcolo delle impronte crittografiche sono definiti in [CANONICALIZATION.md](CANONICALIZATION.md). Restano da definire il formato e la codifica firmata dell'attestazione che collega API, baseline, candidata, report di compatibilità e politica autorizzata.
 - **Interfacce e persistenza.** I documenti dedicati preciseranno generazione e tipo di `proposalId`, firme ABI ed eventi, endpoint REST e schema SQLite.
-- **Autorizzazioni di rilascio.** La politica di revoca delle autorizzazioni delle versioni precedenti resta aperta.
+- **Autorizzazioni di rilascio.** D-35 conserva le autorizzazioni delle release approvate, inclusa la baseline iniziale, senza revoca nel prototipo. Restano da definire l’interfaccia del Gate e i dettagli operativi. [Governance Rules](GOVERNANCE_RULES.md)

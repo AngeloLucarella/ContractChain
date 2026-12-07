@@ -32,9 +32,9 @@ A differenza di una soluzione basata esclusivamente su un database centralizzato
 
 La scelta di una blockchain consortile, rispetto a una blockchain pubblica, è motivata dalla natura del contesto applicativo, nel quale i partecipanti sono organizzazioni identificabili e soggette a regole condivise. Non è pertanto necessario consentire una partecipazione indiscriminata alla rete, ma garantire la verificabilità delle decisioni tra gli enti autorizzati.
 
-Un registro delle dipendenze, separato e protetto da controllo degli accessi, associa gli indirizzi blockchain ai consumer e determina chi può votare per ciascuna API.
+Un registro delle dipendenze, separato e protetto da controllo degli accessi, associa gli indirizzi dei Consumer a ogni API. All’apertura di una finestra il Governance Smart Contract copia gli aventi diritto nello snapshot della proposta.
 
-La logica di governance è implementata mediante smart contract Solidity, responsabili della gestione delle proposte, della verifica delle autorizzazioni, della registrazione dei voti e dell'applicazione delle regole di approvazione.
+La logica di governance è implementata mediante smart contract Solidity, responsabili della gestione delle proposte, della verifica delle autorizzazioni, della registrazione delle opposizioni e dell'applicazione delle regole di approvazione.
 
 L'utilizzo di smart contract permette di esprimere le regole decisionali attraverso logiche condivise e verificabili. L'effettiva indipendenza della governance dipende tuttavia anche dalla distribuzione del controllo sui nodi validatori, sulle chiavi crittografiche e sui privilegi amministrativi, in particolare dall'amministrazione del registro delle dipendenze, che determina la composizione dell'elettorato.
 
@@ -47,7 +47,7 @@ Le specifiche API e i report di compatibilità vengono elaborati e conservati of
 
 Il Compatibility Checker analizza le versioni dei contratti, mentre il Notary Engine produce un'attestazione firmata contenente le informazioni essenziali dell'analisi, tra cui gli hash degli artefatti e l'indicatore hasBreaking, che esprime la necessità di revisione secondo la politica applicata. Comprende breaking changes, modifiche non classificabili e modifiche strutturali retrocompatibili sottoposte a revisione dalla strategia Strict.
 
-Lo smart contract utilizza l'esito attestato per selezionare il processo di governance appropriato: approvazione accelerata quando la politica consente il Fast-Track oppure apertura di una finestra temporale di opposizione per i consumer registrati, al termine della quale l'esito viene determinato secondo la soglia di opposizione e il principio del silenzio-assenso. La decisione registrata on-chain viene inoltre consultata, in sola lettura, all'avvio del servizio da parte del Deployment Gate, per verificare che la rappresentazione canonica del contratto API generato dal servizio corrisponda, attraverso il confronto delle impronte crittografiche, a quella autorizzata on-chain.
+All’ammissione il Governance Smart Contract verifica anche la corrispondenza tra politica attestata e politica globale autorizzata on-chain, per identificatore e versione. Applica quindi il Fast-Track oppure apre la finestra di opposizione. Dalla deadline qualsiasi account può finalizzare con una transazione. Il contratto rigetta se si è opposta la maggioranza assoluta dello snapshot non vuoto, altrimenti approva. All’avvio il Deployment Gate verifica in sola lettura l’autorizzazione della release per API, versione e hash canonico runtime. Le autorizzazioni precedenti restano valide.
 
 Questa separazione è stata scelta per evitare di trasferire sulla blockchain attività computazionalmente e funzionalmente più adatte al backend, mantenendo on-chain le decisioni e i dati necessari alla loro verifica.
 

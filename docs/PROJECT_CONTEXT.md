@@ -24,7 +24,7 @@ L'evoluzione controllata dei contratti API in un ambiente multi-organizzazione d
     Descrizione:
     In un modello basato sul consenso multi-ente, la mancata partecipazione dei consumer al processo decisionale può ostacolare o ritardare l'evoluzione dei servizi del provider.
     Implicazione Architetturale:
-    Definizione di finestre temporali certe, calcolo dinamico dell'elettorato tramite Registry e applicazione del silenzio-assenso alla scadenza.
+    Definizione di finestre temporali certe, snapshot degli aventi diritto dal Registry all’apertura e finalizzazione permissionless dalla scadenza. La transazione approva per silenzio-assenso quando manca la maggioranza assoluta delle opposizioni.
 
 4. Divario tra accordo formale e rilascio fisico
     Descrizione:
@@ -42,4 +42,4 @@ L'evoluzione controllata dei contratti API in un ambiente multi-organizzazione d
     Descrizione:
     L'evoluzione delle API richiede che i consumer interessati vengano informati tempestivamente delle modifiche proposte e possano confrontare le nuove specifiche con quelle precedenti. Una comunicazione frammentata rende difficile la valutazione dell'impatto delle modifiche.
     Implicazione Architetturale:
-    Introduzione del Consortium Git & Notifier, che pubblica le specifiche in un repository condiviso, rende consultabili le differenze tramite pull request e notifica i consumer registrati per l'API interessata.
+    Introduzione del Consortium Git & Notifier, che pubblica le specifiche in un repository condiviso, rende consultabili le differenze tramite pull request e notifica l’apertura della finestra ai Consumer nello snapshot della proposta.

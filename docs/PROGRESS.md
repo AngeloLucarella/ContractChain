@@ -1,5 +1,37 @@
 # Stato di avanzamento di ContractChain
 
+## 7 dicembre 2026
+
+### Interface Design — Governance Rules
+
+Il team ha completato la revisione e approvato [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), comprese le precisazioni sulla D-34. Sono completati **4 documenti su 10 (40%)**: API Identity, Canonicalization, Compatibility Checker e Governance Rules. Le decisioni implementative approvate coprono **D-01–D-35**. Il prossimo documento è [ATTESTATION.md](design/ATTESTATION.md).
+
+| Decisione approvata | Regola |
+|---|---|
+| D-24 – Roles & Access Control | L’amministratore supervisiona il bootstrap e gestisce Registry e politica. Il Provider propone per la propria API, il Consumer può opporsi se avente diritto e il Trusted Notary firma l’attestazione tecnica. |
+| D-25 – Consumer Dependency Registration | Il consorzio amministra il Consumer Dependency Registry. Le adesioni sono associate all’identità stabile dell’API. |
+| D-26 – Proposal State Machine | Gli stati sono `Pending`, `Approved` e `Rejected`. Gli ultimi due sono terminali. Ogni API ammette al massimo una proposta `Pending`. |
+| D-27 – Proposal Admission & Fast-Track | Entrambi i percorsi verificano Provider, attestazione, baseline, candidata, politica e slot libero. Dopo l’ammissione, `hasBreaking=false` comporta approvazione e autorizzazione atomiche con aggiornamento della baseline. Con `true` si apre la finestra. |
+| D-28 – Objection Window Duration | La durata positiva è configurata al deployment e immutabile per istanza. Sono ammesse opposizioni solo prima della deadline. |
+| D-29 – Objection Threshold | Con `N > 0` servono `floor(N / 2) + 1` opposizioni per il rigetto. La maggioranza assoluta si calcola su tutti gli aventi diritto nello snapshot, senza quorum minimo di partecipazione. |
+| D-30 – Objection Management | Ogni Consumer avente diritto può presentare una sola opposizione irrevocabile per proposta. La partecipazione è facoltativa. |
+| D-31 – Consumer Snapshot | All’apertura sono fissati aventi diritto, numerosità, soglia e deadline. Il Notifier usa questo snapshot, che rimane valido anche se il Registry cambia. |
+| D-32 – Proposal Finalization | A partire dalla deadline qualsiasi account può finalizzare con una transazione. Fino alla sua esecuzione la proposta resta `Pending`. |
+| D-33 – Zero-Consumer Scenario | Con zero Consumer e flag falso si applica il Fast-Track. Con flag vero la proposta attende la finestra ordinaria con snapshot vuoto e viene approvata alla finalizzazione. |
+| D-34 – Compatibility Policy Authorization | Il consorzio autorizza e versiona on-chain una politica globale, inizialmente Backward/1. Il backend legge strategia e versione insieme o dallo stesso stato della blockchain e usa l’implementazione delle regole della revisione autorizzata. Se la revisione manca, interrompe il flusso senza fallback né attestazione utilizzabile. All’ammissione il contratto rifiuta attestazioni obsolete. Le proposte già ammesse conservano la politica originaria. |
+| D-35 – Previous Release Authorization | La Current Baseline è l’ultima versione approvata per API e guida le analisi successive. Le Authorized Releases conservano tutte le triple approvate `(apiId, version, openApiHash)`, anche per il rollback. |
+
+Il team ha approvato gli aggiornamenti a [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md), [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [REQUIREMENTS.md](REQUIREMENTS.md), [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md), [API_IDENTITY.md](design/API_IDENTITY.md), [CANONICALIZATION.md](design/CANONICALIZATION.md) e [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md).
+
+**Limiti e fiducia.** Il bootstrap e le adesioni prima dello snapshot dipendono dall’amministrazione del consorzio. La firma permette di verificare la provenienza dell’attestazione e la politica dichiarata. La corretta esecuzione delle regole dipende dal backend e dal Trusted Notary. Il silenzio di un Consumer non prova una revisione umana. Con pochi Consumer il potere di opposizione è concentrato, mentre al crescere dell’elettorato aumenta il costo della copia on-chain. La finalizzazione richiede che qualcuno invii una transazione. Una release obsoleta o vulnerabile può restare autorizzata. La continuità del servizio dipende anche dal deployment Docker.
+
+**Attività rinviate**
+
+- Definire in [ATTESTATION.md](design/ATTESTATION.md) il formato, la codifica crittografica firmata e la replay protection dell’attestazione notarile.
+- Definire firme ABI, strutture dati ed eventi in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Aggiornare in seguito il diagramma HLA, inclusa l’etichetta preliminare `castVote()`.
+- Specificare come il [Notifier](design/GIT_NOTIFIER.md) recupera lo snapshot e come il [Deployment Gate](design/DEPLOYMENT_GATE.md) verifica la release, gestisce il rollback e si integra nel deployment.
+- Eseguire i test applicativi e i benchmark del consumo di gas delle operazioni di scrittura, misurando in particolare il costo dello snapshot al variare del numero di Consumer.
+
 ## 5 dicembre 2026
 
 ### Interface Design — Compatibility Checker

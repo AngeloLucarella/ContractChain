@@ -22,7 +22,7 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
     Ruolo:
     Gestire in modo rigido e sicuro il ciclo di vita di una proposta API, impedendo operazioni fuori sequenza.
     Funzione:
-    Lo smart contract implementa una macchina a stati finiti Pending, Approved, Rejected. Per le proposte ammesse, hasBreaking=false consente il Fast-Track. Con hasBreaking=true la proposta rimane in Pending durante la finestra di opposizione, anche quando il report indica una modifica UNKNOWN o una modifica retrocompatibile soggetta a revisione secondo Strict. L'esito definitivo viene determinato secondo la soglia di opposizione e il principio del silenzio-assenso.
+    Lo smart contract implementa una macchina a stati finiti Pending, Approved, Rejected. Per le proposte ammesse, hasBreaking=false consente il Fast-Track. Con hasBreaking=true la proposta rimane in Pending durante la finestra di opposizione, anche quando il report indica una modifica UNKNOWN o una modifica retrocompatibile soggetta a revisione secondo Strict. La proposta resta Pending anche dopo la deadline finché una transazione valida la finalizza.
 
 4. Fail-Fast / Startup Guard (Pre-Flight Check)
     Ruolo:
@@ -39,7 +39,7 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
 ## COMPLEMENTARY PATTERNS AND APPROACHES
 1. Non-Custodial Client-Side Signing
     Ruolo:
-    Il backend non gestisce mai le chiavi private degli utenti. Le transazioni di proposta e voto vengono firmate direttamente dal wallet dell'organizzazione, consentendo allo smart contract di verificare l'indirizzo del mittente e le relative autorizzazioni.
+    Il backend non gestisce mai le chiavi private degli utenti. Le transazioni di proposta e opposizione vengono firmate direttamente dal wallet dell'organizzazione, consentendo allo smart contract di verificare l'indirizzo del mittente e le relative autorizzazioni.
 
 2. On-Chain Registry Pattern
     Ruolo:
@@ -47,8 +47,8 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
 
 3. Optimistic Governance (Time-Bounded Objection)
     Ruolo:
-    Applicato per evitare consumer lock-in: se un consumer registrato non vota entro la scadenza della finestra temporale, il suo silenzio vale come assenso.
+    Il contratto registra solo opposizioni esplicite. Dalla deadline qualsiasi account può finalizzare. Il rigetto richiede più della metà degli aventi diritto nello snapshot, senza quorum di partecipazione. Negli altri casi, incluso lo snapshot vuoto, la transazione approva per silenzio-assenso.
 
 4. Event-Driven Notification (Git-Based Collaboration)
     Ruolo:
-    Il salvataggio di una nuova specifica API attiva il Consortium Git & Notifier, che pubblica la specifica sul repository condiviso e apre una Pull Request. Successivamente, la registrazione della proposta di governance on-chain attiva l'invio delle notifiche ai consumer interessati, censiti nel Registry.
+    Il salvataggio di una nuova specifica API attiva il Consortium Git & Notifier, che pubblica la specifica sul repository condiviso e apre una Pull Request. Successivamente, l’apertura della finestra on-chain attiva l’invio delle notifiche ai Consumer inclusi nello snapshot della proposta.

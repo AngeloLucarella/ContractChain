@@ -129,7 +129,7 @@ I golden tests assoceranno ogni input di riferimento ai **byte canonici e al dig
 
 Il backend usa il package per le specifiche caricate e fornisce al Notary Engine le impronte e l’esito di politica dopo un’analisi conclusa, anche in presenza di modifiche `UNKNOWN`. Al bootstrap la prima specifica segue validazione, canonicalizzazione e SHA-256 prima della registrazione amministrativa. Il Governance Smart Contract continua a verificare versione e hash della baseline corrente anche nel fast-track.
 
-Il Deployment Gate applica lo stesso package alla specifica generata a runtime e verifica on-chain l’autorizzazione del relativo `openApiHash`. Se la specifica è invalida, l’hash differisce da quello autorizzato o la verifica è impossibile, il Gate impedisce l’avvio della nuova versione.
+Il Deployment Gate applica lo stesso package alla specifica generata a runtime e verifica on-chain l’autorizzazione della tripla `(apiId, version, openApiHash)` della release, anche per versioni approvate precedenti alla baseline corrente (D-35). Se la specifica è invalida, l’hash differisce da quello autorizzato o la verifica è impossibile, il Gate impedisce l’avvio della nuova versione.
 
 ## 11. Limiti e decisioni rinviate
 

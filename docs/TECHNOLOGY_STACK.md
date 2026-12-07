@@ -20,7 +20,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono di sviluppare un frontend leggero e component-based. TypeScript riduce errori nelle interfacce client-server, mentre Vite semplifica build e sviluppo locale.
     Ruolo:
-    UI per upload dei contratti, visualizzazione del compatibility report, creazione/consultazione delle proposal on-chain, sistema di votazione e accesso al repository condiviso.
+    UI per upload dei contratti, visualizzazione del compatibility report, creazione/consultazione delle proposal on-chain, presentazione delle opposizioni, finalizzazione permissionless dalla deadline e accesso al repository condiviso.
 
 4. wagmi + viem
     Motivazione:
@@ -74,7 +74,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Libreria Python per interagire con gli smart contract EVM tramite JSON-RPC. Consente di consultare lo stato on-chain e recuperare gli eventi emessi dagli smart contract, utilizzando la relativa ABI.
     Ruolo:
-    Utilizzata in sola lettura dal Consortium Git & Notifier per consultare il Consumer Dependency Registry e rilevare le nuove proposte, dal backend per recuperare gli esiti della governance e dal Deployment Gate per verificare l'autorizzazione al rilascio. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni. 
+    Utilizzata in sola lettura dal Consortium Git & Notifier per rilevare le proposte e consultarne lo snapshot, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni.
 
 13. eth-account
     Motivazione:

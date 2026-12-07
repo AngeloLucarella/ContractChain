@@ -14,9 +14,9 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Motivazione:
     In un contesto interorganizzativo deve essere possibile ricostruire chi ha deciso cosa e quando
     Supporto Architetturale:
-    Stati della proposta e voti registrati on-chain, storico dei rigetti archiviato off-chain, report di compatibilità pubblicati
+    Stati della proposta e opposizioni registrati on-chain, storico dei rigetti archiviato off-chain, report di compatibilità pubblicati
     Conflitti:
-    Riservatezza: voti e hash sono visibili ai membri del consorzio. Costi: ogni registrazione on-chain ha un costo di esecuzione
+    Riservatezza: opposizioni e hash sono visibili ai membri del consorzio. Costi: ogni registrazione on-chain ha un costo di esecuzione
 
 3. Sicurezza e controllo delle chiavi (Security: Authenticity, Authorization)
     Motivazione:
@@ -38,9 +38,9 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Motivazione:
     Il rigetto di una versione API non deve compromettere la continuità operativa
     Supporto Architetturale:
-    In caso di rigetto la versione precedente resta in esecuzione; nel caso di mancata espressione del voto di un consumer subentra silenzio-assenso come anti-lock-in
+    In caso di rigetto la versione precedente resta in esecuzione. Il silenzio-assenso permette la finalizzazione dalla scadenza anche senza partecipazione dei Consumer
     Conflitti:
-    Sicurezza: il Deployment Gate impedisce l’avvio di versioni non autorizzate garantendo la continuità del servizio
+    Il Deployment Gate impedisce l’avvio di una release non autorizzata. La continuità della release già in esecuzione dipende anche dal deployment Docker.
 
 6. Prestazioni ed efficienza delle risorse (Performance efficiency: Time behaviour, Resource utilisation)
     Motivazione:
@@ -54,9 +54,9 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Motivazione:
     I revisori devono capire che cosa approvano o contestano
     Supporto Architetturale:
-    Differenze tra versioni, notifiche mirate ai consumer registrati, interfaccia di voto
+    Differenze tra versioni, notifiche ai Consumer dello snapshot, interfaccia di opposizione
     Conflitti:
-    Sicurezza: ogni voto richiede autenticazione e firma con wallet, un passaggio in più per i revisori
+    Sicurezza: ogni opposizione richiede autenticazione e firma con wallet, un passaggio in più per i revisori
 
 8. Testabilità (Maintainability: Testability)
     Motivazione:
@@ -75,15 +75,15 @@ Questa sezione presenta i principali quality attributes e non-functional require
 
 2. Auditabilità e Tracciabilità
     Requisito Verificabile:
-    Ogni decisione di governance deve essere riconducibile alla relativa proposta all'indirizzo del proposer, all'esito e a una registrazione temporale. Per le proposte soggette a votazione devono essere identificabili anche gli indirizzi dei votanti e le rispettive decisioni.
+    Ogni decisione di governance deve essere riconducibile alla relativa proposta all'indirizzo del proposer, all'esito e a una registrazione temporale. Per le proposte soggette a finestra di opposizione devono essere identificabili le opposizioni registrate e gli indirizzi dei Consumer che le hanno presentate.
     Metodo di Verifica:
-    Ricostruire la sequenza di proposta, votazione e decisione finale consultando gli eventi e lo stato dello smart contract.
+    Ricostruire la sequenza di proposta, eventuali opposizioni e decisione finale consultando gli eventi e lo stato dello smart contract.
 
 3. Sicurezza e controllo delle chiavi
     Requisito Verificabile:
-    Le operazioni di voto devono essere autorizzate mediante firme prodotte dai wallet delle organizzazioni, senza che il backend custodisca le relative chiavi private; il backend conserva soltanto la chiave di notarizzazione, che non consente di votare.
+    Le opposizioni devono essere autorizzate mediante firme prodotte dai wallet delle organizzazioni, senza che il backend custodisca le relative chiavi private. Il backend conserva soltanto la chiave di notarizzazione, che non conferisce diritto di opposizione.
     Metodo di Verifica:
-    Esprimere un voto con un account non autorizzato, e con la chiave di notarizzazione, e verificare il rifiuto della transazione. Verificare inoltre che il backend non memorizzi le chiavi degli utenti.
+    Presentare un’opposizione con un account non autorizzato, e con la chiave di notarizzazione, e verificare il rifiuto della transazione. Verificare inoltre che il backend non memorizzi le chiavi degli utenti.
 
 4. Modificabilità
     Requisito Verificabile:
@@ -111,9 +111,9 @@ Questa sezione presenta i principali quality attributes e non-functional require
 
 8. Prevenzione Consumer lock-in
     Requisito Verificabile:
-    Ogni proposta soggetta a votazione deve poter raggiungere uno stato definitivo alla scadenza della finestra temporale, indipendentemente dalla partecipazione dei consumer.
+    Ogni proposta soggetta a finestra di opposizione deve poter raggiungere uno stato definitivo mediante una transazione di qualsiasi account a partire dalla scadenza, indipendentemente dalla partecipazione dei Consumer.
     Metodo di Verifica:
-    Creare una proposta contenente breaking changes, simulare l'assenza di voti, avanzare il tempo nell'ambiente Hardhat e verificare che la proposta possa essere finalizzata secondo le regole di silenzio-assenso.
+    Creare una proposta contenente breaking changes, simulare l’assenza di opposizioni e avanzare il tempo in Hardhat fino alla deadline. Verificare che la proposta rimanga Pending e che un account estraneo possa finalizzarla con esito Approved per silenzio-assenso.
 
 9. Integrità e Sicurezza
     Requisito Verificabile:

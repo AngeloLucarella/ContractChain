@@ -11,15 +11,15 @@ Il confronto è statico, nella direzione **Baseline → Candidate**, tra due spe
 | Decisione | Applicazione nel prototipo |
 |---|---|
 | D-14 – Compatibility Analysis Model | Static Backward Compatibility Analysis rispetto all’ultima versione approvata on-chain per lo stesso `apiId`. A parità di artefatti, strategia e versione della politica, l’analisi è deterministica. |
-| D-15 – Concrete Compatibility Strategies | Due strategie condividono il confronto tecnico. La configurazione autorizzata seleziona la politica applicabile. |
+| D-15 – Concrete Compatibility Strategies | Due strategie condividono il confronto tecnico. Il consorzio autorizza nel Governance Smart Contract una politica globale identificata da strategia e versione incrementale (D-34). |
 | D-16 – Supported Breaking Changes | Il catalogo iniziale comprende BC-01–BC-20, con regole distinte per operazioni, input e output. |
 | D-17 – Supported Non-Breaking Changes | NBC-01–NBC-12 richiedono la verifica delle precondizioni nel contesto effettivo. |
 | D-18 – Reference Resolution | Il resolver segue soltanto JSON Pointer interni, anche annidati, tenendo distinti i due documenti. |
 | D-19 – Conservative Handling of Unclassified Changes | Ogni differenza rilevante deve essere spiegata. Una differenza rilevata ma non classificabile è `UNKNOWN` e richiede la finestra temporale di opposizione. Un errore interrompe il workflow. |
-| D-20 – Compatibility Report Structure | Il report è un artefatto JSON immutabile, deterministico e versionato. Registra evidenze tecniche e decisioni della politica. |
+| D-20 – Compatibility Report Structure | Il report è un artefatto JSON immutabile, deterministico e versionato. Registra evidenze tecniche, identificatore della strategia, versione della politica, esito e `hasBreaking`. |
 | D-21 – Determination of hasBreaking | Il flag indica se almeno una modifica richiede revisione. È utilizzabile solo per un risultato conclusivo. |
-| D-22 – Strategy Interface & Internal Structure | Un Context riceve la strategia tramite dependency injection e usa comparator, resolver, catalogo e modelli Pydantic nel backend a livelli. |
-| D-23 – Testing & Performance Benchmark | Test pytest per regole, strategie e integrazione. Benchmark del Checker e misure end-to-end secondo i requisiti approvati. |
+| D-22 – Strategy Interface & Internal Structure | Il livello applicativo seleziona la strategia dalla politica on-chain e la inietta nel Context. Il Context resta indipendente dalla blockchain e usa comparator, resolver, catalogo e modelli Pydantic nel backend a livelli. |
+| D-23 – Testing & Performance Benchmark | Test pytest per regole, strategie, selezione dalla politica on-chain ed errori di configurazione, con verifiche di integrazione. Benchmark del Checker e misure end-to-end secondo i requisiti approvati. |
 
 ## 3. Motivazioni
 
@@ -29,7 +29,7 @@ Un cambiamento può essere visibile e descritto con precisione anche quando il c
 
 ## 4. Pipeline di analisi
 
-1. Il livello applicativo individua l’ultima baseline approvata per l’API (D-05) e consegna al Checker baseline e candidata, con versioni, documenti validati e hash verificati secondo D-07–D-13. La candidata ha la versione approvata più uno. La configurazione autorizzata fornisce strategia e `policyVersion`.
+1. Il livello applicativo individua l’ultima baseline approvata per l’API (D-05) e consegna al Checker baseline e candidata, con versioni, documenti validati e hash verificati secondo D-07–D-13. La candidata ha la versione approvata più uno. Il livello applicativo legge identificatore della strategia e `policyVersion` dal Governance Smart Contract tramite Blockchain Adapter e web3.py, in un’unica lettura o con letture riferite allo stesso stato della blockchain (D-34). Se la lettura fallisce o la coppia non è supportata, interrompe il flusso senza fallback e senza attestazione utilizzabile. Per la coppia supportata inietta nel Checker l’implementazione Python che applica le regole della revisione autorizzata.
 2. Lo Structural Comparator rileva le differenze nell’intero documento. Abbina le operazioni per `(HTTPMethod, Path)` e i parametri per `(name, in)`, dopo avere composto i parametri del Path Item con le ridefinizioni dell’operazione. La posizione in una lista di parametri non ne stabilisce l’identità.
 3. Il Reference Resolver verifica gli effetti indiretti seguendo i JSON Pointer nei due documenti, compresi quelli annidati. Un identico `$ref` può puntare a due definizioni diverse. Una cache distinta per documento riusa le risoluzioni. Tenere traccia delle visite nel ramo corrente consente di distinguere un ciclo da un riuso dello stesso schema. Le viste risolte servono al confronto e preservano specifiche canoniche e hash. Nessun accesso a file esterni o rete e nessuna nuova libreria.
 4. Per ciascuna differenza rilevante, applicare una regola nel contesto request o response, oppure registrarne il motivo come `UNKNOWN`. Verificare anche i cambiamenti residui dopo l’applicazione delle regole. Una regola sul contenitore assorbe solo le conseguenze della stessa modifica: la rimozione di un path copre i suoi metodi rimossi, senza nascondere una modifica indipendente altrove. Un singolo cambiamento in uno schema condiviso può invece avere effetti tecnici distinti su input e output.
@@ -37,14 +37,14 @@ Un cambiamento può essere visibile e descritto con precisione anche quando il c
 
 ## 5. Strategy Pattern e strategie concrete
 
-| Modifica tecnica | BackwardCompatibilityStrategy (predefinita) | StrictCompatibilityStrategy |
+| Modifica tecnica | BackwardCompatibilityStrategy (politica iniziale) | StrictCompatibilityStrategy |
 |---|---|---|
 | Specifiche identiche | Fast-Track | Fast-Track |
 | Solo descrizioni o metadati esplicitamente ammessi, incluso `info.version` | Fast-Track | Fast-Track |
 | Strutturale, dimostrata `NON_BREAKING` | Fast-Track | Objection Window, classificazione `NON_BREAKING` |
 | `BREAKING` oppure `UNKNOWN` | Objection Window | Objection Window |
 
-La scelta tra le strategie riguarda il percorso di governance. Il comparator, il resolver e le regole tecniche sono condivisi ove possibile. Il Provider non può scegliere una strategia meno restrittiva al momento della proposta. Le modalità di autorizzazione della configurazione restano da definire.
+La scelta tra le strategie riguarda il percorso di governance. Il comparator, il resolver e le regole tecniche sono condivisi ove possibile. Il Provider non può scegliere una strategia meno restrittiva al momento della proposta. Il Consortium Administrator aggiorna la politica globale on-chain. La configurazione iniziale è Backward, versione 1. Ogni aggiornamento effettivo incrementa la versione, anche se la strategia conserva il suo identificatore. [Governance Rules, D-34](GOVERNANCE_RULES.md)
 
 ## 6. Catalogo delle breaking changes
 
@@ -211,7 +211,7 @@ La baseline comune agli esempi è la seguente specifica. Le quattro candidate so
   "identity": {"reportVersion": "1", "apiId": "0xabababababababababababababababababababababababababababababababab"},
   "baseline": {"version": 1, "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
   "candidate": {"version": 2, "openApiHash": "0x203eb968a96ac6d3b42818a09832fb5c43151bf048a3984db87f52cd06e41e44"},
-  "analysis": {"strategy": "StrictCompatibilityStrategy", "policyVersion": "1", "status": "REQUIRES_REVIEW", "hasBreaking": true},
+  "analysis": {"strategy": "StrictCompatibilityStrategy", "policyVersion": "2", "status": "REQUIRES_REVIEW", "hasBreaking": true},
   "summary": {"totalChanges": 1, "breakingChanges": 0, "nonBreakingChanges": 1, "unknownChanges": 0},
   "changes": [
     {
@@ -237,7 +237,7 @@ Per la strategia Backward vale `hasBreaking = (breakingChanges > 0) OR (unknownC
 | `false` | `COMPATIBLE` | Fast-Track, subordinato agli ulteriori controlli on-chain. |
 | `true` | `REQUIRES_REVIEW` | Objection Window, anche con zero breaking changes accertate. |
 
-`COMPATIBLE` significa che la politica consente il Fast-Track. `INCOMPATIBLE` non rappresenterebbe tutti i casi di revisione. In caso di errore o interruzione manca un esito conclusivo. Nessun campo on-chain aggiuntivo e nessuno stato `INDETERMINATE`: la macchina di governance conserva `Pending`, `Approved`, `Rejected`.
+`COMPATIBLE` significa che la politica consente il Fast-Track. `INCOMPATIBLE` non rappresenterebbe tutti i casi di revisione. In caso di errore o interruzione manca un esito conclusivo. La classificazione `UNKNOWN` non richiede un campo on-chain aggiuntivo né uno stato `INDETERMINATE`: la macchina di governance conserva `Pending`, `Approved`, `Rejected`.
 
 ## 11. Organizzazione preliminare dei moduli
 
@@ -287,16 +287,16 @@ compatibility/
 | Una BC e una UNKNOWN | Objection Window, un rilievo per classe | Objection Window, un rilievo per classe |
 | Errore tecnico | Nessuna attestazione | Nessuna attestazione |
 
-**Integrazione.** Con `contractchain_openapi` verificare ammissione delle specifiche, determinismo del report e ricalcolo di `reportHash` dall’artefatto conservato. Per la futura integrazione col Notary Engine usare due casi distinti: analisi completa con sola `UNKNOWN` produce un report attestabile con flag vero; errore di risoluzione o hashing interrompe il flusso senza attestazione utilizzabile. Verificare anche la selezione della strategia da configurazione autorizzata.
+**Integrazione.** Con `contractchain_openapi` verificare ammissione delle specifiche, determinismo del report e ricalcolo di `reportHash` dall’artefatto conservato. Per la futura integrazione col Notary Engine usare due casi distinti: analisi completa con sola `UNKNOWN` produce un report attestabile con flag vero; errore di risoluzione o hashing interrompe il flusso senza attestazione utilizzabile. Verificare la selezione di Backward/1 e il passaggio a Strict/2 senza riavvio anche con un aggiornamento concorrente alla lettura. A identificatore invariato, usare un caso che distingua due revisioni e verificare che il Checker applichi le regole autorizzate. Simulare lettura on-chain fallita, identificatore sconosciuto e versione non supportata: in ogni caso l’elaborazione termina senza fallback e senza attestazione utilizzabile.
 
 **Benchmark previsto.** Usare preliminarmente specifiche da 10, 25 e 50 operazioni, cinque richieste concorrenti e almeno 100 analisi per configurazione. Registrare dimensione, strategia, numero di richieste concluse ed errori, media, mediana, 95° percentile dei tempi e utilizzo della memoria. Misurare separatamente il solo Checker su input già validati e il workflow end-to-end REST, includendo in quest’ultimo le fasi applicative effettivamente attraversate. Misurare a parte il recupero del report. L’obiettivo approvato è almeno il 95% delle analisi completate entro 2 s su specifiche fino a 50 operazioni con 5 richieste concorrenti e consultazione del report entro 1 s. Le misure del solo Checker aiutano ad attribuire i costi. Il risultato end-to-end verifica il requisito applicativo. [Requisiti non funzionali](../REQUIREMENTS.md)
 
 ## 14. Implicazioni per gli altri componenti
 
-Il livello applicativo fornisce artefatti ammessi e contesto, gestisce persistenza e invoca il Notary dopo il successo. Il Checker non accede direttamente a SQLite, GitHub o blockchain. Frontend e revisori possono distinguere dal report una rottura accertata, una modifica da valutare e una revisione richiesta soltanto da Strict. Il Notary utilizza l’esito di politica e il digest del report conservato. Il Governance Smart Contract verifica l’attestazione, la baseline ancora corrente (versione e hash) e le altre condizioni di ammissione, anche nel Fast-Track. Obiezioni, finalizzazione e verifica al rilascio restano nei componenti previsti dall’architettura.
+Il livello applicativo fornisce artefatti ammessi e contesto, gestisce persistenza e invoca il Notary dopo il successo. Il Checker non accede direttamente a SQLite, GitHub o blockchain. Frontend e revisori possono distinguere dal report una rottura accertata, una modifica da valutare e una revisione richiesta soltanto da Strict. Il Notary firma anche identificatore e versione della politica applicata insieme agli altri dati attestati, compresi esito e digest del report. All’ammissione il contratto confronta entrambi i valori con la politica corrente anche se è cambiata durante l’analisi o dopo la firma. Il Governance Smart Contract verifica l’attestazione, la baseline ancora corrente (versione e hash) e le altre condizioni di ammissione, anche nel Fast-Track. Obiezioni, finalizzazione e verifica al rilascio restano nei componenti previsti dall’architettura.
 
 ## 15. Limiti e decisioni rinviate
 
 L’analisi osserva i documenti validati. Non esamina codice sorgente, traffico, comportamento effettivo del servizio o aspettative non dichiarate dai Consumer e non esegue Consumer-Driven Contract Testing. Anche una proposta approvata con silenzio-assenso può includere incertezze tecniche esplicite.
 
-Restano da precisare la configurazione e l’autorizzazione della politica, le firme Python definitive, i dettagli di serializzazione versionata del report (compresa la chiave di ordinamento totale a parità di posizione) e il perimetro esatto dei metadati ammessi oltre agli esempi concordati. Fino a un riconoscimento esplicito, una differenza rilevante fuori catalogo ricade in `UNKNOWN`. La struttura firmata dell’attestazione, le regole temporali e decisionali dell’opposizione e le interfacce di persistenza e REST appartengono ai documenti dedicati. I benchmark sono scenari da eseguire in fase di implementazione.
+Restano da precisare le firme Python definitive, i dettagli di serializzazione versionata del report (compresa la chiave di ordinamento totale a parità di posizione) e il perimetro esatto dei metadati ammessi oltre agli esempi concordati. Fino a un riconoscimento esplicito, una differenza rilevante fuori catalogo ricade in `UNKNOWN`. Le regole di opposizione, finalizzazione e autorizzazione della politica sono definite in [GOVERNANCE_RULES.md](GOVERNANCE_RULES.md). La struttura firmata dell’attestazione e le interfacce di persistenza e REST spettano ai documenti dedicati. I benchmark sono scenari da eseguire in fase di implementazione.

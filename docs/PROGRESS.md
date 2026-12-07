@@ -6,8 +6,6 @@
 
 Il team ha approvato definitivamente [ATTESTATION.md](design/ATTESTATION.md), incluse le tre precisazioni sugli invarianti, sui limiti delle chiavi notarili e sulla verifica storica del report. Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md).
 
-Sono completati **5 documenti su 10 (50%)** dell’Interface Design e sono approvate le decisioni **D-01–D-45**. Il prossimo documento da definire è [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md).
-
 | Decisione | Regola approvata |
 |---|---|
 | D-36 – Attestation Data Structure | Una firma copre i dodici campi tipizzati descritti nel §3 di ATTESTATION.md. |

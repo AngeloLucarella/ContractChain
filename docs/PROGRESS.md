@@ -2,6 +2,36 @@
 
 ## 7 dicembre 2026
 
+### Interface Design — Attestation
+
+Il team ha approvato definitivamente [ATTESTATION.md](design/ATTESTATION.md), incluse le tre precisazioni sugli invarianti, sui limiti delle chiavi notarili e sulla verifica storica del report. Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md).
+
+Sono completati **5 documenti su 10 (50%)** dell’Interface Design e sono approvate le decisioni **D-01–D-45**. Il prossimo documento da definire è [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md).
+
+| Decisione | Regola approvata |
+|---|---|
+| D-36 – Attestation Data Structure | Una firma copre i dodici campi tipizzati descritti nel §3 di ATTESTATION.md. |
+| D-37 – Digital Signature Standard | ECDSA su secp256k1, firma Ethereum di 65 byte e recupero del firmatario con OpenZeppelin. |
+| D-38 – Typed Structured Data Encoding | EIP-712, primary type `Attestation`, ordine e tipi dei campi fissi. |
+| D-39 – Domain Separation | Il dominio lega il protocollo alla rete e all’istanza del Governance Smart Contract. |
+| D-40 – Replay Protection | Ogni attestazione ha un nonce casuale di 32 byte, consumabile una sola volta nell’istanza. |
+| D-41 – Attestation Validity & Expiration | Scadenza firmata calcolata dal tempo della blockchain. Ammissione solo prima di `expiresAt`. |
+| D-42 – Notary Identity & Key Rotation | Un Trusted Notary logico, al massimo una chiave attiva e fino a due chiavi di riserva. Rotazione e revoca sono amministrative. |
+| D-43 – Attestation Generation Workflow | Solo il risultato conclusivo della pipeline autorizzata può essere firmato e consegnato dopo la persistenza. |
+| D-44 – On-Chain Attestation Verification | Il contratto verifica firma, firmatario attivo e condizioni di ammissione nella transazione del Provider. |
+| D-45 – Attestation Persistence & Auditability | Artefatti e attestazioni complete off-chain. Digest, firmatario recuperato e dati di governance on-chain. |
+
+**Limiti e assunzioni di fiducia.** La verifica on-chain della firma garantisce autenticità e integrità delle dichiarazioni firmate. L’effettiva esecuzione e la correttezza dell’analisi dipendono dal backend e dal Trusted Notary. Il consorzio è responsabile della custodia delle riserve e della rotazione delle chiavi, che richiede un intervento amministrativo. La revoca di emergenza può sospendere le nuove ammissioni. Le proposte già ammesse proseguono e le release già autorizzate conservano la propria autorizzazione.
+
+Un reset completo di Hardhat può ricreare lo stesso dominio EIP-712 con lo stato dei nonce azzerato. Il nuovo ambiente richiede l’invalidazione degli artefatti locali precedenti e chiavi notarili dedicate. L’audit storico dipende dalla disponibilità degli artefatti off-chain e dei dati storici della blockchain. Per verificare `reportHash` si applica SHA-256 ai byte canonici originariamente conservati.
+
+**Attività rinviate**
+
+- Definire strutture Solidity, funzioni ABI, eventi e interazioni tra smart contract in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Dopo l’approvazione delle interfacce, aggiornare il diagramma HLA.
+- Definire i modelli REST e Pydantic in [REST_API.md](design/REST_API.md) e lo schema di persistenza delle attestazioni in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md).
+- Durante l’implementazione, generare il Golden Test Vector EIP-712 e verificarne l’interoperabilità tra Python e Solidity. Il vettore non è ancora stato verificato.
+- Eseguire i test applicativi e crittografici, i benchmark prestazionali e le misure di consumo del gas. In questa fase documentale non sono stati eseguiti test applicativi.
+
 ### Interface Design — Governance Rules
 
 Il team ha completato la revisione e approvato [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), comprese le precisazioni sulla D-34. Sono completati **4 documenti su 10 (40%)**: API Identity, Canonicalization, Compatibility Checker e Governance Rules. Le decisioni implementative approvate coprono **D-01–D-35**. Il prossimo documento è [ATTESTATION.md](design/ATTESTATION.md).

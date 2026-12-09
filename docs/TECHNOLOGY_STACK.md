@@ -14,7 +14,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono di sviluppare rapidamente un backend REST modulare, con tipizzazione, validazione automatica e supporto nativo alla generazione di specifiche OpenAPI.
     Ruolo:
-    Implementano API Contract Manager, Compatibility Checker, Notary Engine, Consortium Git & Notifier e le API REST consumate dal frontend. Nel microservizio del provider, FastAPI supporta il controllo di autorizzazione all'avvio e la generazione automatica della specifica OpenAPI.
+    Implementano API Contract Manager, Compatibility Checker, Notary Engine, Consortium Git & Notifier e le API REST consumate dal frontend. Nel microservizio del provider, FastAPI supporta il controllo di autorizzazione all'avvio e la generazione automatica della specifica OpenAPI. FastAPI espone le REST API versionate di ContractChain e gestisce l'autenticazione mediante credenziali API Key trasmesse nell'header Authorization con schema Bearer. Pydantic definisce i modelli di richiesta e risposta, valida gli identificatori blockchain, le versioni dichiarate dal Provider e le rappresentazioni dei dati delle attestazioni.
 
 3. React + TypeScript + Vite
     Motivazione:
@@ -56,13 +56,13 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono di conservare gli artefatti e i dati applicativi off-chain, evitando di memorizzare documenti completi sulla blockchain. SQLite gestisce metadati, riferimenti agli artefatti e storico applicativo; il filesystem conserva le specifiche OpenAPI e i compatibility report.
     Ruolo:
-    Il backend utilizza SQLite per checkpoint, indicizzazione degli eventi e attività persistenti di notifica, oltre che per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti.
+    Il backend utilizza SQLite per checkpoint, indicizzazione degli eventi e attività persistenti di notifica, oltre che per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti. SQLite conserva inoltre i metadati delle credenziali REST, le associazioni tra API Key e indirizzi Ethereum, i record di idempotenza delle richieste HTTP e le associazioni tra analisi, attestazioni e proposte blockchain mediante attestationDigest.
 
 10. SHA-256
     Motivazione:
     Permette di calcolare impronte crittografiche degli artefatti, utilizzate per verificarne l'integrità. Le specifiche API vengono normalizzate attraverso una procedura deterministica prima del calcolo dell'hash.
     Ruolo:
-    Calcola gli hash delle specifiche API e dei compatibility report, successivamente registrati on-chain. Il Deployment Gate utilizza lo stesso procedimento di normalizzazione e hashing per verificare la corrispondenza del contratto API generato a runtime con quello autorizzato.
+    Calcola gli hash delle specifiche API e dei compatibility report, successivamente registrati on-chain. Il Deployment Gate utilizza lo stesso procedimento di normalizzazione e hashing per verificare la corrispondenza del contratto API generato a runtime con quello autorizzato. SHA-256 viene inoltre utilizzato per conservare e verificare le API Key casuali ad alta entropia impiegate nell'autenticazione REST. La generazione delle credenziali utilizza il modulo secrets della libreria standard Python, mentre il calcolo delle impronte utilizza hashlib. Questa applicazione è distinta dall'hashing degli artefatti e non costituisce un meccanismo di password hashing.
 
 11. Docker
     Motivazione:

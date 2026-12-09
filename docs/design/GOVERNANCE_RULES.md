@@ -27,6 +27,8 @@ Identità, numerazione delle versioni e bootstrap seguono [API Identity](API_IDE
 
 Il Consortium Administrator è rappresentato nel prototipo da un account blockchain dedicato. Per i privilegi amministrativi si prevede OpenZeppelin `AccessControl`. Il Provider e il Consumer sono identificati dai rispettivi indirizzi Ethereum e firmano le proprie transazioni con MetaMask. I ruoli dipendono dall’API secondo D-01. Un’organizzazione può fornire un’API e consumarne un’altra.
 
+La matrice seguente descrive le autorizzazioni relative alle operazioni di governance. L'accesso alle funzionalità applicative off-chain è disciplinato separatamente da D-64 in [REST_API.md](REST_API.md), mediante API Key associate agli indirizzi Ethereum e verifica dei privilegi on-chain. L'autenticazione REST non modifica le autorizzazioni Solidity né il carattere permissionless della finalizzazione.
+
 | Operazione | Chi può eseguirla | Limite verificabile |
 |---|---|---|
 | Autorizzare la prima registrazione dell’API e della baseline | Consortium Administrator | Procedura manuale supervisionata D-04, una sola volta per API. Nessuna sovrascrittura. |
@@ -223,6 +225,6 @@ Il bootstrap, le adesioni iniziali e la gestione delle chiavi notarili richiedon
 |---|---|
 | [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Recupero dello snapshot e invio delle notifiche agli aventi diritto. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Verifica operativa di identità, versione e hash runtime, rollback e continuità del deployment Docker. |
-| [REST_API.md](REST_API.md) e [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Interfacce applicative e persistenza off-chain nei rispettivi perimetri. |
+| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Schema fisico della persistenza off-chain e associazioni tra analisi, attestazioni e proposte. |
 
 Il limite pratico dello snapshot richiede misure di gas. Gli scenari di test e i benchmark descritti sono attività della fase implementativa.

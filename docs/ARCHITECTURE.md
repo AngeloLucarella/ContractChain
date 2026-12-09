@@ -21,6 +21,8 @@ Il backend di ContractChain adotta un'organizzazione a livelli per separare le r
 
 Il livello di presentazione comprende gli endpoint REST che espongono le funzionalità del backend al client. Il livello applicativo contiene la gestione dei contratti, l'analisi di compatibilità e la produzione delle attestazioni tecniche. Il livello infrastrutturale gestisce la persistenza dei documenti e dei report (SQLite e filesystem) e le integrazioni con i sistemi esterni, tra cui il repository Git condiviso e il servizio di notifica.
 
+Il Blockchain Adapter e il Listener appartengono al livello infrastrutturale del backend. Il Listener acquisisce i log dei due contratti in sola lettura tramite web3.py e li ordina per blocco, transazione e log. Il Dispatcher li inoltra agli handler applicativi. Gli handler registrano in SQLite aggiornamenti, attività e checkpoint atomicamente. Il Notification Worker interno recupera le attività per il Consortium Git & Notifier ed esegue le chiamate esterne separatamente. [Protocollo degli eventi](design/SMART_CONTRACT_INTERFACES.md)
+
 Questa separazione permette di sviluppare, verificare e modificare i singoli moduli con un impatto limitato sulle altre componenti dell'applicazione. Le modalità di analisi della compatibilità possono evolvere senza richiedere modifiche alle interfacce utente o alla logica di governance on-chain, purché rimangano invariate le interfacce tra i componenti e la struttura dell'attestazione tecnica.
 
 L'adozione di un'architettura a livelli favorisce quindi modificabilità e testabilità, risultando appropriata anche per uno sviluppo incrementale del progetto.

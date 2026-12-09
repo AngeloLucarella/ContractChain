@@ -4,7 +4,7 @@
 
 Il Governance Smart Contract decide se autorizzare una versione contrattuale di un’API. Il Consumer Dependency Registry conserva le adesioni dalle quali deriva il diritto di opposizione. Nel modello **Optimistic Governance / Time-Bounded Objection** una proposta ammessa segue il Fast-Track oppure resta aperta per una finestra di durata certa. La scadenza chiude la raccolta delle opposizioni. Una transazione di finalizzazione applica l’esito.
 
-Identità, numerazione delle versioni e bootstrap seguono [API Identity](API_IDENTITY.md). Gli hash identificano gli artefatti canonici secondo [Canonicalization](CANONICALIZATION.md). Il significato di `hasBreaking` e la distinzione tra un esito conclusivo e un errore derivano dal [Compatibility Checker](COMPATIBILITY_CHECKER.md). I nomi delle operazioni in questo documento sono concettuali.
+Identità, numerazione delle versioni e bootstrap seguono [API Identity](API_IDENTITY.md). Gli hash identificano gli artefatti canonici secondo [Canonicalization](CANONICALIZATION.md). Il significato di `hasBreaking` e la distinzione tra un esito conclusivo e un errore derivano dal [Compatibility Checker](COMPATIBILITY_CHECKER.md). APIGovernance e ConsumerDependencyRegistry sono collegati mediante One-Time Binding dopo il deployment. Firme, storage, eventi e sequenze delle transazioni sono specificati in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md).
 
 ## 2. Decisioni implementative D-24–D-35
 
@@ -105,7 +105,7 @@ Il **quorum di partecipazione** imporrebbe un minimo di partecipanti per decider
 
 ## 9. Gestione delle opposizioni
 
-La partecipazione è facoltativa. Il contratto registra esclusivamente opposizioni esplicite. Per l’operazione preliminare `submitObjection(proposalId)` verifica l’esistenza della proposta, lo stato `Pending`, il timestamp strettamente anteriore alla deadline, l’appartenenza di `msg.sender` allo snapshot e l’assenza di una precedente opposizione dello stesso mittente per la proposta.
+La partecipazione è facoltativa. Il contratto registra esclusivamente opposizioni esplicite. Per l’operazione `submitObjection(proposalId)` verifica l’esistenza della proposta, lo stato `Pending`, il timestamp strettamente anteriore alla deadline, l’appartenenza di `msg.sender` allo snapshot e l’assenza di una precedente opposizione dello stesso mittente per la proposta.
 
 Un’opposizione valida incrementa `objectionCount` una sola volta e genera un evento on-chain. È irrevocabile e rimane nello storico. Non sono previsti voto favorevole, duplicazione, modifica o ritiro. Gli altri aventi diritto possono ancora opporsi fino al termine esclusivo della finestra anche dopo il raggiungimento della soglia. Nessuna motivazione testuale on-chain è obbligatoria. La discussione tecnica può svolgersi nella Pull Request del consorzio. Il silenzio di un Consumer non prova né l’esame della proposta né il suo assenso esplicito.
 
@@ -119,13 +119,13 @@ All’apertura della proposta `Pending` il Governance Smart Contract copia gli i
 | `objectionThreshold`, `deadline` | Fissati all’apertura. Per lo snapshot vuoto il rigetto è escluso da D-33. |
 | `objectionCount` | Contatore separato, inizialmente zero. Cresce per ogni opposizione valida. |
 
-Chi viene rimosso dal Registry dopo l’apertura conserva il diritto di opporsi a quella proposta. Chi viene aggiunto dopo non lo acquisisce. Le variazioni si riflettono sulle proposte future. Il Consortium Git & Notifier individua i destinatari delle notifiche di opposizione dallo snapshot della proposta, anche se il Registry è cambiato nel frattempo.
+Chi viene rimosso dal Registry dopo l’apertura conserva il diritto di opporsi a quella proposta. Chi viene aggiunto dopo non lo acquisisce. Le variazioni si riflettono sulle proposte future. Il Consortium Git & Notifier reagisce a ObjectionWindowOpened e individua i destinatari tramite `getProposalConsumers(proposalId)`, anche se il Registry è cambiato nel frattempo.
 
 La copia protegge dalle modifiche retroattive dell’elettorato. La correttezza dell’insieme iniziale dipende dall’amministrazione del Registry. Il costo on-chain della copia cresce con il numero di indirizzi. La scalabilità sarà valutata misurando il gas a elettorati crescenti, senza fissare in anticipo un massimo di Consumer.
 
 ## 11. Finalizzazione permissionless
 
-Qualsiasi account, incluso uno estraneo all’API, può invocare l’operazione preliminare `finalizeProposal(proposalId)`. Il contratto verifica esistenza, stato `Pending`, `block.timestamp >= deadline` e coerenza tra stato della proposta e baseline. Usa snapshot e contatore per determinare l’esito. La politica eventualmente aggiornata dopo l’ammissione non richiede una nuova analisi.
+Qualsiasi account, incluso uno estraneo all’API, può invocare l’operazione `finalizeProposal(proposalId)`. Il contratto verifica esistenza, stato `Pending`, `block.timestamp >= deadline` e coerenza tra stato della proposta e baseline. Usa snapshot e contatore per determinare l’esito. La politica eventualmente aggiornata dopo l’ammissione non richiede una nuova analisi.
 
 | Esito | Effetti nella stessa transazione atomica |
 |---|---|
@@ -138,15 +138,15 @@ Sono escluse finalizzazioni anticipate, anche a soglia raggiunta, e duplicate. I
 
 Sono consentiti bootstrap ed evoluzione anche per API senza adesioni. Con `hasBreaking=false` si applica il normale Fast-Track. Con `hasBreaking=true` la proposta entra in `Pending` con uno snapshot vuoto e per la durata ordinaria. Nessuno può opporsi, nemmeno un Consumer registrato dopo l’apertura. Una finalizzazione valida dalla deadline approva la candidata.
 
-La condizione concettuale di rigetto è `(N > 0) AND (objectionCount >= objectionThreshold)`. Per `N=0` il contratto segue il ramo di approvazione senza applicare la formula di maggioranza. La rappresentazione interna della soglia per lo snapshot vuoto è un dettaglio delle interfacce.
+La condizione concettuale di rigetto è `(N > 0) AND (objectionCount >= objectionThreshold)`. Per `N=0` il contratto segue il ramo di approvazione senza applicare la formula di maggioranza. La soglia memorizzata per lo snapshot vuoto è zero.
 
 ## 13. Autorizzazione e versionamento delle politiche
 
 **Fonte autorevole.** Il Governance Smart Contract registra una politica globale per tutte le API. All’inizio la coppia autorizzata è `BackwardCompatibilityStrategy`, versione **1**. L’identificatore della strategia è stabile, generico ed estendibile. La versione incrementale identifica la revisione autorizzata della politica. Il contratto non codifica un elenco chiuso delle due strategie attuali. NFR-04 richiede che nuove strategie possano essere integrate a parità di smart contract e interfacce REST.
 
-**Aggiornamento.** Solo il Consortium Administrator può applicare `setCompatibilityPolicy` (nome preliminare). Ogni aggiornamento effettivo stabilisce la politica, incrementa la versione e genera un evento, anche per regole aggiornate della stessa strategia. La nuova versione rende distinguibili le attestazioni precedenti anche se l’identificatore è uguale. Nessuna selezione da parte del Provider o personalizzazione per API. Prima di attivare operativamente una revisione occorre predisporre nel backend il supporto per quella coppia.
+**Aggiornamento.** Solo il Consortium Administrator può applicare `setCompatibilityPolicy`. Ogni aggiornamento effettivo stabilisce la politica, incrementa la versione e genera un evento, anche per regole aggiornate della stessa strategia. La nuova versione rende distinguibili le attestazioni precedenti anche se l’identificatore è uguale. Nessuna selezione da parte del Provider o personalizzazione per API. Prima di attivare operativamente una revisione occorre predisporre nel backend il supporto per quella coppia.
 
-**Lettura coerente della politica.** Il livello applicativo recupera l’identificatore della strategia e la versione della politica dal Governance Smart Contract attraverso il Blockchain Adapter con web3.py. Può ottenerli in un’unica lettura con l’operazione concettuale `getCompatibilityPolicy()` oppure con letture distinte riferite allo stesso stato della blockchain. In entrambi i casi la coppia deve corrispondere a una configurazione effettivamente autorizzata, anche se la politica cambia durante il recupero. La firma ABI definitiva è rinviata a [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md).
+**Lettura coerente della politica.** Il livello applicativo recupera l’identificatore della strategia e la versione della politica dal Governance Smart Contract attraverso il Blockchain Adapter con web3.py. Li ottiene in un’unica lettura mediante `getCompatibilityPolicy()`, così la coppia proviene dallo stesso stato anche durante un aggiornamento. La firma è descritta in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md).
 
 **Corrispondenza tra politica e implementazione.** Prima di avviare l’analisi, il livello applicativo verifica che l’implementazione concreta applichi le regole della revisione autorizzata per quell’identificatore e la fornisce al CompatibilityChecker tramite dependency injection. Il backend può supportare la revisione corrente senza conservare le implementazioni di tutte le revisioni storiche. Il Checker non accede alla blockchain. Blockchain irraggiungibile, politica illeggibile, strategia sconosciuta o revisione non supportata interrompono il flusso senza fallback e senza attestazione utilizzabile. Due politiche già supportate possono essere sostituite senza riavviare il backend. La storia on-chain consente di ricostruire il cambio.
 
@@ -160,7 +160,7 @@ La **Current Baseline** è l’unica coppia corrente `(version, openApiHash)` pe
 
 Apertura e rigetto non concedono nuove autorizzazioni alla candidata. Anche dopo una nuova approvazione tutte le autorizzazioni precedenti restano valide. Lo stato storico appartiene al singolo tentativo identificato da `proposalId`. Una successiva proposta può autorizzare la medesima release mentre il tentativo precedente resta `Rejected`.
 
-Prima dell’avvio il Deployment Gate verifica on-chain, concettualmente con `isReleaseAuthorized(apiId, version, runtimeHash)`, la tripla della specifica generata a runtime e canonicalizzata. Un riscontro negativo o impossibile blocca l’avvio. Una tripla approvata consente anche il rollback senza una nuova governance. Il Gate consulta le autorizzazioni storiche anche quando la baseline è più recente.
+Prima dell’avvio il Deployment Gate verifica on-chain, con `isReleaseAuthorized(apiId, version, runtimeHash)`, la tripla della specifica generata a runtime e canonicalizzata. Un riscontro negativo o impossibile blocca l’avvio. Una tripla approvata consente anche il rollback senza una nuova governance. Il Gate consulta le autorizzazioni storiche anche quando la baseline è più recente.
 
 Il prototipo conserva le autorizzazioni senza revoca amministrativa, scadenza automatica, deprecazione obbligatoria o limite al numero delle versioni autorizzate. Una release obsoleta o riconosciuta in seguito come vulnerabile può quindi rimanere avviabile. L’autorizzazione riguarda il contratto API e non certifica la sicurezza permanente del servizio. Il Checker confronta la candidata solo con l’ultima baseline. Per QA-05 e NFR-05 anche l’organizzazione del deployment Docker deve preservare il servizio già in esecuzione quando l’avvio della candidata fallisce.
 
@@ -198,7 +198,7 @@ La verifica prevista usa Hardhat sull’EVM locale per gli effetti on-chain e py
 | Snapshot | Rimuovere e aggiungere un Consumer durante la finestra. Verificare i diritti originari, elettorato, numerosità, soglia, deadline e destinatari delle notifiche. Variare la dimensione dello snapshot e misurare il gas di apertura. |
 | Finalizzazione | Da un account estraneo finalizzare alla deadline. Verificare approvazione per silenzio-assenso, rigetto a maggioranza, eventi e liberazione dello slot. Rifiutare una seconda finalizzazione. Per zero Consumer provare Fast-Track e finestra intera con approvazione alla finalizzazione. |
 | Politica | Avviare Backward/1, passare a Strict con aggiornamento autorizzato e verificare evento e versione incrementata. Rifiutare l’aggiornamento non autorizzato. Aggiornare le regole della stessa strategia e verificare l’incremento. Accettare l’attestazione corrente, rifiutare quella obsoleta anche dopo un cambio durante l’analisi. Finalizzare una proposta già aperta alle condizioni originarie. Verificare selezione senza riavvio e arresto senza attestazione per RPC fallita, lettura impossibile, identificatore sconosciuto o versione non supportata. |
-| Lettura concorrente della politica | Durante il recupero passare da Backward/1 a Strict/2. Verificare che il backend osservi Backward/1 o Strict/2. Le coppie miste Backward/2 e Strict/1 non devono raggiungere il Checker. Nel caso di letture distinte, eseguire l’aggiornamento fra le due letture e verificare che entrambe usino lo stesso stato. |
+| Lettura concorrente della politica | Durante il recupero passare da Backward/1 a Strict/2. Verificare che il backend osservi Backward/1 o Strict/2. Le coppie miste Backward/2 e Strict/1 non devono raggiungere il Checker. Verificare che il backend usi la coppia restituita da una sola chiamata. |
 | Revisione delle regole | A identificatore invariato, autorizzare una revisione per cui un caso di prova ha un esito diverso. Con il solo supporto alla revisione precedente, verificare l’arresto prima dell’analisi, senza fallback né attestazione utilizzabile. Con il solo supporto alla nuova revisione, verificare sullo stesso caso l’esito previsto dalle nuove regole e la revisione riportata nel report. |
 | Release | Verificare le triple autorizzate al bootstrap e all’approvazione, assenza di nuova autorizzazione in `Pending` e `Rejected`, conservazione delle precedenti e rollback. Riutilizzare lo stesso hash sotto altra API o versione priva di autorizzazione e verificare il blocco. Verificare l’atomicità di stato, baseline e autorizzazione, inclusa l’assenza di aggiornamenti parziali in caso di revert. |
 
@@ -221,7 +221,6 @@ Il bootstrap, le adesioni iniziali e la gestione delle chiavi notarili richiedon
 
 | Documento successivo | Dettagli da definire |
 |---|---|
-| [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md) | Firme e nomi ABI definitivi, tipo degli identificatori di proposta, strutture Solidity, eventi e accesso allo snapshot e alle autorizzazioni. |
 | [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Recupero dello snapshot e invio delle notifiche agli aventi diritto. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Verifica operativa di identità, versione e hash runtime, rollback e continuità del deployment Docker. |
 | [REST_API.md](REST_API.md) e [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Interfacce applicative e persistenza off-chain nei rispettivi perimetri. |

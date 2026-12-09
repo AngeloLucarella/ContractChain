@@ -1,5 +1,38 @@
 # Stato di avanzamento di ContractChain
 
+## 9 dicembre 2026
+
+### Interface Design — SMART CONTRACT INTERFACES
+Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md), [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), [ATTESTATION.md](design/ATTESTATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md) e [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md). E' stato aggiornato [ContractChain_HLA.svg](diagrams/ContractChain_HLA.svg).
+
+| Decisione | Regola |
+| --- | --- |
+| D-46 – Smart Contract Responsibilities | Governance custodisce identità, proposte e release. Registry custodisce le dipendenze correnti. |
+| D-47 – Contract Binding & Deployment | Registry distribuito per primo e collegato una sola volta al Governance. |
+| D-48 – API Identity & Registration | Slug ASCII validato ed identità derivata dal Provider. Bootstrap amministrativo della v1. |
+| D-49 – Solidity Data Structures | Tipi espliciti, esistenza separata dallo stato e identificatori globali progressivi. |
+| D-50 – Consumer Dependency Registry Interface | Accesso amministrativo alle dipendenze, appartenenza ed enumerazione tramite EnumerableSet. |
+| D-51 – Proposal Admission Interface | Una sola operazione di ammissione per entrambi i percorsi. |
+| D-52 – Consumer Snapshot Management | Copia atomica degli indirizzi e indice di eleggibilità per proposta. |
+| D-53 – Objection Interface | Opposizione individuale irrevocabile entro la finestra. |
+| D-54 – Finalization Interface | Finalizzazione permissionless dalla deadline, con ramo esplicito per elettorato vuoto. |
+| D-55 – Release Authorization Interface | Autorizzazioni persistenti per API e versione con confronto esatto dell’hash. |
+| D-56 – Compatibility Policy Interface | Lettura coerente e aggiornamento versionato della politica globale. |
+| D-57 – Notary Key Management Interface | Una chiave attiva e fino a due riserve. Ritiro definitivo. |
+| D-58 – Read & Query Interfaces | Getter puntuali e predicati, storico indicizzato dai log. |
+| D-59 – Smart Contract Events & Custom Errors | Eventi ordinati, custom errors e azioni degli handler. |
+| D-60 – Blockchain Event Processing | Polling, checkpoint verificato e attività di notifica persistenti. |
+| D-61 – Storage, Gas & Testing | Costi, invarianti e verifiche previste per contratti e backend. |
+
+**Limiti e verifiche.** Bootstrap, dipendenze, politica e chiavi notarili dipendono dall’amministrazione del consorzio. La correttezza dell’analisi dipende dal backend e dal Trusted Notary. La copia dello snapshot ha costo lineare rispetto ai Consumer e il limite pratico richiede misure del gas. La finalizzazione richiede una transazione permissionless. Le release precedentemente approvate conservano l’autorizzazione. Il polling può ritardare le notifiche; un arresto dopo l’accettazione SMTP può duplicare un invio. Reset e hash del checkpoint incoerenti richiedono sospensione e riallineamento controllato.
+
+**Attività rinviate**
+- Definire endpoint, paginazione e modelli Pydantic in [REST_API.md](design/REST_API.md), indicato come prossimo documento da progettare.
+- Definire tabelle, indici e persistenza di eventi, attestazioni e attività in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md).
+- Definire contatti, pubblicazione Git e Pull Request, correlazione degli artefatti, retry e coordinamento dei worker in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
+- Definire configurazione del Gate, rollback e orchestrazione Docker in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
+- Durante l’implementazione, compilare le interfacce, generare le ABI, verificare interoperabilità e recupero dopo errori e misurare prestazioni e consumo del gas.
+
 ## 7 dicembre 2026
 
 ### Interface Design — Attestation

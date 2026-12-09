@@ -2,6 +2,41 @@
 
 ## 9 dicembre 2026
 
+### Interface Design — REST API
+Il team ha completato la revisione e approvato [REST_API.md](design/REST_API.md), formalizzando le decisioni D-62–D-76.
+
+| Decisione | Regola approvata |
+|---|---|
+| D-62 – REST API Responsibilities | Separazione delle operazioni off-chain dalle transazioni blockchain firmate mediante wallet. |
+| D-63 – API Versioning & Conventions | Prefisso /api/v1 e convenzioni uniformi di rappresentazione dei dati. |
+| D-64 – Authentication & Authorization | API Key associate agli indirizzi Ethereum mediante provisioning amministrativo e verifica dei privilegi on-chain. |
+| D-65 – Baseline Preparation | Preparazione off-chain della baseline mediante endpoint amministrativo. |
+| D-66 – Candidate Upload & Analysis | Il Provider dichiara la versione candidata. Il backend verifica la coerenza con la baseline corrente. |
+| D-67 – Attestation Delivery | Restituzione e recupero delle attestazioni EIP-712 complete dopo persistenza riuscita. |
+| D-68 – Proposal Synchronization | Correlazione tra attestazioni e proposte mediante attestationDigest. |
+| D-69 – Artifact Retrieval | Recupero controllato degli artefatti e verifica dei byte canonici mediante SHA-256. |
+| D-70 – Governance Query API | Consultazione dello stato autorevole on-chain e dello storico indicizzato in SQLite. |
+| D-71 – Notification & Git Status | Consultazione separata dello stato della pubblicazione Git e delle notifiche. |
+| D-72 – Request & Response Models | Modelli Pydantic tipizzati e separati dalla persistenza. |
+| D-73 – Error Handling | Errori applicativi strutturati e codici HTTP coerenti. |
+| D-74 – Idempotency & Concurrency | Idempotency-Key per le richieste di creazione e gestione delle analisi concorrenti. |
+| D-75 – API Security & Input Limits | Validazione, protezione delle credenziali e limiti configurabili. |
+| D-76 – API Documentation & Testing | Documentazione OpenAPI, test pytest e benchmark end-to-end. |
+
+**Limiti e assunzioni di fiducia.** Il consorzio è responsabile del provisioning delle API Key e della loro associazione agli indirizzi Ethereum delle organizzazioni. L'autenticazione REST non dimostra il possesso del wallet e non consente di firmare transazioni blockchain. La compromissione di una API Key può consentire accessi indebiti alle funzionalità off-chain fino alla revoca della credenziale.
+
+L'indice SQLite può risultare temporaneamente arretrato rispetto alla blockchain. La correlazione delle proposte avviene mediante digest delle attestazioni e non mediante identificatori dichiarati arbitrariamente dal frontend.
+
+**Attività rinviate**
+
+- Definire tabelle, relazioni, vincoli e indici SQLite in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md).
+- Definire la persistenza delle credenziali REST, delle richieste idempotenti, delle analisi, delle attestazioni e delle correlazioni con le proposte.
+- Definire pubblicazione Git, Pull Request, notifiche e politiche di retry in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
+- Definire la configurazione del Deployment Gate e il processo di rilascio in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
+- Eseguire i test applicativi, i test di interoperabilità e i benchmark durante l'implementazione.
+
+Non sono stati eseguiti test applicativi durante questa fase documentale.
+
 ### Interface Design — SMART CONTRACT INTERFACES
 Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md), [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), [ATTESTATION.md](design/ATTESTATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md) e [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md). E' stato aggiornato [ContractChain_HLA.svg](diagrams/ContractChain_HLA.svg).
 

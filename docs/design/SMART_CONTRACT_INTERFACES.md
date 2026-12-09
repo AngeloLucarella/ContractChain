@@ -239,7 +239,7 @@ Solo l’amministratore registra Unregistered→Standby, ritira Standby→Retire
 
 ## 16. Read & Query Interfaces
 
-Tutte le letture sono prive di privilegi. Il comportamento per entità mancanti e i valori sentinella sono specificati per funzione nel catalogo seguente. Interrogare la blockchain per stato autorevole e SQLite per l’indice consultabile tramite API. Gli eventi permettono di trovare ID da usare nelle query puntuali. Non sono previsti getter globali che enumerino tutte le API, proposte, release o opposizioni storiche.
+Tutte le letture sono prive di privilegi. Il comportamento per entità mancanti e i valori sentinella sono specificati per funzione nel catalogo seguente. Interrogare la blockchain per stato autorevole e SQLite per l’indice consultabile tramite API. Gli eventi permettono di trovare ID da usare nelle query puntuali. Non sono previsti getter globali che enumerino tutte le API, proposte, release o opposizioni storiche. Le interfacce REST di consultazione, definite in D-70 di [REST_API.md](REST_API.md), utilizzano la blockchain per recuperare lo stato autorevole e SQLite per gli elenchi e lo storico indicizzato. L’autenticazione REST mediante API Key e l’autorizzazione applicativa per risorsa non modificano i privilegi delle interfacce Solidity. In particolare, `finalizeProposal` rimane un’operazione permissionless anche per account privi di credenziali REST.
 
 ## 17. Catalogo ABI complessivo
 
@@ -400,6 +400,10 @@ SQLite --> [Notification Worker] : attività
 
 Unire i log dei due contratti e ordenarli per `(blockNumber, transactionIndex, logIndex)` prima del dispatch. Il dispatcher usa emittente e tipo decodificato per scegliere l’handler del §18. Un handler aggiorna gli indici o registra attività persistenti. Gli effetti esterni sono riservati al worker. Gli eventi standard riconosciuti possono non richiedere un’azione di dominio. Un log applicativo rilevante sconosciuto o indecodificabile sospende il batch senza avanzare.
 
+Durante l’elaborazione di `ProposalCreated`, il relativo handler recupera i dati immutabili della proposta tramite `getProposal(proposalId)` e associa la proposta all’attestazione conservata off-chain mediante `attestationDigest`, verificando anche l’ambiente blockchain, l’identità dell’API, il Provider e gli altri dati attestati, secondo D-68.
+
+L’associazione viene conservata in SQLite in maniera idempotente. Qualora l’attestazione off-chain non sia disponibile, la proposta on-chain viene comunque indicizzata, segnalando la correlazione non risolta. La riconciliazione successiva non modifica lo stato della governance.
+
 ```plantuml
 @startuml
 participant Governance
@@ -426,6 +430,8 @@ Il checkpoint identifica ambiente di deployment, rete, istanze, numero e hash de
 
 Acquisire e decodificare un intervallo gestibile. In una transazione SQLite salvare eventi, aggiornamenti locali e attività conseguenti e infine checkpoint con hash dell’ultimo blocco interamente coperto. Un intervallo valido senza log avanza comunque. Un errore RPC, di decodifica, handler o persistenza lascia il checkpoint precedente; in caso di errore nella transazione tutti gli aggiornamenti locali sono annullati.
 
+L’idempotenza dell’elaborazione degli eventi blockchain è distinta dall’idempotenza delle richieste HTTP definita in D-74 di [REST_API.md](REST_API.md). La prima impedisce la duplicazione degli effetti off-chain dei log, mentre la seconda impedisce la duplicazione dei risultati associati alla medesima intenzione di richiesta REST. Entrambe sono distinte dalla Replay Protection delle attestazioni EIP-712.
+
 ```plantuml
 @startuml
 start
@@ -447,6 +453,8 @@ stop
 ObjectionWindowOpened genera una sola attività persistente di apertura per ambiente e proposta, nella stessa transazione del checkpoint. ProposalCreated indicizza anche i Fast-Track e da solo non genera email. Il worker recupera separatamente l’attività, verifica proposta Pending e finestra ancora aperta rispetto al tempo blockchain, poi legge getProposalConsumers. Gli iscritti correnti al Registry non sono la fonte dei destinatari.
 
 Il Consortium Git & Notifier associa artefatti, PR e contatti. Se i riferimenti mancano, l’attività resta recuperabile finché utile. Per ogni destinatario la chiave logica è (ambiente, proposalId, Consumer, tipo di notifica). Con zero aventi diritto non si creano invii individuali. Ricontrollare l’attualità prima dell’invio. Pending, Sent e Failed possono descrivere attività locali, separatamente dagli stati delle proposte. GitHub e SMTP operano fuori dalla transazione SQLite del checkpoint. Se SMTP accetta l’email e il processo si arresta prima della registrazione di Sent, un retry può duplicare l’invio: l’unicità della registrazione locale non garantisce Exactly-Once Delivery.
+
+Lo stato della pubblicazione Git e delle attività di notifica viene esposto al frontend mediante gli endpoint di consultazione definiti in D-71 di [REST_API.md](REST_API.md). Tali endpoint non avviano nuove attività, non eseguono retry e non modificano lo stato della proposta blockchain.
 
 ## 24. Disconnessioni e reset
 
@@ -539,7 +547,6 @@ Il consorzio è fidato per bootstrap, adesioni, amministrazione delle chiavi e p
 
 | Documento o fase | Decisioni ancora aperte |
 |---|---|
-| [REST_API.md](REST_API.md) | Endpoint, paginazione e modelli Pydantic. |
 | [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Schema fisico SQLite, tabelle, indici, associazioni ad attestazioni, eventi e attività. |
 | [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Contatti, pubblicazione Git/PR, correlazione operativa con artefatti e proposalId, retry e coordinamento dei worker. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Configurazione del Gate, rollback e orchestrazione del deployment Docker. |

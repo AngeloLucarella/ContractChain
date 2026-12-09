@@ -22,7 +22,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Motivazione:
     Nessuna organizzazione deve poter agire per conto di un’altra
     Supporto Architetturale:
-    Chiavi private custodite esclusivamente nei wallet delle organizzazioni, backend con la sola chiave di notarizzazione, controllo degli accessi sul registro delle dipendenze
+    Chiavi private Ethereum delle organizzazioni custodite esclusivamente nei rispettivi wallet, backend con la sola chiave privata Ethereum notarile operativa, controllo degli accessi sul registro delle dipendenze e autenticazione REST mediante API Key associate agli indirizzi Ethereum delle organizzazioni.
     Conflitti:
     Usabilità: la gestione delle chiavi e la firma con wallet ricadono sulle organizzazioni
 
@@ -81,9 +81,9 @@ Questa sezione presenta i principali quality attributes e non-functional require
 
 3. Sicurezza e controllo delle chiavi
     Requisito Verificabile:
-    Le opposizioni devono essere autorizzate mediante firme prodotte dai wallet delle organizzazioni, senza che il backend custodisca le relative chiavi private. Il backend conserva soltanto la chiave di notarizzazione, che non conferisce diritto di opposizione.
+    Le opposizioni devono essere autorizzate mediante firme prodotte dai wallet delle organizzazioni, senza che il backend custodisca le relative chiavi private. L'unica chiave privata Ethereum di firma custodita dal backend è la chiave notarile operativa, che non conferisce diritto di opposizione. Le API Key utilizzate per l'autenticazione REST sono credenziali applicative distinte, conservate sotto forma di hash, e non consentono di firmare transazioni blockchain.
     Metodo di Verifica:
-    Presentare un’opposizione con un account non autorizzato, e con la chiave di notarizzazione, e verificare il rifiuto della transazione. Verificare inoltre che il backend non memorizzi le chiavi degli utenti.
+    Presentare un’opposizione con un account non autorizzato, e con la chiave di notarizzazione, e verificare il rifiuto della transazione. Verificare inoltre che il backend non memorizzi le chiavi private Ethereum delle organizzazioni.
 
 4. Modificabilità
     Requisito Verificabile:

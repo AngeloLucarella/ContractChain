@@ -129,10 +129,12 @@ I golden tests assoceranno ogni input di riferimento ai **byte canonici e al dig
 
 Il backend usa il package per le specifiche caricate e fornisce al Notary Engine le impronte e l’esito di politica dopo un’analisi conclusa, anche in presenza di modifiche `UNKNOWN`. Al bootstrap la prima specifica segue validazione, canonicalizzazione e SHA-256 prima della registrazione amministrativa. Il Governance Smart Contract continua a verificare versione e hash della baseline corrente anche nel fast-track.
 
+Gli endpoint REST di recupero degli artefatti definiti in D-69 di [REST_API.md](REST_API.md) restituiscono i byte canonici originariamente conservati dopo averne verificato l'integrità mediante SHA-256. I modelli REST e le convenzioni di serializzazione delle risposte applicative non devono alterare la rappresentazione canonica degli artefatti né i relativi digest.
+
 Il Deployment Gate applica lo stesso package alla specifica generata a runtime e verifica on-chain l’autorizzazione della tripla `(apiId, version, openApiHash)` della release, anche per versioni approvate precedenti alla baseline corrente (D-35). Se la specifica è invalida, l’hash differisce da quello autorizzato o la verifica è impossibile, il Gate impedisce l’avvio della nuova versione.
 
 ## 11. Limiti e decisioni rinviate
 
 - Il profilo JSON deterministico lascia distinti alcuni valori numericamente equivalenti. In fase implementativa andranno verificati i casi limite di precisione, evitando conversioni con perdita di significato.
 - La struttura del report, le strategie, la classificazione delle breaking changes e il trattamento distinto di modifiche non classificabili ed errori spettano a [COMPATIBILITY_CHECKER.md](COMPATIBILITY_CHECKER.md). La codifica e i campi dell’attestazione spettano a [ATTESTATION.md](ATTESTATION.md).
-- Il packaging, la distribuzione nei container, le interfacce Python definitive e la configurazione concreta di PyYAML e del validatore offline sono rinviati all’implementazione. La normalizzazione di `apiName` resta una questione distinta dalla canonicalizzazione del documento.
+- Il packaging, la distribuzione nei container, le interfacce Python definitive e la configurazione concreta di PyYAML e del validatore offline sono rinviati all’implementazione. La normalizzazione di `apiName`, definita in D-48 di [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md), rimane distinta dalla canonicalizzazione dei documenti OpenAPI.

@@ -5,6 +5,12 @@ In tali contesti, più organizzazioni indipendenti e giuridicamente distinte col
     - API Provider (Organizzazione A : sviluppa, mantiene ed evolve i servizi esposti al consorzio, proponendo aggiornamenti contrattuali (es. passaggio da v1 a v2).
     - API Consumer (Organizzazione B): integra tali API nei propri sistemi critici di produzione, dipendendo direttamente dalla stabilità e retrocompatibilità delle interfacce.
 
+Nel prototipo, l'indirizzo Ethereum costituisce l'identità operativa di ciascuna organizzazione. Il consorzio gestisce il provisioning amministrativo delle credenziali REST, associando una API Key all'indirizzo Ethereum dell'organizzazione.
+
+Le credenziali REST consentono l'accesso alle funzionalità off-chain del backend, mentre le operazioni di governance rimangono autorizzate dalle firme crittografiche prodotte attraverso i wallet delle organizzazioni. Il backend non custodisce le loro chiavi private Ethereum.
+
+La corretta associazione delle credenziali alle organizzazioni costituisce un'assunzione fiduciaria del prototipo.
+
 # MAIN CHALLENGES
 L'evoluzione controllata dei contratti API in un ambiente multi-organizzazione decentralizzato presenta sei sfide principali, sintetizzate di seguito insieme al relativo impatto architetturale.
 

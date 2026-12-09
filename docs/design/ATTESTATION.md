@@ -31,7 +31,7 @@ L’ordine della tabella è anche l’ordine dei membri del primary type. Tutti 
 | `provider` | `address` | Indirizzo Ethereum del proprietario dell’API. |
 | `baselineVersion` | `uint256` | Versione applicativa approvata usata per l’analisi. |
 | `baselineHash` | `bytes32` | SHA-256 della specifica baseline canonica. |
-| `candidateVersion` | `uint256` | Versione candidata, pari alla versione approvata più uno. |
+| `candidateVersion` | `uint256` | Versione candidata dichiarata dal Provider nella richiesta REST e validata dal livello applicativo secondo D-66. Deve coincidere con l’ultima versione approvata incrementata di uno. |
 | `openApiHash` | `bytes32` | SHA-256 della specifica candidata canonica. |
 | `reportHash` | `bytes32` | SHA-256 del Compatibility Report canonico e conservato. |
 | `hasBreaking` | `bool` | Esito della politica applicata. Il valore vero richiede l’Objection Window. |
@@ -53,7 +53,7 @@ Specifiche OpenAPI e report completi restano negli archivi off-chain. Il `propos
 | `uint256` | Stringa decimale, anche per versioni e timestamp. Nessun passaggio attraverso un JavaScript `Number`. | Intero esatto tra 0 e 2²⁵⁶−1 | Intero senza segno in una parola ABI di 32 byte. |
 | `bool` | Booleano JSON | `bool` | `false` o `true`, codificati come 0 o 1 in una parola ABI. |
 
-Le stringhe decimali del trasporto sono convertite in interi esatti prima della codifica tipizzata. Per la firma stessa si trasferiscono i 65 byte come stringa esadecimale con prefisso `0x`. I modelli REST e Pydantic definitivi sono rinviati.
+Le stringhe decimali del trasporto sono convertite in interi esatti prima della codifica tipizzata. Per la firma stessa si trasferiscono i 65 byte come stringa esadecimale con prefisso `0x`. I modelli REST e Pydantic per il trasporto dell’attestazione sono definiti in D-67 e D-72 di [REST_API.md](REST_API.md).
 
 ## 4. Standard di firma digitale
 
@@ -219,11 +219,13 @@ La revoca limita l’uso futuro della chiave compromessa. Le attestazioni fraudo
 
 ## 12. Workflow di generazione dell’attestazione
 
-1. **Contesto.** Il livello applicativo recupera identità dell’API, Provider proprietario e baseline corrente on-chain. Legge strategia e versione autorizzate in un’unica lettura tramite `getCompatibilityPolicy()` (D-34, D-56).
+1. **Contesto.** Il livello applicativo verifica l’identità REST del richiedente secondo D-64 e recupera identità dell’API, Provider proprietario e baseline corrente on-chain. Verifica che il richiedente sia il Provider autorizzato e che la `candidateVersion` dichiarata coincida con la versione approvata incrementata di uno (D-66). Legge strategia e versione autorizzate in un’unica lettura tramite `getCompatibilityPolicy()` (D-34, D-56).
 2. **Artefatti.** Recupera baseline e candidata off-chain, le valida e le canonicalizza secondo D-07–D-13. Verifica gli hash, incluso quello della baseline corrente, e l’identità della candidata da analizzare.
 3. **Analisi.** Inietta nel Checker l’implementazione dell’esatta revisione. Il Checker produce il risultato conclusivo. Il livello applicativo canonicalizza e conserva il report immutabile e calcola `reportHash` su quei byte. Mantiene insieme identità, versioni, artefatti, politica ed esito della stessa esecuzione. La politica dichiarata nel report è quella effettivamente applicata.
-4. **Emissione.** Verificata la disponibilità e la corrispondenza della chiave locale con quella attiva on-chain, il Notary Engine usa un nuovo nonce univoco e la scadenza dal tempo blockchain. Costruisce i dodici campi e il dominio verificato, genera digest e firma EIP-712.
+4. **Emissione.** Verificata la disponibilità e la corrispondenza della chiave privata notarile configurata localmente con quella attiva on-chain, il Notary Engine usa un nuovo nonce univoco e la scadenza dal tempo blockchain. Costruisce i dodici campi e il dominio verificato, genera digest e firma EIP-712.
 5. **Consegna.** Il livello applicativo conserva l’attestazione completa e i riferimenti agli artefatti. Solo dopo il successo della persistenza rende disponibili al frontend payload, dominio e firma necessari al workflow. Il frontend prepara la transazione del Provider.
+
+Il recupero di un’attestazione già conservata attraverso `GET /api/v1/attestations/{attestationId}` o mediante una richiesta idempotente precedentemente completata non genera una nuova firma, non modifica il nonce e non estende la validità temporale dell’attestazione. Quando è necessaria una nuova attestazione, il Provider deve eseguire nuovamente il workflow autorizzato utilizzando una nuova `Idempotency-Key`, secondo D-67 e D-74 in [REST_API.md](REST_API.md).
 
 Un risultato conclusivo con sole `UNKNOWN`, una `BREAKING` o una revisione richiesta soltanto da Strict è attestabile con flag vero. Input invalido o vietato, baseline mancante, errore di canonicalizzazione o hashing, hash discordanti, politica illeggibile, strategia sconosciuta, revisione non supportata o analisi incompleta interrompono il flusso. Anche errore di dominio, chiave, tempo, firma o persistenza preclude la consegna di un’attestazione utilizzabile. Non esiste fallback silenzioso.
 
@@ -332,4 +334,4 @@ Sono scenari da eseguire durante l’implementazione. Restano applicabili gli ob
 
 La firma dimostra provenienza e integrità delle dichiarazioni. La correttezza dell’analisi, l’effettiva applicazione della revisione e il rispetto del TTL configurato dipendono dal backend e dal Trusted Notary. L’amministrazione risponde della separazione degli account, della custodia offline e delle operazioni sulle chiavi. Una compromissione può avere effetti prima della revoca. L’audit dipende dalla disponibilità degli archivi e dei dati storici della rete. Il reset del dominio locale richiede le precauzioni del §6.
 
-ABI, strutture Solidity ed eventi sono descritti in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md). Restano da definire lo schema fisico in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) e i modelli REST/Pydantic in [REST_API.md](REST_API.md). Le firme Python, il vettore interoperabile verificato e le misure di prestazione spettano all’implementazione. Le decisioni sul formato EIP-712, sul contenuto firmato e sul ciclo di vita delle chiavi sono definite in questo documento.
+ABI, strutture Solidity ed eventi sono descritti in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md). I modelli REST, la consegna delle attestazioni e il recupero dei dati firmati sono definiti in [REST_API.md](REST_API.md). Resta da definire lo schema fisico della persistenza in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Le firme Python, il vettore interoperabile verificato e le misure di prestazione spettano all’implementazione. Le decisioni sul formato EIP-712, sul contenuto firmato e sul ciclo di vita delle chiavi sono definite in questo documento.

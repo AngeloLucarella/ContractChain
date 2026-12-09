@@ -16,7 +16,11 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 - Apply the Strategy Pattern to compatibility analysis.
 - Implement Optimistic Governance with a time-bounded objection window.
 - Never store organization wallet private keys in the backend.
-- The backend may hold only the Notary signing key.
+- The only Ethereum private signing key held by the backend is the operational Notary signing key.
+- Authenticate REST requests using administratively provisioned API keys associated with Ethereum addresses.
+- Store only hashes of REST API keys. Never expose or commit plaintext credentials.
+- Keep REST authentication separate from wallet-based blockchain transaction signing.
+- Preserve the approved REST interfaces and request idempotency rules defined in docs/design/REST_API.md.
 - The Deployment Gate must fail closed.
 
 ## Development Rules

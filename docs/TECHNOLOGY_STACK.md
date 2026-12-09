@@ -56,7 +56,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono di conservare gli artefatti e i dati applicativi off-chain, evitando di memorizzare documenti completi sulla blockchain. SQLite gestisce metadati, riferimenti agli artefatti e storico applicativo; il filesystem conserva le specifiche OpenAPI e i compatibility report.
     Ruolo:
-    Il backend utilizza SQLite per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti.
+    Il backend utilizza SQLite per checkpoint, indicizzazione degli eventi e attività persistenti di notifica, oltre che per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti.
 
 10. SHA-256
     Motivazione:
@@ -74,7 +74,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Libreria Python per interagire con gli smart contract EVM tramite JSON-RPC. Consente di consultare lo stato on-chain e recuperare gli eventi emessi dagli smart contract, utilizzando la relativa ABI.
     Ruolo:
-    Utilizzata in sola lettura dal Consortium Git & Notifier per rilevare le proposte e consultarne lo snapshot, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni.
+    Utilizzata dal Listener per acquisire e decodificare i log dei due contratti mediante polling HTTP e dal Notifier per consultare lo snapshot, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni.
 
 13. eth-account
     Motivazione:
@@ -92,7 +92,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono di implementare e verificare l'invio di notifiche in un ambiente di test locale.
     Ruolo:
-    Utilizzati dal Notifier per comunicare ai consumer interessati la registrazione di una proposta di governance e fornire i riferimenti alla pull request e alla relativa schermata di revisione.
+    Utilizzati dal Notifier per comunicare ai consumer interessati l’apertura di una finestra di opposizione e fornire i riferimenti alla pull request e alla relativa schermata di revisione.
 
 ## SUPPORT
 1. pytest + Hardhat Tests

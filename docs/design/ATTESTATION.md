@@ -4,7 +4,7 @@
 
 Quando un Provider presenta una candidata, il Governance Smart Contract deve poter verificare **quale analisi** il Trusted Notary ha attestato, **per quale API e politica**, e **se quella firma è ancora ammissibile**. Il Blockchain Oracle Pattern – Inbound Attestation-Based collega il risultato off-chain alla transazione del Provider. Il Checker confronta le specifiche, il Notary Engine firma il risultato, il livello applicativo coordina il flusso e il contratto decide l’ammissione. Il bootstrap manuale della prima baseline resta disciplinato da D-04.
 
-I riferimenti sono [API Identity](API_IDENTITY.md), [Canonicalization](CANONICALIZATION.md), [Compatibility Checker](COMPATIBILITY_CHECKER.md) e [Governance Rules](GOVERNANCE_RULES.md). Le espressioni di codifica descrivono il protocollo. Le interfacce applicative e l’ABI pubblica saranno definite nei documenti dedicati.
+I riferimenti sono [API Identity](API_IDENTITY.md), [Canonicalization](CANONICALIZATION.md), [Compatibility Checker](COMPATIBILITY_CHECKER.md) e [Governance Rules](GOVERNANCE_RULES.md). Le espressioni di codifica descrivono il protocollo. L’ammissione usa `createProposal(Attestation calldata attestation, bytes calldata signature)` secondo [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md).
 
 ## 2. Decisioni implementative D-36–D-45
 
@@ -205,7 +205,7 @@ Al deployment si configura una chiave attiva e, facoltativamente, fino a due ris
 | Revocare d’emergenza | Ritirare definitivamente l’attiva anche senza sostituta. In assenza di `activeNotary` l’emissione si sospende e ogni nuova ammissione con attestazione fallisce. |
 | Ripristinare il servizio | In assenza di un’attiva, attivare esplicitamente una riserva registrata e riallineare il backend. È possibile registrare prima una nuova riserva nei limiti previsti. |
 
-Rifiutare operazioni amministrative non autorizzate, duplicati, indirizzi zero, superamento dei limiti, attivazioni di indirizzi diversi da Standby e riutilizzo di Retired. Registrazione, attivazione, rotazione, ritiro e revoca d’emergenza sono tracciabili mediante eventi. I nomi ABI ed eventi definitivi spettano a [Smart Contract Interfaces](SMART_CONTRACT_INTERFACES.md).
+Rifiutare operazioni amministrative non autorizzate, duplicati, indirizzi zero, superamento dei limiti, attivazioni di indirizzi diversi da Standby e riutilizzo di Retired. Registrazione, attivazione, rotazione, ritiro e revoca d’emergenza sono tracciabili mediante eventi. Le operazioni amministrative e l’ordine dei relativi eventi sono descritti in [Smart Contract Interfaces](SMART_CONTRACT_INTERFACES.md).
 
 Dopo il cambio on-chain l’amministrazione aggiorna la configurazione sicura del backend. Il backend deriva l’indirizzo dalla chiave privata configurata e lo confronta con `activeNotary` sia all’avvio sia prima di ogni generazione. Riprende a firmare solo dopo il riscontro positivo. Chiave assente, disallineamento o lettura impossibile sospendono l’emissione. La rotazione è amministrativa. Un cambio tra la lettura del backend e l’ammissione è intercettato dal controllo on-chain.
 
@@ -219,7 +219,7 @@ La revoca limita l’uso futuro della chiave compromessa. Le attestazioni fraudo
 
 ## 12. Workflow di generazione dell’attestazione
 
-1. **Contesto.** Il livello applicativo recupera identità dell’API, Provider proprietario e baseline corrente on-chain. Legge strategia e versione autorizzate in un’unica operazione o sullo stesso stato della blockchain (D-34).
+1. **Contesto.** Il livello applicativo recupera identità dell’API, Provider proprietario e baseline corrente on-chain. Legge strategia e versione autorizzate in un’unica lettura tramite `getCompatibilityPolicy()` (D-34, D-56).
 2. **Artefatti.** Recupera baseline e candidata off-chain, le valida e le canonicalizza secondo D-07–D-13. Verifica gli hash, incluso quello della baseline corrente, e l’identità della candidata da analizzare.
 3. **Analisi.** Inietta nel Checker l’implementazione dell’esatta revisione. Il Checker produce il risultato conclusivo. Il livello applicativo canonicalizza e conserva il report immutabile e calcola `reportHash` su quei byte. Mantiene insieme identità, versioni, artefatti, politica ed esito della stessa esecuzione. La politica dichiarata nel report è quella effettivamente applicata.
 4. **Emissione.** Verificata la disponibilità e la corrispondenza della chiave locale con quella attiva on-chain, il Notary Engine usa un nuovo nonce univoco e la scadenza dal tempo blockchain. Costruisce i dodici campi e il dominio verificato, genera digest e firma EIP-712.
@@ -332,4 +332,4 @@ Sono scenari da eseguire durante l’implementazione. Restano applicabili gli ob
 
 La firma dimostra provenienza e integrità delle dichiarazioni. La correttezza dell’analisi, l’effettiva applicazione della revisione e il rispetto del TTL configurato dipendono dal backend e dal Trusted Notary. L’amministrazione risponde della separazione degli account, della custodia offline e delle operazioni sulle chiavi. Una compromissione può avere effetti prima della revoca. L’audit dipende dalla disponibilità degli archivi e dei dati storici della rete. Il reset del dominio locale richiede le precauzioni del §6.
 
-Restano da definire ABI, rappresentazioni Solidity ed eventi in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md), lo schema fisico in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) e i modelli REST/Pydantic in [REST_API.md](REST_API.md). Le firme Python, il vettore interoperabile verificato e le misure di prestazione spettano all’implementazione. Le decisioni sul formato EIP-712, sul contenuto firmato e sul ciclo di vita delle chiavi sono definite in questo documento.
+ABI, strutture Solidity ed eventi sono descritti in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md). Restano da definire lo schema fisico in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) e i modelli REST/Pydantic in [REST_API.md](REST_API.md). Le firme Python, il vettore interoperabile verificato e le misure di prestazione spettano all’implementazione. Le decisioni sul formato EIP-712, sul contenuto firmato e sul ciclo di vita delle chiavi sono definite in questo documento.

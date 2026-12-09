@@ -51,4 +51,4 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
 
 4. Event-Driven Notification (Git-Based Collaboration)
     Ruolo:
-    Il salvataggio di una nuova specifica API attiva il Consortium Git & Notifier, che pubblica la specifica sul repository condiviso e apre una Pull Request. Successivamente, l’apertura della finestra on-chain attiva l’invio delle notifiche ai Consumer inclusi nello snapshot della proposta.
+    Il salvataggio di una nuova specifica API attiva il Consortium Git & Notifier, che pubblica la specifica sul repository condiviso e apre una Pull Request. Successivamente, il Listener del backend recupera ObjectionWindowOpened. Un meccanismo ispirato al Transactional Outbox Pattern registra in SQLite evento, indice, attività di apertura e checkpoint nella stessa transazione. Il worker esegue GitHub e SMTP fuori da tale transazione e usa lo snapshot. La registrazione è idempotente; un arresto dopo l’accettazione SMTP può duplicare l’email. [Protocollo degli eventi](design/SMART_CONTRACT_INTERFACES.md)

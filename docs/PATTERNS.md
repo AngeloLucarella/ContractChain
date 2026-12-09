@@ -39,7 +39,7 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
 ## COMPLEMENTARY PATTERNS AND APPROACHES
 1. Non-Custodial Client-Side Signing
     Ruolo:
-    Il backend non gestisce mai le chiavi private degli utenti. Le transazioni di proposta e opposizione vengono firmate direttamente dal wallet dell'organizzazione, consentendo allo smart contract di verificare l'indirizzo del mittente e le relative autorizzazioni.
+    Il backend non gestisce mai le chiavi private degli utenti. Le transazioni di proposta e opposizione vengono firmate direttamente dal wallet dell'organizzazione, consentendo allo smart contract di verificare l'indirizzo del mittente e le relative autorizzazioni. L'autenticazione mediante API Key utilizzata per le interfacce REST rimane distinta dal Client-Side Signing. La credenziale REST identifica il richiedente presso il backend, ma non conferisce la capacità di firmare transazioni blockchain per conto dell'organizzazione.
 
 2. On-Chain Registry Pattern
     Ruolo:

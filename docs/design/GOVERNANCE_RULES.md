@@ -121,7 +121,7 @@ All’apertura della proposta `Pending` il Governance Smart Contract copia gli i
 | `objectionThreshold`, `deadline` | Fissati all’apertura. Per lo snapshot vuoto il rigetto è escluso da D-33. |
 | `objectionCount` | Contatore separato, inizialmente zero. Cresce per ogni opposizione valida. |
 
-Chi viene rimosso dal Registry dopo l’apertura conserva il diritto di opporsi a quella proposta. Chi viene aggiunto dopo non lo acquisisce. Le variazioni si riflettono sulle proposte future. Il Consortium Git & Notifier reagisce a ObjectionWindowOpened e individua i destinatari tramite `getProposalConsumers(proposalId)`, anche se il Registry è cambiato nel frattempo.
+Chi viene rimosso dal Registry dopo l’apertura conserva il diritto di opporsi a quella proposta. Chi viene aggiunto dopo non lo acquisisce. Le variazioni si riflettono sulle proposte future. Il Consortium Git & Notifier reagisce a ObjectionWindowOpened e individua i destinatari tramite `getProposalConsumers(proposalId)`, anche se il Registry è cambiato. L'avviso iniziale riguarda l'intero snapshot; il reminder prima della deadline riguarda soltanto i Consumer dello snapshot per i quali `hasObjected(proposalId, consumer)` risulta false. L'assenza di opposizione non implica che non abbiano esaminato la proposta. Nessun obbligo di voto è introdotto e gli errori di notifica non estendono la finestra. [Git Notifier, D-100](GIT_NOTIFIER.md)
 
 La copia protegge dalle modifiche retroattive dell’elettorato. La correttezza dell’insieme iniziale dipende dall’amministrazione del Registry. Il costo on-chain della copia cresce con il numero di indirizzi. La scalabilità sarà valutata misurando il gas a elettorati crescenti, senza fissare in anticipo un massimo di Consumer.
 
@@ -213,7 +213,7 @@ La verifica prevista usa Hardhat sull’EVM locale per gli effetti on-chain e py
 | Backend e Compatibility Checker | Il livello applicativo recupera baseline e politica correnti, fornisce input e strategia al Checker e conserva il report immutabile. Il Checker resta indipendente da blockchain e REST. |
 | Notary Engine | All’avvio e prima di firmare verifica che la chiave configurata corrisponda all’attiva on-chain. Firma i risultati tecnici conclusivi con gli hash e la politica applicata. Non firma le transazioni delle organizzazioni né provvede alla finalizzazione. |
 | Frontend | Usa il wallet per proposta e opposizione. Mostra stato, deadline, soglia e conteggio. Dopo la scadenza offre l’azione di finalizzazione anche a un account estraneo alla proposta. |
-| Consortium Git & Notifier | Pubblica specifica e Pull Request. Per una finestra aperta ricava i destinatari dallo snapshot della proposta. |
+| Consortium Git & Notifier | Pubblica specifiche e PR dopo l'ammissione; sincronizza l'esito con merge o chiusura. Usa snapshot, deadline e hasObjected per gli avvisi iniziali e i reminder. Non partecipa alla governance. |
 | Governance Smart Contract e Registry | Il primo gestisce gli indirizzi notarili, verifica le attestazioni rispetto alla chiave attiva, mantiene politica, proposte, snapshot, baseline e autorizzazioni. Il secondo fornisce le adesioni correnti per API. |
 | Deployment Gate e deployment Docker | Il Gate verifica la tripla della release in sola lettura prima dell’avvio. La procedura di deployment deve preservare la versione già in servizio se la candidata viene bloccata. |
 
@@ -225,7 +225,6 @@ Le proiezioni SQLite di API, dipendenze correnti, proposte, release e opposizion
 
 | Documento successivo | Dettagli da definire |
 |---|---|
-| [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Recupero dello snapshot e invio delle notifiche agli aventi diritto. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Verifica operativa di identità, versione e hash runtime, rollback e continuità del deployment Docker. |
 
 Il limite pratico dello snapshot richiede misure di gas. Gli scenari di test e i benchmark descritti sono attività della fase implementativa.

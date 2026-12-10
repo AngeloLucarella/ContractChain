@@ -53,6 +53,8 @@ Il Registry nasce con il riferimento al Governance nullo. Il costruttore del Gov
 
 I costruttori e le loro firme sono riportati nel catalogo (§17). Validare amministratore e Registry, presenza di codice nel Registry, durata positiva, una chiave attiva non nulla e al massimo due riserve distinte, non nulle e diverse dall’attiva. Applicare la separazione delle identità di D-42. Durata immutabile per istanza: demo 120 s, esempio operativo 72 h. Dopo il binding leggere riferimenti reciproci, politica Backward/1, attiva e riserve. Usare le ricevute di deployment per conservare indirizzi, numeri e hash dei blocchi iniziali.
 
+Dopo il binding il Consortium Administrator predispone il manifest pubblico D-112 di [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md), ricavando dalla ricevuta di creazione di APIGovernance indirizzo, numero/hash del blocco e hash della transazione, insieme a chainId e deploymentId amministrativo. Il manifest e l'ABI pubblica vengono distribuiti ai Provider tramite il provisioning dell'ambiente; nessuna nuova interfaccia Solidity è necessaria.
+
 ```plantuml
 @startuml
 actor Admin
@@ -219,6 +221,8 @@ Chiunque può chiamare `finalizeProposal` dalla deadline inclusa. Controllare pr
 ## 13. Release Authorization Interface
 
 La coppia (apiId, version) individua un record con flag authorized e digest. Può esistere un solo hash approvato per coppia. Il Gate chiede direttamente `isReleaseAuthorized(apiId, version, runtimeHash)`. Occorrono autorizzazione esistente e hash esatto. La release iniziale e tutte quelle approvate restano utilizzabili, anche per rollback. Aperture, rigetti, rotazioni e cambi politica preservano le autorizzazioni precedenti. La versione in esecuzione può differire dalla Current Baseline.
+
+Il Gate è incorporato in ciascuna release FastAPI e verifica contesto, specifica runtime e tripla durante il lifespan. D-107–D-115 in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) specificano l'uso diretto della funzione in sola lettura e il comportamento Fail-Closed, anche per timeout o errori RPC. La readiness e il routing Nginx sono responsabilità off-chain del deployment; nessuna ulteriore transazione o evento è necessario per lo switch o il rollback.
 
 ## 14. Compatibility Policy Interface
 
@@ -552,9 +556,10 @@ Ripetere le misure con 0, 1, 5, 10, 25, 50 e 100 Consumer. Registrare separatame
 
 Il consorzio è fidato per bootstrap, adesioni, amministrazione delle chiavi e politica. La firma dimostra autenticità dei dati attestati, mentre l’esecuzione del confronto resta off-chain. La disponibilità degli artefatti e di dati RPC storici condiziona l’audit. Il polling può ritardare un avviso. La mancata partecipazione non garantisce una revisione umana e per finalizzare occorre comunque una transazione.
 
+La configurazione del Gate, il rollback e la strategia Docker/Nginx sono definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md).
+
 | Documento o fase | Decisioni ancora aperte |
 |---|---|
-| [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Configurazione del Gate, rollback e orchestrazione del deployment Docker. |
 | Implementazione | Compilazione delle interfacce, ABI generate, batch size, test end-to-end, interoperabilità e benchmark del gas. |
 
 Per revisione del team: il catalogo esplicita i nomi degli errori aggiuntivi, gli argomenti indexed degli eventi amministrativi, l’ordine dei log iniziali e notarili e la semantica dei getter con elementi assenti. Queste convenzioni completano la superficie ABI senza introdurre nuove transizioni di governance.

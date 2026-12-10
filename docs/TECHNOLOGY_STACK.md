@@ -66,15 +66,15 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
 
 11. Docker
     Motivazione:
-    Consente la riproducibilità dell’ambiente e permette di simulare localmente più componenti indipendenti.Consente la riproducibilità dell’ambiente e permette di simulare localmente più componenti indipendenti.
+    Consente la riproducibilità dell'ambiente e la simulazione di componenti indipendenti, mantenendo le release precedenti durante la verifica delle candidate.
     Ruolo:
-    Containerizza frontend, backend, nodo Hardhat e i servizi in oggetto.
+    Docker Compose organizza frontend, backend, nodo Hardhat, Mailpit, Nginx e i servizi dimostrativi Order e Payment. Le release Payment v1/v2 sono container distinti con immagini e configurazioni dedicate; il package Embedded Gate è incluso in entrambe. Il Provider avvia la candidata separatamente, senza sostituire la release attiva. [Deployment Gate](design/DEPLOYMENT_GATE.md)
 
 12. web3.py
     Motivazione:
     Libreria Python per interagire con gli smart contract EVM tramite JSON-RPC. Consente di consultare lo stato on-chain e recuperare gli eventi emessi dagli smart contract, utilizzando la relativa ABI.
     Ruolo:
-    Utilizzata dal Listener per acquisire e decodificare i log dei due contratti mediante polling HTTP e dal Notifier per consultare lo snapshot, lo stato della proposta, il tempo blockchain, hasObjected e le autorizzazioni necessarie alla sincronizzazione Git, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni.
+    Utilizzata dal Listener per acquisire e decodificare i log dei due contratti mediante polling HTTP e dal Notifier per consultare lo snapshot, lo stato della proposta, il tempo blockchain, hasObjected e le autorizzazioni necessarie alla sincronizzazione Git, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni. Il Gate usa web3.py per verificare chainId, riferimenti pubblici del deployment, presenza del codice del contratto e `isReleaseAuthorized` mediante RPC read-only, con timeout e Fail-Closed. Non custodisce chiavi private Ethereum.
 
 13. eth-account
     Motivazione:
@@ -94,12 +94,18 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Ruolo:
     Utilizzati dal Notification Service tramite smtplib ed email.message della libreria standard Python per inviare un avviso iniziale ai Consumer dello snapshot e un reminder, prima della deadline, agli aventi diritto che non hanno presentato opposizione. Mailpit permette i test locali. SMTP è best effort: retry per fallimenti temporanei certi, nessun reinvio automatico con esito ambiguo. Nessuna nuova dipendenza.
 
+16. Nginx (Open Source)
+    Motivazione:
+    Offre un punto di accesso HTTP stabile ai servizi del Provider e permette di modificare l'instradamento senza sostituire la release in esecuzione.
+    Ruolo:
+    Reverse proxy per il Blue-Green Deployment manuale e per il routing esplicito delle versioni approvate. Il Provider verifica startup, readiness e compatibilità operativa prima di modificare la configurazione; `nginx -t` e reload controllato precedono la verifica HTTP del nuovo routing. Nessun failover automatico tra versioni incompatibili. L'immagine Nginx OSS sarà fissata e verificata durante l'implementazione. [Deployment Gate](design/DEPLOYMENT_GATE.md)
+
 ## SUPPORT
 1. pytest + Hardhat Tests
     Motivazione:
     Permettono di verificare separatamente logica applicativa e smart contract e di costruire un test end-to-end sul flusso principale. La separazione dei test facilita la manutenzione e individua più rapidamente gli errori.
     Ruolo:
-    pytest copre il backend e misura i tempi dell'analisi di compatibilità. Hardhat verifica la logica degli smart contract, incluse autorizzazioni, attestazioni, creazione delle proposte, opposizioni, scadenze e stati finali. Consente inoltre di misurare il gas consumato dalle transazioni di governance.
+    pytest copre il backend e misura i tempi dell'analisi di compatibilità. Hardhat verifica la logica degli smart contract, incluse autorizzazioni, attestazioni, creazione delle proposte, opposizioni, scadenze e stati finali. Consente inoltre di misurare il gas consumato dalle transazioni di governance. pytest verifica anche il Gate, la canonicalizzazione condivisa, il lifecycle e l'adapter RPC. I test di integrazione Docker/Nginx verificano startup, readiness, routing, rollback e continuità NFR-05. La misurazione del Gate resta distinta dai benchmark del Compatibility Checker.
 
 2. PlantUML + ADR + Markdown
     Motivazione:

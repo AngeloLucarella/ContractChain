@@ -56,7 +56,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono di conservare gli artefatti e i dati applicativi off-chain, evitando di memorizzare documenti completi sulla blockchain. SQLite gestisce metadati, riferimenti agli artefatti e storico applicativo; il filesystem conserva le specifiche OpenAPI e i compatibility report.
     Ruolo:
-    Il backend utilizza SQLite per checkpoint, indicizzazione degli eventi e attività persistenti di notifica, oltre che per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti. SQLite conserva inoltre i metadati delle credenziali REST, le associazioni tra API Key e indirizzi Ethereum, i record di idempotenza delle richieste HTTP e le associazioni tra analisi, attestazioni e proposte blockchain mediante attestationDigest. L'accesso a SQLite avviene mediante sqlite3 della libreria standard Python, senza ORM, con migrazioni SQL numerate, foreign key abilitate, WAL e transazioni brevi. Gli artefatti sono conservati in forma canonica e deduplicati per ambiente, tipo e hash SHA-256; non si conservano obbligatoriamente gli upload originali. D-77–D-91 in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md) definiscono lo schema, incluse le relazioni 1:1, i vincoli di idempotenza e le proiezioni. Verificare che SQLite collegato a Python supporti STRICT e le funzioni JSON previste dal DDL (versione almeno 3.38).
+    Il backend utilizza SQLite per checkpoint, indicizzazione degli eventi e attività persistenti di notifica, oltre che per gestire le informazioni associate ai contratti API e alle proposte, compresi gli esiti respinti, e il filesystem per archiviare i relativi documenti. SQLite conserva inoltre i metadati delle credenziali REST, le associazioni tra API Key e indirizzi Ethereum, i record di idempotenza delle richieste HTTP e le associazioni tra analisi, attestazioni e proposte blockchain mediante attestationDigest. L'accesso a SQLite avviene mediante sqlite3 della libreria standard Python, senza ORM, con migrazioni SQL numerate, foreign key abilitate, WAL e transazioni brevi. Gli artefatti sono conservati in forma canonica e deduplicati per ambiente, tipo e hash SHA-256; non si conservano obbligatoriamente gli upload originali. D-77–D-91 in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md) definiscono lo schema, incluse le relazioni 1:1, i vincoli di idempotenza e le proiezioni. Verificare che SQLite collegato a Python supporti STRICT e le funzioni JSON previste dal DDL (versione almeno 3.38). D-105 consolida le tabelle Outbox, pubblicazioni e notifiche, con attività bootstrap senza proposta, soglia temporale blockchain per i reminder, stati persistenti e indici di deduplicazione. Non richiede nuove tecnologie o tabelle.
 
 10. SHA-256
     Motivazione:
@@ -74,7 +74,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Libreria Python per interagire con gli smart contract EVM tramite JSON-RPC. Consente di consultare lo stato on-chain e recuperare gli eventi emessi dagli smart contract, utilizzando la relativa ABI.
     Ruolo:
-    Utilizzata dal Listener per acquisire e decodificare i log dei due contratti mediante polling HTTP e dal Notifier per consultare lo snapshot, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni.
+    Utilizzata dal Listener per acquisire e decodificare i log dei due contratti mediante polling HTTP e dal Notifier per consultare lo snapshot, lo stato della proposta, il tempo blockchain, hasObjected e le autorizzazioni necessarie alla sincronizzazione Git, dal backend tramite Blockchain Adapter per leggere politica globale versionata ed esiti, e dal Deployment Gate per verificare l’autorizzazione della release per API, versione e hash runtime. Le transazioni di proposta e opposizione vengono invece firmate dai wallet delle organizzazioni.
 
 13. eth-account
     Motivazione:
@@ -86,13 +86,13 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Consentono il versionamento delle specifiche API e la consultazione delle differenze tra versioni mediante pull request.
     Ruolo:
-    Utilizzati dal Consortium Git & Notifier per pubblicare le nuove specifiche e rendere consultabili le modifiche proposte ai consumer.
+    Utilizzati dal Git Publisher tramite GitHub REST API e httpx, con token limitato a una repository privata separata. Il bootstrap pubblica v1 su main; le proposte ammesse generano branch e Pull Request deterministici. Le PR Approved vengono incorporate, quelle Rejected chiuse senza merge. Gli artefatti leggibili sono verificati per ricanonicalizzazione; Git non autorizza il rilascio. [Git Notifier](design/GIT_NOTIFIER.md)
 
 15. SMTP + Mailpit
     Motivazione:
     Consentono di implementare e verificare l'invio di notifiche in un ambiente di test locale.
     Ruolo:
-    Utilizzati dal Notifier per comunicare ai consumer interessati l’apertura di una finestra di opposizione e fornire i riferimenti alla pull request e alla relativa schermata di revisione.
+    Utilizzati dal Notification Service tramite smtplib ed email.message della libreria standard Python per inviare un avviso iniziale ai Consumer dello snapshot e un reminder, prima della deadline, agli aventi diritto che non hanno presentato opposizione. Mailpit permette i test locali. SMTP è best effort: retry per fallimenti temporanei certi, nessun reinvio automatico con esito ambiguo. Nessuna nuova dipendenza.
 
 ## SUPPORT
 1. pytest + Hardhat Tests

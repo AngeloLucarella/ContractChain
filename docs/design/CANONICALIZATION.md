@@ -131,6 +131,8 @@ Il backend usa il package per le specifiche caricate e fornisce al Notary Engine
 
 Gli endpoint REST di recupero degli artefatti definiti in D-69 di [REST_API.md](REST_API.md) restituiscono i byte canonici originariamente conservati dopo averne verificato l'integrità mediante SHA-256. I modelli REST e le convenzioni di serializzazione delle risposte applicative non devono alterare la rappresentazione canonica degli artefatti né i relativi digest.
 
+D-82 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) conserva nel filesystem soltanto i byte canonici immutabili delle specifiche e dei report. SQLite registra hash, tipo, dimensione e percorso relativo; il riferimento è deduplicato per ambiente, tipo e SHA-256. Gli upload originali YAML/JSON non devono essere conservati. La pubblicazione atomica dei file precede il commit dei riferimenti SQLite; il recupero verifica i byte effettivi. L'impronta dei byte originali usata per l'idempotenza REST rimane distinta dal digest canonico.
+
 Il Deployment Gate applica lo stesso package alla specifica generata a runtime e verifica on-chain l’autorizzazione della tripla `(apiId, version, openApiHash)` della release, anche per versioni approvate precedenti alla baseline corrente (D-35). Se la specifica è invalida, l’hash differisce da quello autorizzato o la verifica è impossibile, il Gate impedisce l’avvio della nuova versione.
 
 ## 11. Limiti e decisioni rinviate

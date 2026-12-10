@@ -36,7 +36,7 @@ L'evoluzione controllata dei contratti API in un ambiente multi-organizzazione d
     Descrizione:
     La registrazione on-chain del rigetto di una proposta non impedisce, di per sé, a un amministratore del provider di avviare la nuova versione del servizio sulla propria infrastruttura.
     Implicazione Architetturale:
-    Introduzione di un Deployment Gate pre-avvio che, nell'ambiente di rilascio previsto, verifica mediante SHA-256 la corrispondenza tra la rappresentazione canonica del contratto OpenAPI generato dal servizio e quella autorizzata on-chain, impedendo l'avvio della nuova versione in caso di verifica negativa.
+    Introduzione di un Deployment Gate pre-avvio che, nell'ambiente di rilascio previsto, verifica mediante SHA-256 la corrispondenza tra la rappresentazione canonica del contratto OpenAPI generato dal servizio e quella autorizzata on-chain, impedendo l'avvio della nuova versione in caso di verifica negativa. Il Gate è integrato nella stessa applicazione FastAPI da avviare. Il consorzio assume che i Provider rispettino il protocollo di deployment; le decisioni di governance restano verificabili in modo indipendente. Blue-Green Deployment con container distinti e Nginx mantiene il servizio precedente disponibile durante il tentativo di avvio di una release candidata, separando l'autorizzazione dalla gestione del traffico. [Deployment Gate](design/DEPLOYMENT_GATE.md)
 
 5. Limiti computazionali e di storage on-chain
     Descrizione:

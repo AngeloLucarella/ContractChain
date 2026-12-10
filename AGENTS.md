@@ -30,7 +30,13 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 - Preserve the notification snapshot and check the on-chain deadline and hasObjected before reminder delivery. Do not send obsolete opening or reminder notifications.
 - Reconcile uncertain GitHub mutations; do not automatically retry SMTP operations with uncertain outcomes. Preserve the best-effort notification model.
 - Follow docs/design/GIT_NOTIFIER.md for Git/SMTP workflows and the consolidated D-105 schema and REST status mapping.
-- The Deployment Gate must fail closed.
+- Integrate the Embedded Deployment Gate into the lifespan of each governed FastAPI service; require lifespan startup verification and fail closed on any invalid configuration, schema, RPC error or non-authorized release.
+- Derive the release API ID using the approved provider/name ABI encoding. Check the configured release version and SHA-256 of the actual runtime OpenAPI schema directly against APIGovernance; use the shared canonicalization package and validated deployment manifest.
+- Do not use SQLite, REST, GitHub, cached approvals or signing keys in the Gate. Never bypass it.
+- Use distinct Docker Compose services for each demonstration release and manual Blue-Green deployment with Nginx OSS. Preserve the running release and active routing on failed candidate startup.
+- Change Nginx routing only after successful Gate, readiness and smoke tests; preserve explicit version routes for incompatible consumers. Validate configuration, reload and verify HTTP routing; do not retry requests automatically across versions.
+- Rollback is an operational routing/startup action, not a change to governance or Current Baseline. A restarted release must pass the Gate again.
+- Follow docs/design/DEPLOYMENT_GATE.md; do not introduce Swarm, Kubernetes, automatic deployment from GitHub or Docker socket access in the backend.
 
 ## Development Rules
 
@@ -52,6 +58,7 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 - docs/PATTERNS.md
 - docs/TECHNOLOGY_STACK.md
 - docs/DEVELOPMENT_PLAN.md
+- docs/design/DEPLOYMENT_GATE.md
 - docs/PROGRESS.md
 
 # Hardhat + viem project

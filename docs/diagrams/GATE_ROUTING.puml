@@ -1,0 +1,29 @@
+@startuml
+participant Provider as P
+participant "Docker Compose" as D
+participant "Blue v1" as B
+participant "Green v2 (Embedded Gate)" as G
+participant "Nginx" as N
+participant "Order Service" as C
+C -> N : POST /payments
+N -> B : POST /payments
+P -> D : up --no-deps payment-v2
+D -> G : startup
+alt Gate fallisce
+  G --> D : exit non zero
+  C -> N : POST /payments
+  N -> B : POST /payments
+else Gate riesce
+  G --> P : readiness + smoke test
+  P -> N : nginx -t / reload dopo verifica
+  alt compatibile / migrazione completata
+    C -> N : POST /payments
+    N -> G : POST /payments
+  else breaking / migrazione non completata
+    C -> N : POST /payments
+    N -> B : POST /payments
+    C -> N : POST /v2/payments (client migrato)
+    N -> G : POST /payments
+  end
+end
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+participant Uvicorn as U
+participant "FastAPI app" as A
+participant "Embedded Gate" as G
+participant "Shared OpenAPI Library" as C
+participant "EVM RPC / APIGovernance" as B
+U -> A : startup / lifespan on
+A -> A : ready=false
+A -> G : verify(app)
+G -> A : app.openapi() (schema rigenerato)
+A --> G : runtime specification
+G -> C : validate, canonicalize, SHA-256
+C --> G : runtimeHash
+G -> B : verifica contesto, codice e manifest
+alt contesto valido
+  G -> B : isReleaseAuthorized(apiId, version, runtimeHash)
+  B --> G : bool
+else contesto non verificabile
+  B --> G : errore
+end
+alt true e nessun errore
+  G --> A : autorizzato
+  A -> A : ready=true
+  A --> U : startup complete
+else false, errore o timeout
+  G --> A : DeploymentGateError
+  A --> U : startup failed
+  U -> U : exit non zero
+end
+@enduml

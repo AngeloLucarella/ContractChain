@@ -62,8 +62,10 @@ Il Consumer Dependency Registry fornisce le adesioni per API. Per ciascuna propo
 
 Lo storico off-chain conserva anche i riferimenti agli artefatti delle proposte rigettate. Prima dell’avvio del servizio, il Deployment Gate verifica on-chain l’autorizzazione della tripla `(apiId, version, runtimeHash)` e impedisce l’avvio se la verifica fallisce.
 
-## 8. Decisioni rinviate
+D-109 in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) definisce l'identità operativa della release mediante `API_PROVIDER_ADDRESS`, `API_NAME` e `API_VERSION` configurati per l'immagine del Provider. Il Gate deriva localmente `apiId` dalla codifica ABI approvata; non ricava la versione da `info.version` o dalla Current Baseline. L'avvio e il routing di una release precedente non alterano la numerazione delle versioni approvate.
+
+## 8. Riferimenti alle specifiche correlate
 
 - **Artefatti e attestazioni.** La rappresentazione canonica delle specifiche e il calcolo delle impronte crittografiche sono definiti in [CANONICALIZATION.md](CANONICALIZATION.md). La struttura e la codifica EIP-712 che collegano API, baseline, candidata, report di compatibilità e politica autorizzata sono definite in [ATTESTATION.md](ATTESTATION.md).
 - **Interfacce e persistenza.** Identificatori, dichiarazioni ABI ed eventi sono specificati in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md). Gli endpoint REST e i relativi modelli di trasporto sono definiti in [REST_API.md](REST_API.md). Lo schema fisico della persistenza off-chain, le preparazioni della baseline e le proiezioni delle API e delle release sono definiti in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), D-80, D-83 e D-86.
-- **Autorizzazioni di rilascio.** D-35 conserva le autorizzazioni delle release approvate, inclusa la baseline iniziale, senza revoca nel prototipo. La lettura on-chain usa `isReleaseAuthorized(apiId, version, runtimeHash)`. Restano da definire i dettagli operativi del Gate. [Governance Rules](GOVERNANCE_RULES.md)
+- **Autorizzazioni di rilascio.** D-35 conserva le autorizzazioni delle release approvate, inclusa la baseline iniziale, senza revoca nel prototipo. La lettura on-chain usa `isReleaseAuthorized(apiId, version, runtimeHash)`. Identità e configurazione runtime, Embedded Gate, Fail-Closed e rollback sono definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md), D-107–D-121. La Current Baseline non coincide necessariamente con la release in esecuzione. [Governance Rules](GOVERNANCE_RULES.md)

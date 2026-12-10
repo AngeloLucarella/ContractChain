@@ -6,7 +6,7 @@ Questo documento formalizza le decisioni D-77–D-91 dell'Interface Design. Defi
 
 Riferimenti: [API Identity](API_IDENTITY.md), [Canonicalization](CANONICALIZATION.md), [Compatibility Checker](COMPATIBILITY_CHECKER.md), [Governance Rules](GOVERNANCE_RULES.md), [Attestation](ATTESTATION.md), [Smart Contract Interfaces](SMART_CONTRACT_INTERFACES.md), [REST API](REST_API.md), [Architecture](../ARCHITECTURE.md) e [Requirements](../REQUIREMENTS.md).
 
-Lo schema SQL del §19 è la specifica fisica iniziale, verificata mediante controlli isolati su SQLite. Non è una migrazione già applicata alla repository né un'implementazione applicativa. La pubblicazione Git, le transizioni delle attività e le politiche di retry sono definite in [GIT_NOTIFIER.md](GIT_NOTIFIER.md); il DDL del §19 recepisce D-105; il Deployment Gate sarà definito separatamente.
+Lo schema SQL del §19 è la specifica fisica iniziale, verificata mediante controlli isolati su SQLite. Non è una migrazione già applicata alla repository né un'implementazione applicativa. La pubblicazione Git, le transizioni delle attività e le politiche di retry sono definite in [GIT_NOTIFIER.md](GIT_NOTIFIER.md); il DDL del §19 recepisce D-105; il Deployment Gate è definito in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) e non usa il database SQLite.
 
 ## 2. Decisioni implementative
 
@@ -109,6 +109,8 @@ Lo stesso ordinamento per lunghezza e testo binario si applica a versioni e bloc
 ## 6. D-80 – Blockchain Deployment Context
 
 `deployment_contexts` identifica un ambiente tramite UUID amministrativo stabile. Registra chain ID, indirizzi dei due contratti e numero, hash del blocco e hash della transazione di ciascun deployment. Il contesto è assegnato dopo la verifica della configurazione e del binding reciproco, non generato a ogni riavvio del backend. Non identificare un ambiente mediante il solo chain ID e indirizzo del Governance: Hardhat può riutilizzarli dopo un reset. Lo schema non impone unicità sulla coppia chain ID/indirizzi fra ambienti diversi.
+
+Il manifest pubblico distribuito ai Provider in D-112 di [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) usa lo stesso deploymentId amministrativo e i riferimenti della creazione di APIGovernance. Il manifest riutilizza i riferimenti di deployment già previsti nella tabella: l'hash del blocco è ricavato e verificato tramite la ricevuta e il blocco effettivi. Il manifest risiede nella configurazione di deployment locale e non richiede colonne, tabelle o endpoint aggiuntivi. Il Gate non legge `deployment_contexts` o `authorized_releases` in SQLite.
 
 | Stato | Significato |
 |---|---|
@@ -1062,9 +1064,10 @@ Non sono stati eseguiti test FastAPI, Hardhat, EIP-712, notifiche reali, prove c
 
 SQLite è appropriato al prototipo con un backend modulare e una sola istanza logica del Listener; il writer serializzato e il costo degli indici possono limitare il throughput. Filesystem e database non hanno atomicità distribuita. Le API Key dipendono dal provisioning, l'audit dalla disponibilità degli archivi e dei dati blockchain; l'indice può essere arretrato. I vincoli di deduplicazione non rendono atomiche le operazioni con sistemi esterni. Un reset indistinguibile dai riferimenti osservati richiede comunque una procedura amministrativa esplicita. Il modello non introduce un secondo meccanismo decisionale o revoche di release.
 
+Il rilascio e il rollback sono definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md); nessun dato di routing o stato runtime deve essere replicato in SQLite.
+
 | Documento/fase | Decisioni ancora aperte |
 |---|---|
-| [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Identità e versione runtime, verifica diretta read-only on-chain, fail-closed, rollback e procedura Docker. Non dipende dall'indice SQLite. |
 | Implementazione | Migration runner, Repository, configurazione dei volumi e dei processi, procedura atomica dei file, verifica compatibilità SQLite nei container, test di concorrenza, integrità, interoperabilità, recupero e benchmark. |
 
 Le precisazioni fisiche aggiunte nel DDL (FK composte per contesto e digest, indici parziali, sentinelle, controllo dei range, token di tentativo e riferimenti atomici) completano le decisioni approvate senza cambiare il protocollo Solidity o REST. Restano da verificare durante la revisione del team. Gli allineamenti ai documenti precedenti sono raccolti in un registro di lavoro separato; PROGRESS.md va aggiornato soltanto dopo approvazione della specifica e delle correzioni.

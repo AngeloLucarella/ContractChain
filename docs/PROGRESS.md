@@ -1,5 +1,39 @@
 # Stato di avanzamento di ContractChain
 
+## 10 dicembre 2026
+
+### Interface Design — Database Schema
+
+Il team ha completato la revisione e approvato [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md), comprese le decisioni D-77–D-91 e gli allineamenti documentali.
+
+| Decisione | Regola approvata |
+|---|---|
+| D-77 – Persistence Architecture | SQLite tramite sqlite3 senza ORM; filesystem per artefatti canonici. |
+| D-78 – Database Configuration | Foreign key, WAL, transazioni brevi e migrazioni SQL. |
+| D-79 – Data Types & Identifiers | Rappresentazione esatta dei uint256 e identificatori uniformi. |
+| D-80 – Blockchain Deployment Context | UUID stabile per ambiente e separazione dello storico. |
+| D-81 – Credentials & Organization Contacts | Più API Key per indirizzo, una email attiva. |
+| D-82 – Artifact Storage | Hash e riferimenti SQLite, byte canonici immutabili nel filesystem. |
+| D-83 – Baseline Preparation Persistence | Preparazione off-chain separata dalla registrazione on-chain. |
+| D-84 – Analysis Persistence | Risultati conclusivi e riferimenti agli artefatti. |
+| D-85 – Attestation Persistence | Relazione 1:1 fra analisi REST completata e attestazione immutabile. |
+| D-86 – Governance Projections | Proiezioni SQLite non autorevoli per storico e consultazione. |
+| D-87 – Proposal Correlation | Associazione opzionale verificata per ambiente e digest. |
+| D-88 – Events & Checkpoint Persistence | Persistenza atomica dei log, proiezioni, attività e checkpoint. |
+| D-89 – REST Idempotency Persistence | Riserva univoca, fingerprint, token di tentativo e risultato atomico. |
+| D-90 – Transactional Outbox Persistence | Attività persistenti, pubblicazioni Git e notifiche individuali. |
+| D-91 – Integrity, Recovery & Testing | Vincoli, indici, retention, backup e verifiche. |
+
+Il DDL iniziale comprende 21 tabelle, incluse 20 applicative e una tecnica per le migrazioni. È stato verificato isolatamente su SQLite 3.46.1 con 31 controlli superati, inclusi vincoli, tipi, deduplicazione, integrità e rollback. Non è ancora stato applicato al database di progetto; non sono stati eseguiti test applicativi, crittografici, concorrenti multi-processo o benchmark. Il diagramma ER è definito in PlantUML; il rendering resta da verificare.
+
+**Limiti e assunzioni.** SQLite ha un solo writer, il filesystem non partecipa alla transazione SQL e l'indice può essere arretrato. Il contesto di deployment richiede verifica e gestione amministrativa dei reset. Le API Key non provano il possesso del wallet. La deduplicazione delle attività locali non garantisce Exactly-Once degli effetti GitHub/SMTP.
+
+**Attività rinviate**
+
+- Completare il workflow Git/PR, contatti, stati delle attività, retry, riconciliazione e mapping REST in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md), con eventuale affinamento del DDL D-90.
+- Definire verifica runtime, Fail-Closed, rollback e orchestrazione in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
+- Implementare migrazioni, Repository e gestione degli artefatti; eseguire test di concorrenza, integrazione, interoperabilità, recovery e benchmark.
+
 ## 9 dicembre 2026
 
 ### Interface Design — REST API

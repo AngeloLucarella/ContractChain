@@ -221,10 +221,11 @@ La verifica prevista usa Hardhat sull’EVM locale per gli effetti on-chain e py
 
 Il bootstrap, le adesioni iniziali e la gestione delle chiavi notarili richiedono fiducia nell’amministrazione. La revoca d’emergenza può sospendere le nuove ammissioni fino all’attivazione di una riserva e al riallineamento del backend. La finalizzazione delle proposte ammesse e il controllo delle release autorizzate continuano. Rimangono efficaci le decisioni già registrate, anche se una chiave è riconosciuta come compromessa in seguito. La firma rende verificabili provenienza e politica dichiarata, mentre la correttezza dell’analisi dipende dal Trusted Notary e dal backend. La mancata opposizione non documenta una revisione umana. Un’API con pochi Consumer concentra il potere di opposizione, una con molti aumenta il costo dello snapshot. L’assenza di un finalizzatore obbligato lascia aperta la possibilità di attesa dopo la deadline. La permanenza delle autorizzazioni abilita il rollback anche verso release successivamente considerate insicure.
 
+Le proiezioni SQLite di API, dipendenze correnti, proposte, release e opposizioni, nonché la correlazione con le attestazioni, sono definite in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), D-86 e D-87. L'indice locale non determina l'esito della governance, l'eleggibilità o l'autorizzazione al rilascio.
+
 | Documento successivo | Dettagli da definire |
 |---|---|
 | [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Recupero dello snapshot e invio delle notifiche agli aventi diritto. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Verifica operativa di identità, versione e hash runtime, rollback e continuità del deployment Docker. |
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Schema fisico della persistenza off-chain e associazioni tra analisi, attestazioni e proposte. |
 
 Il limite pratico dello snapshot richiede misure di gas. Gli scenari di test e i benchmark descritti sono attività della fase implementativa.

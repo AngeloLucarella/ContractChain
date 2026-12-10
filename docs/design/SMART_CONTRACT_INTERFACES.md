@@ -404,6 +404,8 @@ Durante l’elaborazione di `ProposalCreated`, il relativo handler recupera i da
 
 L’associazione viene conservata in SQLite in maniera idempotente. Qualora l’attestazione off-chain non sia disponibile, la proposta on-chain viene comunque indicizzata, segnalando la correlazione non risolta. La riconciliazione successiva non modifica lo stato della governance.
 
+D-86 e D-87 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) definiscono le proiezioni e la tabella `proposal_attestations`. La correlazione opzionale usa FK composte che impongono lo stesso ambiente e digest per proposta e attestazione, oltre alle verifiche applicative dei dati attestati. L'assenza dell'associazione non impedisce l'indicizzazione di una proposta valida.
+
 ```plantuml
 @startuml
 participant Governance
@@ -432,6 +434,8 @@ Acquisire e decodificare un intervallo gestibile. In una transazione SQLite salv
 
 L’idempotenza dell’elaborazione degli eventi blockchain è distinta dall’idempotenza delle richieste HTTP definita in D-74 di [REST_API.md](REST_API.md). La prima impedisce la duplicazione degli effetti off-chain dei log, mentre la seconda impedisce la duplicazione dei risultati associati alla medesima intenzione di richiesta REST. Entrambe sono distinte dalla Replay Protection delle attestazioni EIP-712.
 
+D-88 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) formalizza `blockchain_events` ed `event_checkpoints`, con un checkpoint per ambiente dei due contratti. Log, header dei blocchi, dati immutabili e riferimenti dei receipt necessari al batch vengono acquisiti prima della transazione SQLite. Le proiezioni rispettano l'ordine dei log; `ApiRegistered` e `ReleaseAuthorized` della medesima transazione identificano la baseline iniziale, mentre `ReleaseAuthorized` per una versione successiva si correla al `ProposalFinalized` dello stesso receipt. La transazione locale registra log, proiezioni, associazioni e attività Outbox insieme al checkpoint, dopo averne ricontrollato il contesto e il valore iniziale.
+
 ```plantuml
 @startuml
 start
@@ -451,6 +455,8 @@ stop
 ## 23. Transactional Outbox e attività di notifica
 
 ObjectionWindowOpened genera una sola attività persistente di apertura per ambiente e proposta, nella stessa transazione del checkpoint. ProposalCreated indicizza anche i Fast-Track e da solo non genera email. Il worker recupera separatamente l’attività, verifica proposta Pending e finestra ancora aperta rispetto al tempo blockchain, poi legge getProposalConsumers. Gli iscritti correnti al Registry non sono la fonte dei destinatari.
+
+Le tabelle `outbox_tasks`, `git_publications` e `notifications` e le rispettive chiavi logiche sono definite in D-90 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). L'unicità delle attività locali non garantisce Exactly-Once degli effetti esterni. Gli stati definitivi delle attività, l'ordine di pubblicazione Git/PR, la riconciliazione e il retry sono disciplinati dal successivo GIT_NOTIFIER.md.
 
 Il Consortium Git & Notifier associa artefatti, PR e contatti. Se i riferimenti mancano, l’attività resta recuperabile finché utile. Per ogni destinatario la chiave logica è (ambiente, proposalId, Consumer, tipo di notifica). Con zero aventi diritto non si creano invii individuali. Ricontrollare l’attualità prima dell’invio. Pending, Sent e Failed possono descrivere attività locali, separatamente dagli stati delle proposte. GitHub e SMTP operano fuori dalla transazione SQLite del checkpoint. Se SMTP accetta l’email e il processo si arresta prima della registrazione di Sent, un retry può duplicare l’invio: l’unicità della registrazione locale non garantisce Exactly-Once Delivery.
 
@@ -547,7 +553,6 @@ Il consorzio è fidato per bootstrap, adesioni, amministrazione delle chiavi e p
 
 | Documento o fase | Decisioni ancora aperte |
 |---|---|
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Schema fisico SQLite, tabelle, indici, associazioni ad attestazioni, eventi e attività. |
 | [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Contatti, pubblicazione Git/PR, correlazione operativa con artefatti e proposalId, retry e coordinamento dei worker. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Configurazione del Gate, rollback e orchestrazione del deployment Docker. |
 | Implementazione | Compilazione delle interfacce, ABI generate, batch size, test end-to-end, interoperabilità e benchmark del gas. |

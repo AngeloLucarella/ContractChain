@@ -1,4 +1,4 @@
--- ContractChain — specifica D-77–D-91, migrazione iniziale di riferimento.
+-- ContractChain — specifica consolidata D-77–D-91 e D-92–D-106, migrazione iniziale di riferimento.
 -- Impostare e verificare PRAGMA foreign_keys=ON prima di BEGIN su ogni connessione.
 -- SQLite >= 3.38 con JSON disponibile. WAL/configurazione: vedere DATABASE_SCHEMA.md.
 -- Il migration runner esegue tutto in una transazione e registra schema_migrations.
@@ -178,6 +178,7 @@ CREATE TABLE proposals (
     finalization_tx_hash TEXT  CHECK (finalization_tx_hash IS NULL OR (length(finalization_tx_hash) = 66 AND substr(finalization_tx_hash,1,2) = '0x' AND substr(finalization_tx_hash,3) NOT GLOB '*[^0-9a-f]*')),
     PRIMARY KEY (deployment_id, proposal_id),
     UNIQUE (deployment_id, proposal_id, attestation_digest),
+    UNIQUE (deployment_id, proposal_id, api_id),
     UNIQUE (deployment_id, proposal_id, api_id, candidate_version, openapi_hash),
     UNIQUE (deployment_id, attestation_digest),
     FOREIGN KEY (deployment_id, api_id) REFERENCES apis(deployment_id, api_id) ON DELETE RESTRICT,
@@ -275,39 +276,56 @@ CREATE TABLE idempotency_requests (
 CREATE TABLE outbox_tasks (
     task_id TEXT PRIMARY KEY NOT NULL,
     deployment_id TEXT NOT NULL REFERENCES deployment_contexts(deployment_id) ON DELETE RESTRICT,
-    proposal_id TEXT NOT NULL CHECK (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0'),
+    api_id TEXT NOT NULL CHECK (length(api_id) = 66 AND substr(api_id,1,2) = '0x' AND substr(api_id,3) NOT GLOB '*[^0-9a-f]*'),
+    proposal_id TEXT CHECK (proposal_id IS NULL OR (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0')),
     source_event_id INTEGER NOT NULL CHECK (source_event_id >= 0),
-    task_type TEXT NOT NULL,
-    status TEXT NOT NULL,
+    task_type TEXT NOT NULL CHECK (task_type IN ('PUBLISH_BASELINE','PUBLISH_PROPOSAL','OPENING_NOTIFICATION','REMINDER_NOTIFICATION','SYNC_FINALIZATION')),
+    status TEXT NOT NULL CHECK (status IN ('PENDING','PROCESSING','RETRY_WAIT','COMPLETED','FAILED','CANCELLED')),
+    scheduled_at_chain TEXT CHECK (scheduled_at_chain IS NULL OR (length(scheduled_at_chain) BETWEEN 1 AND 78 AND scheduled_at_chain NOT GLOB '*[^0-9]*' AND (length(scheduled_at_chain)=1 OR substr(scheduled_at_chain,1,1)<>'0') AND (length(scheduled_at_chain)<78 OR scheduled_at_chain COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935'))),
     attempt_count INTEGER NOT NULL CHECK (attempt_count >= 0) DEFAULT 0,
     next_attempt_at TEXT,
     last_error_code TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (deployment_id, proposal_id, task_type),
-    FOREIGN KEY (deployment_id, proposal_id) REFERENCES proposals(deployment_id, proposal_id) ON DELETE RESTRICT,
+    FOREIGN KEY (deployment_id, api_id) REFERENCES apis(deployment_id, api_id) ON DELETE RESTRICT,
+    FOREIGN KEY (deployment_id, proposal_id, api_id) REFERENCES proposals(deployment_id, proposal_id, api_id) ON DELETE RESTRICT,
     FOREIGN KEY (deployment_id, source_event_id) REFERENCES blockchain_events(deployment_id, event_id) ON DELETE RESTRICT,
-    CHECK (length(trim(task_type))>0 AND length(trim(status))>0)
+    CHECK ((task_type='PUBLISH_BASELINE' AND proposal_id IS NULL) OR (task_type<>'PUBLISH_BASELINE' AND proposal_id IS NOT NULL)),
+    CHECK ((task_type='REMINDER_NOTIFICATION' AND scheduled_at_chain IS NOT NULL) OR (task_type<>'REMINDER_NOTIFICATION' AND scheduled_at_chain IS NULL)),
+    CHECK (status<>'CANCELLED' OR task_type IN ('OPENING_NOTIFICATION','REMINDER_NOTIFICATION')),
+    CHECK (status<>'RETRY_WAIT' OR next_attempt_at IS NOT NULL)
 ) STRICT;
 
 CREATE TABLE git_publications (
     publication_id TEXT PRIMARY KEY NOT NULL,
     deployment_id TEXT NOT NULL REFERENCES deployment_contexts(deployment_id) ON DELETE RESTRICT,
-    proposal_id TEXT  CHECK (proposal_id IS NULL OR (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0')),
+    api_id TEXT NOT NULL CHECK (length(api_id) = 66 AND substr(api_id,1,2) = '0x' AND substr(api_id,3) NOT GLOB '*[^0-9a-f]*'),
+    version TEXT NOT NULL CHECK (length(version) BETWEEN 1 AND 78 AND version NOT GLOB '*[^0-9]*' AND (length(version)=1 OR substr(version,1,1)<>'0') AND (length(version)<78 OR version COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND version<>'0'),
+    openapi_hash TEXT NOT NULL CHECK (length(openapi_hash) = 66 AND substr(openapi_hash,1,2) = '0x' AND substr(openapi_hash,3) NOT GLOB '*[^0-9a-f]*'),
+    proposal_id TEXT CHECK (proposal_id IS NULL OR (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0')),
     analysis_id TEXT,
-    repository TEXT NOT NULL,
+    repository TEXT NOT NULL CHECK (length(trim(repository))>0),
     branch_name TEXT,
+    base_commit_sha TEXT,
     commit_sha TEXT,
-    pull_request_number INTEGER CHECK (pull_request_number >= 0),
+    merge_commit_sha TEXT,
+    pull_request_number INTEGER CHECK (pull_request_number > 0),
     pull_request_url TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('PENDING','BRANCH_CREATED','COMMITTED','PR_OPEN','MERGED','CLOSED','BASELINE_PUBLISHED','FAILED')),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    FOREIGN KEY (deployment_id, proposal_id) REFERENCES proposals(deployment_id, proposal_id) ON DELETE RESTRICT,
+    UNIQUE (deployment_id, proposal_id),
+    UNIQUE (repository, pull_request_number),
+    FOREIGN KEY (deployment_id, api_id) REFERENCES apis(deployment_id, api_id) ON DELETE RESTRICT,
+    FOREIGN KEY (deployment_id, proposal_id, api_id, version, openapi_hash) REFERENCES proposals(deployment_id, proposal_id, api_id, candidate_version, openapi_hash) ON DELETE RESTRICT,
     FOREIGN KEY (deployment_id, analysis_id) REFERENCES analyses(deployment_id, analysis_id) ON DELETE RESTRICT,
-    CHECK (proposal_id IS NOT NULL OR analysis_id IS NOT NULL),
-    CHECK (length(trim(status))>0 AND length(trim(repository))>0),
-    CHECK (pull_request_number IS NULL OR pull_request_number>0)
+    CHECK ((proposal_id IS NULL AND version='1' AND analysis_id IS NULL AND pull_request_number IS NULL AND merge_commit_sha IS NULL AND status IN ('PENDING','BASELINE_PUBLISHED','FAILED')) OR (proposal_id IS NOT NULL AND version<>'1' AND status<>'BASELINE_PUBLISHED')),
+    CHECK ((pull_request_number IS NULL)=(pull_request_url IS NULL)),
+    CHECK (status NOT IN ('BRANCH_CREATED','COMMITTED','PR_OPEN','MERGED','CLOSED') OR (branch_name IS NOT NULL AND base_commit_sha IS NOT NULL AND analysis_id IS NOT NULL)),
+    CHECK (status NOT IN ('COMMITTED','PR_OPEN','MERGED','CLOSED','BASELINE_PUBLISHED') OR commit_sha IS NOT NULL),
+    CHECK (status NOT IN ('PR_OPEN','MERGED','CLOSED') OR pull_request_number IS NOT NULL),
+    CHECK (status<>'MERGED' OR merge_commit_sha IS NOT NULL)
 ) STRICT;
 
 CREATE TABLE notifications (
@@ -316,8 +334,8 @@ CREATE TABLE notifications (
     proposal_id TEXT NOT NULL CHECK (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0'),
     consumer_address TEXT NOT NULL CHECK (length(consumer_address) = 42 AND substr(consumer_address,1,2) = '0x' AND substr(consumer_address,3) NOT GLOB '*[^0-9a-f]*'),
     recipient_email TEXT,
-    notification_type TEXT NOT NULL,
-    status TEXT NOT NULL,
+    notification_type TEXT NOT NULL CHECK (notification_type IN ('OPENING_NOTIFICATION','REMINDER_NOTIFICATION')),
+    status TEXT NOT NULL CHECK (status IN ('PENDING','WAITING_CONTACT','WAITING_PUBLICATION','PROCESSING','RETRY_WAIT','SENT','FAILED','CANCELLED')),
     attempt_count INTEGER NOT NULL CHECK (attempt_count >= 0) DEFAULT 0,
     next_attempt_at TEXT,
     last_error_code TEXT,
@@ -326,8 +344,11 @@ CREATE TABLE notifications (
     sent_at TEXT,
     UNIQUE (deployment_id, proposal_id, consumer_address, notification_type),
     FOREIGN KEY (deployment_id, proposal_id) REFERENCES proposals(deployment_id, proposal_id) ON DELETE RESTRICT,
-    CHECK (length(trim(notification_type))>0 AND length(trim(status))>0),
-    CHECK (sent_at IS NULL OR recipient_email IS NOT NULL)
+    CHECK ((status='SENT' AND sent_at IS NOT NULL AND recipient_email IS NOT NULL) OR (status<>'SENT' AND sent_at IS NULL)),
+    CHECK (status NOT IN ('PROCESSING','RETRY_WAIT','SENT') OR recipient_email IS NOT NULL),
+    CHECK (status<>'RETRY_WAIT' OR next_attempt_at IS NOT NULL),
+    CHECK (status NOT IN ('FAILED','CANCELLED') OR (last_error_code IS NOT NULL AND length(trim(last_error_code))>0)),
+    CHECK (status<>'WAITING_PUBLICATION' OR notification_type='OPENING_NOTIFICATION')
 ) STRICT;
 
 -- Un solo contesto non archiviato, anche quando sospeso.
@@ -354,7 +375,10 @@ CREATE INDEX ix_events_kind ON blockchain_events(deployment_id, event_name, leng
 CREATE INDEX ix_idempotency_recovery ON idempotency_requests(deployment_id, status, updated_at);
 CREATE INDEX ix_outbox_due ON outbox_tasks(deployment_id, status, next_attempt_at, task_id);
 CREATE INDEX ix_outbox_event ON outbox_tasks(deployment_id, source_event_id);
-CREATE INDEX ix_git_proposal ON git_publications(deployment_id, proposal_id);
+CREATE UNIQUE INDEX ux_outbox_baseline ON outbox_tasks(deployment_id, api_id, task_type) WHERE proposal_id IS NULL;
+CREATE UNIQUE INDEX ux_git_baseline ON git_publications(deployment_id, api_id, version) WHERE proposal_id IS NULL;
+CREATE INDEX ix_outbox_api ON outbox_tasks(deployment_id, api_id, task_type, status);
+CREATE INDEX ix_git_api_version ON git_publications(deployment_id, api_id, length(version), version COLLATE BINARY);
 CREATE INDEX ix_git_analysis ON git_publications(deployment_id, analysis_id);
 CREATE INDEX ix_notifications_due ON notifications(deployment_id, status, next_attempt_at, notification_id);
-CREATE INDEX ix_notifications_scope ON notifications(deployment_id, proposal_id, status);
+CREATE INDEX ix_notifications_scope ON notifications(deployment_id, proposal_id, notification_type, status);

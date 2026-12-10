@@ -1,0 +1,260 @@
+@startuml
+title ContractChain — Database ER Schema
+left to right direction
+skinparam linetype ortho
+skinparam shadowing false
+skinparam dpi 220
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam packageStyle rectangle
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam packageStyle rectangle
+skinparam packageTitleAlignment center
+skinparam packageTitleFontSize 14
+skinparam packageTitleFontStyle bold
+skinparam packageBorderColor #64748B
+skinparam packageBackgroundColor #F8FAFC
+skinparam noteFontSize 11
+skinparam noteBackgroundColor #FFFBEA
+skinparam noteBorderColor #94A3B8
+skinparam ArrowThickness 1.5
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #334155
+skinparam nodesep 80
+skinparam ranksep 100
+hide circle
+package "Configurazione" {
+ entity "schema_migrations" as MIG {
+  * version : INTEGER <<PK>>
+  --
+  script_sha256 : TEXT
+ }
+ entity "deployment_contexts" as DEP {
+  * deployment_id : UUID <<PK>>
+  --
+  chain_id : uint256 TEXT
+  governance_address : TEXT
+  registry_address : TEXT
+  status : TEXT
+ }
+}
+package "Identità off-chain" {
+ entity "organizations" as ORG {
+  * wallet_address : TEXT <<PK>>
+  --
+  display_name : TEXT
+ }
+ entity "api_credentials" as CRED {
+  * credential_id : UUID <<PK>>
+  --
+  wallet_address : TEXT <<FK>>
+  api_key_hash : TEXT <<UQ>>
+  is_active : INTEGER
+ }
+ entity "organization_contacts" as CONT {
+  * contact_id : UUID <<PK>>
+  --
+  wallet_address : TEXT <<FK>>
+  email : TEXT
+  is_active : INTEGER
+ }
+}
+package "Artefatti e notarizzazione" {
+ entity "artifacts" as ART {
+  * artifact_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  artifact_type : TEXT
+  sha256 : TEXT
+  relative_path : TEXT
+ }
+ entity "baseline_preparations" as PREP {
+  * preparation_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  prepared_by : TEXT <<FK>>
+  api_id : TEXT
+  baseline_artifact_id : UUID <<FK>>
+ }
+ entity "analyses" as AN {
+  * analysis_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  api_id : TEXT
+  baseline_artifact_id : UUID <<FK>>
+  candidate_artifact_id : UUID <<FK>>
+  report_artifact_id : UUID <<FK>>
+  policy_version : uint256 TEXT
+ }
+ entity "attestations" as ATT {
+  * attestation_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  analysis_id : UUID <<FK,UQ>>
+  nonce : TEXT
+  attestation_digest : TEXT
+  payload_json : TEXT
+  signature : TEXT
+ }
+}
+package "Proiezioni governance" {
+ entity "apis" as API {
+  * deployment_id : UUID <<PK,FK>>
+  * api_id : TEXT <<PK>>
+  --
+  provider_address : TEXT
+  latest_approved_version : uint256 TEXT
+ }
+ entity "consumer_dependencies" as CD {
+  * deployment_id : UUID <<PK,FK>>
+  * api_id : TEXT <<PK,FK>>
+  * consumer_address : TEXT <<PK>>
+ }
+ entity "proposals" as PROP {
+  * deployment_id : UUID <<PK,FK>>
+  * proposal_id : uint256 TEXT <<PK>>
+  --
+  api_id : TEXT <<FK>>
+  candidate_version : uint256 TEXT
+  attestation_digest : TEXT
+  state : TEXT
+ }
+ entity "authorized_releases" as REL {
+  * deployment_id : UUID <<PK,FK>>
+  * api_id : TEXT <<PK,FK>>
+  * version : uint256 TEXT <<PK>>
+  --
+  proposal_id : uint256 TEXT <<FK,nullable>>
+  openapi_hash : TEXT
+ }
+ entity "objections" as OBJ {
+  * deployment_id : UUID <<PK,FK>>
+  * proposal_id : uint256 TEXT <<PK,FK>>
+  * consumer_address : TEXT <<PK>>
+ }
+ entity "proposal_attestations" as LINK {
+  * deployment_id : UUID <<PK,FK>>
+  * proposal_id : uint256 TEXT <<PK,FK>>
+  --
+  attestation_id : UUID <<FK,UQ>>
+  attestation_digest : TEXT <<FK>>
+ }
+}
+package "Eventi" {
+ entity "blockchain_events" as EVT {
+  * event_id : INTEGER <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  block_hash : TEXT
+  log_index : INTEGER
+  event_name : TEXT
+ }
+ entity "event_checkpoints" as CP {
+  * deployment_id : UUID <<PK,FK>>
+  --
+  last_processed_block : uint256 TEXT
+  last_processed_block_hash : TEXT
+ }
+}
+package "Idempotenza REST" {
+ entity "idempotency_requests" as IDEM {
+  * request_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  wallet_address : TEXT <<FK>>
+  operation_scope : TEXT
+  idempotency_key : UUID
+  attempt_token : UUID
+  preparation_id : UUID <<FK,nullable>>
+  analysis_id : UUID <<FK,nullable>>
+  attestation_id : UUID <<FK,nullable>>
+  status : TEXT
+ }
+}
+package "Attività asincrone" {
+ entity "outbox_tasks" as TASK {
+  * task_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  api_id : TEXT <<FK>>
+  proposal_id : uint256 TEXT <<FK,nullable>>
+  scheduled_at_chain : uint256 TEXT
+  source_event_id : INTEGER <<FK>>
+  task_type : TEXT
+ }
+ entity "git_publications" as GIT {
+  * publication_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  api_id : TEXT <<FK>>
+  version : uint256 TEXT
+  openapi_hash : TEXT
+  proposal_id : uint256 TEXT <<FK,nullable>>
+  analysis_id : UUID <<FK,nullable>>
+  repository : TEXT
+  status : TEXT
+ }
+ entity "notifications" as NOTIF {
+  * notification_id : UUID <<PK>>
+  --
+  deployment_id : UUID <<FK>>
+  proposal_id : uint256 TEXT <<FK>>
+  consumer_address : TEXT
+  notification_type : TEXT
+  status : TEXT
+ }
+}
+ORG ||--o{ CRED
+ORG ||--o{ CONT
+ORG ||--o{ PREP : prepared_by
+ORG ||--o{ IDEM
+ART ||--o{ PREP
+ART ||--o{ AN : baseline
+ART ||--o{ AN : candidata
+ART ||--o{ AN : report
+AN ||--o| ATT : 1:0..1
+API ||--o{ CD
+API ||--o{ PROP
+API ||--o{ REL
+PROP o|--o| REL : approva
+PROP ||--o{ OBJ
+PROP ||--o| LINK
+ATT ||--o| LINK
+PREP o|--o| IDEM
+AN o|--o| IDEM
+ATT o|--o| IDEM
+EVT ||--o{ TASK
+API ||--o{ TASK
+API ||--o{ GIT
+PROP o|--o{ TASK
+PROP o|--o| GIT
+AN o|--o{ GIT
+PROP ||--o{ NOTIF
+DEP ||--o| CP
+DEP ||--o{ ART
+DEP ||--o{ API
+DEP ||--o{ EVT
+note bottom of DEP
+  Tutte le tabelle con deployment_id hanno FK verso DEP.
+  Per leggibilità non sono disegnati tutti i collegamenti ridondanti.
+  Le FK tra entità di governance includono deployment_id.
+end note
+note bottom of AN
+  api_id di analisi e preparazioni è un riferimento logico on-chain,
+  non una FK verso la proiezione APIS.
+  Una analisi REST completata ha esattamente una attestazione.
+end note
+note bottom of GIT
+  Bootstrap: v1, senza proposal_id o analysis_id.
+  Proposta: FK API/versione/hash; analisi verificata prima di pubblicare.
+  Unicità per proposta; una baseline per API e ambiente.
+end note
+legend bottom
+  PK = primary key; FK = foreign key; UQ = unique
+  UUID e uint256 sono memorizzati come TEXT.
+  Campi e vincoli completi nella specifica SQL.
+  Le frecce verso DEP omesse non indicano assenza di FK.
+endlegend
+@enduml

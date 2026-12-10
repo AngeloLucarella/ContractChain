@@ -6,7 +6,7 @@ Questo documento formalizza le decisioni D-77–D-91 dell'Interface Design. Defi
 
 Riferimenti: [API Identity](API_IDENTITY.md), [Canonicalization](CANONICALIZATION.md), [Compatibility Checker](COMPATIBILITY_CHECKER.md), [Governance Rules](GOVERNANCE_RULES.md), [Attestation](ATTESTATION.md), [Smart Contract Interfaces](SMART_CONTRACT_INTERFACES.md), [REST API](REST_API.md), [Architecture](../ARCHITECTURE.md) e [Requirements](../REQUIREMENTS.md).
 
-Lo schema SQL del §19 è la specifica fisica iniziale, verificata mediante controlli isolati su SQLite. Non è una migrazione già applicata alla repository né un'implementazione applicativa. I dettagli della pubblicazione Git, delle transizioni delle attività e delle politiche di retry rimangono nel perimetro di GIT_NOTIFIER.md; il Deployment Gate sarà definito separatamente.
+Lo schema SQL del §19 è la specifica fisica iniziale, verificata mediante controlli isolati su SQLite. Non è una migrazione già applicata alla repository né un'implementazione applicativa. La pubblicazione Git, le transizioni delle attività e le politiche di retry sono definite in [GIT_NOTIFIER.md](GIT_NOTIFIER.md); il DDL del §19 recepisce D-105; il Deployment Gate sarà definito separatamente.
 
 ## 2. Decisioni implementative
 
@@ -76,7 +76,7 @@ Non mantenere aperte transazioni di scrittura durante parsing, analisi, hashing,
 
 ### 4.1 Migrazioni
 
-Lo schema iniziale costituisce la migrazione 001. `schema_migrations` conserva numero progressivo, nome, SHA-256 dei byte dello script e momento di applicazione. Applicare le migrazioni in ordine crescente, durante inizializzazione esclusiva prima di servire le richieste e avviare i worker. Una migrazione già registrata con digest diverso è un'anomalia, non deve essere riapplicata. Eseguire DDL e inserimento della riga di migrazione nella stessa transazione; in caso di errore eseguire rollback e non avviare l'applicazione. Tenere conto del comportamento di `sqlite3.executescript()` rispetto alle transazioni: non invocarlo su una transazione già aperta assumendo che la preservi; usare istruzioni eseguite dal runner nella transazione oppure uno script contenente esplicitamente BEGIN, registrazione e COMMIT. I `PRAGMA` di configurazione sono esterni alla migrazione.
+Lo schema consolidato costituisce il riferimento per la migrazione 001 finché nessuna migrazione è stata applicata. Se la 001 precedente fosse già stata registrata, non modificarne il digest: predisporre una nuova migrazione di rebuild delle tabelle D-90, con backup, verifica e trasformazione esplicita dei record esistenti. Non si presume che la migrazione sia già stata applicata. `schema_migrations` conserva numero progressivo, nome, SHA-256 dei byte dello script e momento di applicazione. Applicare le migrazioni in ordine crescente, durante inizializzazione esclusiva prima di servire le richieste e avviare i worker. Una migrazione già registrata con digest diverso è un'anomalia, non deve essere riapplicata. Eseguire DDL e inserimento della riga di migrazione nella stessa transazione; in caso di errore eseguire rollback e non avviare l'applicazione. Tenere conto del comportamento di `sqlite3.executescript()` rispetto alle transazioni: non invocarlo su una transazione già aperta assumendo che la preservi; usare istruzioni eseguite dal runner nella transazione oppure uno script contenente esplicitamente BEGIN, registrazione e COMMIT. I `PRAGMA` di configurazione sono esterni alla migrazione.
 
 La specifica usa `STRICT` e funzioni JSON di SQLite. Verificare all'avvio che la libreria SQLite collegata a Python sia almeno 3.38 e che `json_valid`/`json_type` siano disponibili. Non è una nuova dipendenza Python; se l'ambiente non soddisfa questa condizione, segnalarlo e non degradare silenziosamente i vincoli. Versione effettiva dei container da verificare in implementazione.
 
@@ -126,7 +126,7 @@ Le tabelle di governance, artefatti, analisi, attestazioni, eventi, idempotenza 
 - `api_credentials`: PK UUID, FK verso l'anagrafica, digest SHA-256 univoco, flag attivo, timestamp di creazione e revoca. Più chiavi anche contemporaneamente attive per lo stesso indirizzo; generare almeno 32 byte casuali mediante `secrets`, distribuire il valore in modo amministrativo, calcolare l'hash del valore esatto usato come Bearer, non conservarlo in chiaro. Revoca logica irreversibile della singola credenziale; per sostituirla generare una nuova chiave, senza modificare il wallet. Nessun TTL di sessione, SIWE, JWT o endpoint di provisioning. Verificare credenziale e diritti on-chain per ogni richiesta protetta secondo D-64.
 - `organization_contacts`: PK UUID, FK verso l'anagrafica, email e stato attivo. Un indice univoco parziale impone al massimo una email operativa per indirizzo; si possono conservare contatti disattivati. Modifica dell'email tramite disattivazione e nuova riga nella stessa transazione, così da preservare lo storico. L'email non è un identificatore di governance e non determina l'eleggibilità; validazione applicativa e amministrativa del recapito.
 
-Nessuna FK obbligatoria dalle proiezioni, dai Consumer di una notifica o dal Provider registrato verso `organizations`: l'assenza di credenziale o contatto non può impedire l'indicizzazione di una decisione valida. Il Notifier conserva una notifica non risolvibile senza inventare un recapito, secondo il successivo workflow Git/SMTP. I recapiti non compaiono nelle viste REST pubbliche; conservare e proteggere il database e i backup da accessi indebiti. Le sole chiavi private Ethereum operative del backend restano fuori dal database, in configurazione sicura.
+Nessuna FK obbligatoria dalle proiezioni, dai Consumer di una notifica o dal Provider registrato verso `organizations`: l'assenza di credenziale o contatto non può impedire l'indicizzazione di una decisione valida. Il Notifier conserva una notifica non risolvibile senza inventare un recapito, secondo [GIT_NOTIFIER.md](GIT_NOTIFIER.md). I recapiti non compaiono nelle viste REST pubbliche; conservare e proteggere il database e i backup da accessi indebiti. Le sole chiavi private Ethereum operative del backend restano fuori dal database, in configurazione sicura.
 
 ## 8. D-82 – Artifact Storage
 
@@ -210,7 +210,7 @@ Le autorizzazioni REST sono verificate sulla blockchain prima di filtrare e pagi
 
 Il Listener recupera con `getProposal(proposalId)` i dati immutabili di ammissione e cerca l'attestazione locale per `(deployment_id, attestation_digest)`. Prima di associare, confronta API, Provider, baseline/versione/hash, candidata/versione/hash, reportHash, politica, flag e firmatario; verifica i riferimenti alla stessa analisi e gli artefatti necessari secondo D-68. Non usare uno stato corrente letto dal contratto come stato storico del log. Non fidarsi di un proposalId fornito arbitrariamente dal frontend. La PK e le FK impediscono doppie associazioni, digest differenti e legami cross-deployment; i controlli semantici restano applicativi.
 
-Se l'attestazione è assente o i riferimenti non sono disponibili, registrare comunque la proposta e lasciare assente l'associazione; `correlation_error_code` può contenere un codice diagnostico sintetico (es. `ATTESTATION_NOT_FOUND`, `ARTIFACT_UNAVAILABLE`, `ATTESTATION_MISMATCH`). Questo campo non è uno stato della governance e non contiene segreti. La riconciliazione successiva completa l'associazione solo dopo verifica, azzera il codice e non modifica gli effetti on-chain. Una discrepanza verificata deve essere tracciata e non considerata valida; se l'anomalia è un errore effettivo di acquisizione/decodifica o di persistenza, applicare D-60 e non avanzare il checkpoint. Le notifiche non devono essere inviate con riferimenti non verificati. L'assenza di una FK verso gli artefatti nelle proiezioni consente di indicizzare correttamente transazioni indipendenti dall'archivio locale.
+Se l'attestazione è assente o i riferimenti non sono disponibili, registrare comunque la proposta e lasciare assente l'associazione; `correlation_error_code` può contenere un codice diagnostico sintetico (es. `ATTESTATION_NOT_FOUND`, `ARTIFACT_UNAVAILABLE`, `ATTESTATION_MISMATCH`). Questo campo non è uno stato della governance e non contiene segreti. La riconciliazione successiva completa l'associazione solo dopo verifica, azzera il codice e non modifica gli effetti on-chain. Una discrepanza verificata deve essere tracciata e non considerata valida; se l'anomalia è un errore effettivo di acquisizione/decodifica o di persistenza, applicare D-60 e non avanzare il checkpoint. Le notifiche non devono essere inviate con riferimenti non verificati; il reminder può omettere il link PR e il report non disponibile, usando solo dati di governance verificati e link a ContractChain secondo D-101. L'assenza di una FK verso gli artefatti nelle proiezioni consente di indicizzare correttamente transazioni indipendenti dall'archivio locale.
 
 ## 14. D-88 – Events & Checkpoint Persistence
 
@@ -280,21 +280,21 @@ Verificare `cursor.rowcount == 1`; altrimenti rollback dell'intera transazione. 
 
 Non far scadere arbitrariamente una riserva IN_PROGRESS mentre la richiesta può essere ancora attiva. Nel prototipo a singola istanza coordinata, al riavvio controllato, prima di accettare richieste, individuare i tentativi del processo precedente ormai cessato; marcarli FAILED senza pubblicare risultati parziali. Se non è accertabile la cessazione, sospendere la ripresa fino a verifica amministrativa. Il nuovo tentativo assegna un nuovo attempt_token; ogni scrittura conclusiva è condizionata a quel token. La chiave logica e il fingerprint restano immutati. Un eventuale tentativo precedente non può sovrascrivere il successo del nuovo, anche se ha prodotto file orfani o elaborato una firma non pubblicata. Non promettere Exactly-Once Execution: il calcolo può ripetersi, il risultato pubblicato per intenzione è unico. Nessuna eliminazione automatica dei record completati durante la vita del contesto dimostrativo. Le politiche di retention future non devono riaprire silenziosamente una chiave completata.
 
-## 16. D-90 – Transactional Outbox Persistence
+## 16. D-90 – Transactional Outbox Persistence (consolidata da D-105)
 
-Distinguere tre entità fisiche. Il catalogo degli stati persistenti di Git/outbox/notifiche e le transizioni definitive sono rinviati a GIT_NOTIFIER.md: le colonne `status` sono TEXT non vuote, validate dai servizi, senza un CHECK che cristallizzi oggi enumerazioni non concordate. Le viste REST D-71 (UNAVAILABLE, PENDING, PUBLISHED, FAILED; NOT_APPLICABLE, TRACKED) non sono necessariamente gli stati persistenti. I contatori e le regole di schedulazione sono definiti in quella fase. La struttura seguente è completa come schema iniziale e può essere irrigidita con una migrazione successiva, senza riscrivere gli stati di governance.
+Le tre tabelle rimangono distinte. [GIT_NOTIFIER.md](GIT_NOTIFIER.md) definisce trigger, stati, transizioni, invii, recovery e mapping REST. I CHECK del §19 formalizzano i cataloghi degli stati e dei tipi ora concordati, non una seconda macchina a stati di governance.
 
 | Tabella | Responsabilità e vincoli |
 |---|---|
-| `outbox_tasks` | Attività persistente generata da un log; FK composta verso proposta ed evento emittente. UNIQUE ambiente/proposta/tipo. Contatori, prossimo tentativo, ultimo codice d'errore e timestamp. |
-| `git_publications` | Riferimenti a repository, branch, commit e PR; FK opzionali verso proposta e analisi nello stesso ambiente, almeno una non nulla. La correlazione operativa e l'unicità della pubblicazione dipendono dal workflow Git ancora da definire. |
-| `notifications` | Una attività individuale per ambiente/proposta/Consumer/tipo. Email effettivamente selezionata (nullable finché non risolta), contatori, esiti, tempi. Non FK verso anagrafica o Registry corrente. |
+| `outbox_tasks` | API obbligatoria; proposta nulla soltanto per PUBLISH_BASELINE. FK composta per ambiente/proposta/API ed evento. UNIQUE ambiente/proposta/tipo, indice univoco parziale per bootstrap. scheduled_at_chain obbligatorio per REMINDER_NOTIFICATION; next_attempt_at UTC locale. |
+| `git_publications` | Identità ambiente/API/versione/hash; proposta obbligatoria salvo bootstrap v1. Unicità per proposta, indice parziale per baseline, repository/numero PR univoci. FK composta verso proposta/API/versione/hash; analisi opzionale fino a correlazione verificata. base_commit_sha, commit_sha e merge_commit_sha distinti. |
+| `notifications` | Una attività individuale per ambiente/proposta/Consumer/tipo, OPENING_NOTIFICATION o REMINDER_NOTIFICATION. Stati chiusi, contatto nullable in attesa, sent_at soltanto con SENT; codice per FAILED e CANCELLED. Nessuna FK verso anagrafica o Registry corrente. |
 
-Il Listener registra una sola attività di apertura (tipo logico `OPENING_NOTIFICATION`, denominazione iniziale) per `ObjectionWindowOpened` nella transazione del checkpoint. `ProposalCreated` non genera email. Gli handler verificano che `source_event_id` corrisponda effettivamente alla proposta e al tipo di evento previsto. Il Worker usa il proprio ciclo coordinato, legge `getProposalConsumers` (non le dipendenze correnti), verifica stato Pending e tempo blockchain prima di predisporre/inviare avvisi. Con zero Consumer non creare notifiche individuali. Con contatto mancante conservare l'attività recuperabile, senza cambiare l'eleggibilità. La scelta del recapito e l'eventuale aggiornamento prima del primo invio devono essere tracciabili; non riscrivere retroattivamente l'indirizzo di una notifica già accettata da SMTP. Il campo `sent_at` indica l'istante locale di accettazione SMTP registrata, non la lettura o la consegna certificata.
+Il Listener registra PUBLISH_BASELINE da ReleaseAuthorized v1 correlato ad ApiRegistered; PUBLISH_PROPOSAL da ProposalCreated; SYNC_FINALIZATION da ProposalFinalized; OPENING_NOTIFICATION e REMINDER_NOTIFICATION da ObjectionWindowOpened, tutti nella transazione del checkpoint. Non pubblicare analisi non ammesse. Il bootstrap non richiede proposalId né analysisId; verificare la tripla autorizzata. L'handler verifica la semantica del trigger e la corrispondenza con la proposta/API; le FK non verificano il payload del log. La correlazione candidata/analisi richiede D-87 prima della pubblicazione. Non usare dati Git come autorità della governance.
 
-La tabella Git consente una pubblicazione ancora priva di proposalId, associata a una analisi, oppure una pubblicazione associata alla proposta. Questo non decide la sequenza Git/PR rispetto all'ammissione e non modifica il trigger delle notifiche già approvato. La correlazione fra entrambi gli ID quando presenti deve essere verificata tramite D-87. Non introdurre in questa fase pubblicazioni automatiche ulteriori, vincoli di unicità Git non concordati o retry manuali REST. L'unicità delle attività Outbox e notifiche impedisce duplicazioni locali, non quella di operazioni GitHub/SMTP già eseguite prima di un crash.
+La soglia chain del reminder è congelata alla registrazione (`deadline - lead`, lead=30 s demo, 1800 s operativo, positivo e inferiore alla durata). Il Worker verifica timestamp blockchain, Pending e snapshot; per reminder verifica anche hasObjected prima della selezione e prima dell'invio. Un avviso non può essere iniziato se la finestra risulta chiusa; la task Git non scade. Non usare `next_attempt_at` come sostituto del tempo blockchain. Non creare avvisi a Consumer già opposti al momento della selezione del reminder; cancellare quelli materializzati ma divenuti obsoleti. I record individuali e il completamento della materializzazione sono atomici. Zero Consumer: nessuna riga individuale. Il contatto mancante non toglie l'eleggibilità; non riscrivere il recapito dei tentativi già eseguiti. Sent indica accettazione SMTP registrata.
 
-Il Worker acquisisce e aggiorna le attività tramite brevi transazioni, esegue GitHub e SMTP fuori da esse, quindi registra esito e retry. In caso di crash dopo un effetto esterno ma prima della registrazione locale, la riconciliazione è necessaria; per SMTP resta possibile una duplicazione. I dettagli del claim, degli stati, del backoff, della scadenza, del numero massimo di tentativi e della riconciliazione GitHub saranno stabiliti nel documento successivo. Sospendere gli effetti esterni quando l'ambiente non è verificato; non annullare una proposta blockchain in caso di errore off-chain.
+Task: PENDING, PROCESSING, RETRY_WAIT, COMPLETED, FAILED, CANCELLED. Pubblicazione: PENDING, BRANCH_CREATED, COMMITTED, PR_OPEN, MERGED, CLOSED, BASELINE_PUBLISHED, FAILED. Notifica: PENDING, WAITING_CONTACT, WAITING_PUBLICATION (solo opening), PROCESSING, RETRY_WAIT, SENT, FAILED, CANCELLED. Una task di avviso COMPLETED indica materializzazione delle righe, non invio riuscito. L'Outbox e i record individuali sono separati. Il Worker usa claim atomico, chiamate esterne fuori dalla transazione, retry limitati e recovery controllato. In caso di esito Git ambiguo riconciliare il remoto; in caso di esito SMTP ambiguo o crash PROCESSING, conservare FAILED con SMTP_OUTCOME_UNKNOWN, senza retry automatico. Perdita occasionale accettabile; reminder indipendente. Sospendere gli effetti esterni quando il contesto non è verificato. Nessuna garanzia Exactly-Once. Per le transizioni e le viste REST si rinvia a D-102–D-105.
 
 ## 17. D-91 – Integrity, Recovery & Testing
 
@@ -330,10 +330,10 @@ PK e UNIQUE generano già indici; il §19 definisce anche gli indici per contest
 | Richiesta interrotta | Procedura D-89; nessuna riemissione automatica di attestazioni completate. |
 | Batch di log incompleto | Rollback; rielaborare dal checkpoint. |
 | Database indisponibile o migrazione fallita | Bloccare operazioni che richiedono persistenza; nessuna nuova attestazione utilizzabile consegnata. |
-| SMTP/GitHub incerti | Conservare attività/esito e riconciliare secondo GIT_NOTIFIER.md; nessuna retroattività on-chain. |
+| SMTP/GitHub incerti | Git: riconciliare il remoto. SMTP: FAILED/SMTP_OUTCOME_UNKNOWN, nessun reinvio automatico; reminder autonomo. Nessuna retroattività on-chain. |
 | Reset o checkpoint incoerente | Sospendere, verificare, ripristinare/archiviare il contesto con D-80; non inviare attività riferite a storico non verificato. |
 
-Per il prototipo adottare backup coordinati in finestra di quiescenza: interrompere nuovi upload, Listener e Worker, attendere la conclusione/rollback delle unità di lavoro, poi usare `sqlite3.Connection.backup()` per ottenere una copia coerente del database; copiare la directory dei file canonici conservati e predisporre un manifest con contesto, checkpoint, versione schema e digest degli artefatti. Una semplice copia del solo `.db` mentre WAL è attivo non è un backup coerente. Conservare il backup protetto, separato dai segreti operativi. Al ripristino eseguire `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, verificare i file referenziati, versione e ambiente blockchain prima di riavviare servizi. Un backup locale non ripristina automaticamente la blockchain o gli effetti GitHub/SMTP; riconciliare eventi mancanti e attività esterne prima di riprendere gli invii, senza promettere consegna Exactly-Once. Se i dati off-chain sono persi, alcune verifiche storiche possono restare impossibili anche se la blockchain conserva i digest.
+Per il prototipo adottare backup coordinati in finestra di quiescenza: interrompere nuovi upload, Listener e Worker, attendere la conclusione/rollback delle unità di lavoro, poi usare `sqlite3.Connection.backup()` per ottenere una copia coerente del database; copiare la directory dei file canonici conservati e predisporre un manifest con contesto, checkpoint, versione schema e digest degli artefatti. Una semplice copia del solo `.db` mentre WAL è attivo non è un backup coerente. Conservare il backup protetto, separato dai segreti operativi. Al ripristino eseguire `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, verificare i file referenziati, versione e ambiente blockchain prima di riavviare servizi. Un backup locale non ripristina automaticamente la blockchain o gli effetti GitHub/SMTP; riconciliare eventi mancanti e attività Git prima di riprendere le operazioni; per notifiche SMTP con esito incerto non effettuare reinvii automatici. Un backup arretrato può non contenere tutti gli esiti esterni: evitare reinvii automatici per attività potenzialmente già inviate, secondo recovery amministrativo D-104. Se i dati off-chain sono persi, alcune verifiche storiche possono restare impossibili anche se la blockchain conserva i digest.
 
 ### 17.4 Scenari di testing e benchmark previsti
 
@@ -347,7 +347,7 @@ Per il prototipo adottare backup coordinati in finestra di quiescenza: interromp
 | Proiezioni e correlazione | API non ancora indicizzata, proposta senza attestazione, digest incoerente, relazioni cross-deployment, log multipli, Fast-Track, Pending, rigetti, nuove release e snapshot immutato. |
 | Idempotenza | Race tra richieste, fingerprint diverso, tentativo recuperato e token obsoleto, errore prima/dopo commit, replay storico e nessun rinnovo. |
 | Eventi | Recupero dal deployment, blocchi senza eventi, duplicati, ordine inter-contratto, rollback di log/proiezione/outbox/checkpoint, reset e RPC assente. |
-| Worker | Attività deduplicate, contatto assente, deadline, notifica già inviata, errori Git/SMTP, arresto dopo effetto esterno. |
+| Worker | Task bootstrap e proposta, apertura/reminder distinti, contatti, tempo blockchain, hasObjected, stati/contatori, deduplicazione, retry e recovery Git, SMTP incerto senza reinvio. |
 | Recovery | Backup coerente, ripristino, verifica hash dei file, sospensione su contesto errato e ripresa controllata. |
 
 Eseguire test di integrazione su SQLite file-backed con più connessioni, non soltanto database in memoria. Misurare tempi di acquisizione lock, transazioni, latenza query, recupero artefatti, dimensioni dei dati e costo del Listener durante il benchmark REST previsto da D-23/D-76. Preservare obiettivo del 95% delle analisi entro 2 s (fino a 50 operazioni, cinque richieste concorrenti) e recupero report entro 1 s. Il timeout SQLite non implica il soddisfacimento del requisito. Nessuna nuova soglia prestazionale o quantità di storage promessa.
@@ -359,7 +359,7 @@ Il diagramma rappresenta le 21 tabelle: 20 applicative e una tecnica per le migr
 ```plantuml
 @startuml
 ' Entity-relationship diagram: keys and selected attributes. Full attributes in SQL.
-title ContractChain — Database Schema (D-77–D-91)
+title ContractChain — Database Schema (D-77–D-91 / D-105)
 left to right direction
 skinparam linetype ortho
 skinparam shadowing false
@@ -518,7 +518,9 @@ package "Attività asincrone" {
   * task_id : UUID <<PK>>
   --
   deployment_id : UUID <<FK>>
-  proposal_id : uint256 TEXT <<FK>>
+  api_id : TEXT <<FK>>
+  proposal_id : uint256 TEXT <<FK,nullable>>
+  scheduled_at_chain : uint256 TEXT
   source_event_id : INTEGER <<FK>>
   task_type : TEXT
  }
@@ -526,6 +528,9 @@ package "Attività asincrone" {
   * publication_id : UUID <<PK>>
   --
   deployment_id : UUID <<FK>>
+  api_id : TEXT <<FK>>
+  version : uint256 TEXT
+  openapi_hash : TEXT
   proposal_id : uint256 TEXT <<FK,nullable>>
   analysis_id : UUID <<FK,nullable>>
   repository : TEXT
@@ -561,8 +566,10 @@ PREP o|--o| IDEM
 AN o|--o| IDEM
 ATT o|--o| IDEM
 EVT ||--o{ TASK
-PROP ||--o{ TASK
-PROP o|--o{ GIT
+API ||--o{ TASK
+API ||--o{ GIT
+PROP o|--o{ TASK
+PROP o|--o| GIT
 AN o|--o{ GIT
 PROP ||--o{ NOTIF
 DEP ||--o| CP
@@ -580,8 +587,9 @@ note bottom of AN
   Una analisi REST completata ha esattamente una attestazione.
 end note
 note bottom of GIT
-  Vincoli di correlazione Git definitivi rinviati a GIT_NOTIFIER.md.
-  Almeno uno fra proposal_id e analysis_id è presente.
+  Bootstrap: v1, senza proposal_id o analysis_id.
+  Proposta: FK API/versione/hash; analisi verificata prima di pubblicare.
+  Unicità per proposta; una baseline per API e ambiente.
 end note
 legend bottom
   PK = primary key; FK = foreign key; UQ = unique
@@ -592,12 +600,12 @@ endlegend
 @enduml
 ```
 
-## 19. Definizioni SQL complete — schema iniziale
+## 19. Definizioni SQL complete — schema consolidato
 
 La specifica seguente include tutte le tabelle, PK, FK, vincoli UNIQUE, CHECK e indici aggiuntivi. Eseguire in una migrazione transazionale dopo la configurazione del §4. I campi UUID/timestamp e i vincoli semantici indicati nelle sezioni precedenti sono validati dai servizi; i CHECK JSON riguardano il formato generale, non la correttezza delle firme o del contenuto. Gli indici parziali esprimono le cardinalità operative. La versione 001 non viene riapplicata a un database già migrato.
 
 ```sql
--- ContractChain — specifica D-77–D-91, migrazione iniziale di riferimento.
+-- ContractChain — specifica consolidata D-77–D-91 e D-92–D-106, migrazione iniziale di riferimento.
 -- Impostare e verificare PRAGMA foreign_keys=ON prima di BEGIN su ogni connessione.
 -- SQLite >= 3.38 con JSON disponibile. WAL/configurazione: vedere DATABASE_SCHEMA.md.
 -- Il migration runner esegue tutto in una transazione e registra schema_migrations.
@@ -777,6 +785,7 @@ CREATE TABLE proposals (
     finalization_tx_hash TEXT  CHECK (finalization_tx_hash IS NULL OR (length(finalization_tx_hash) = 66 AND substr(finalization_tx_hash,1,2) = '0x' AND substr(finalization_tx_hash,3) NOT GLOB '*[^0-9a-f]*')),
     PRIMARY KEY (deployment_id, proposal_id),
     UNIQUE (deployment_id, proposal_id, attestation_digest),
+    UNIQUE (deployment_id, proposal_id, api_id),
     UNIQUE (deployment_id, proposal_id, api_id, candidate_version, openapi_hash),
     UNIQUE (deployment_id, attestation_digest),
     FOREIGN KEY (deployment_id, api_id) REFERENCES apis(deployment_id, api_id) ON DELETE RESTRICT,
@@ -874,39 +883,56 @@ CREATE TABLE idempotency_requests (
 CREATE TABLE outbox_tasks (
     task_id TEXT PRIMARY KEY NOT NULL,
     deployment_id TEXT NOT NULL REFERENCES deployment_contexts(deployment_id) ON DELETE RESTRICT,
-    proposal_id TEXT NOT NULL CHECK (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0'),
+    api_id TEXT NOT NULL CHECK (length(api_id) = 66 AND substr(api_id,1,2) = '0x' AND substr(api_id,3) NOT GLOB '*[^0-9a-f]*'),
+    proposal_id TEXT CHECK (proposal_id IS NULL OR (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0')),
     source_event_id INTEGER NOT NULL CHECK (source_event_id >= 0),
-    task_type TEXT NOT NULL,
-    status TEXT NOT NULL,
+    task_type TEXT NOT NULL CHECK (task_type IN ('PUBLISH_BASELINE','PUBLISH_PROPOSAL','OPENING_NOTIFICATION','REMINDER_NOTIFICATION','SYNC_FINALIZATION')),
+    status TEXT NOT NULL CHECK (status IN ('PENDING','PROCESSING','RETRY_WAIT','COMPLETED','FAILED','CANCELLED')),
+    scheduled_at_chain TEXT CHECK (scheduled_at_chain IS NULL OR (length(scheduled_at_chain) BETWEEN 1 AND 78 AND scheduled_at_chain NOT GLOB '*[^0-9]*' AND (length(scheduled_at_chain)=1 OR substr(scheduled_at_chain,1,1)<>'0') AND (length(scheduled_at_chain)<78 OR scheduled_at_chain COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935'))),
     attempt_count INTEGER NOT NULL CHECK (attempt_count >= 0) DEFAULT 0,
     next_attempt_at TEXT,
     last_error_code TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE (deployment_id, proposal_id, task_type),
-    FOREIGN KEY (deployment_id, proposal_id) REFERENCES proposals(deployment_id, proposal_id) ON DELETE RESTRICT,
+    FOREIGN KEY (deployment_id, api_id) REFERENCES apis(deployment_id, api_id) ON DELETE RESTRICT,
+    FOREIGN KEY (deployment_id, proposal_id, api_id) REFERENCES proposals(deployment_id, proposal_id, api_id) ON DELETE RESTRICT,
     FOREIGN KEY (deployment_id, source_event_id) REFERENCES blockchain_events(deployment_id, event_id) ON DELETE RESTRICT,
-    CHECK (length(trim(task_type))>0 AND length(trim(status))>0)
+    CHECK ((task_type='PUBLISH_BASELINE' AND proposal_id IS NULL) OR (task_type<>'PUBLISH_BASELINE' AND proposal_id IS NOT NULL)),
+    CHECK ((task_type='REMINDER_NOTIFICATION' AND scheduled_at_chain IS NOT NULL) OR (task_type<>'REMINDER_NOTIFICATION' AND scheduled_at_chain IS NULL)),
+    CHECK (status<>'CANCELLED' OR task_type IN ('OPENING_NOTIFICATION','REMINDER_NOTIFICATION')),
+    CHECK (status<>'RETRY_WAIT' OR next_attempt_at IS NOT NULL)
 ) STRICT;
 
 CREATE TABLE git_publications (
     publication_id TEXT PRIMARY KEY NOT NULL,
     deployment_id TEXT NOT NULL REFERENCES deployment_contexts(deployment_id) ON DELETE RESTRICT,
-    proposal_id TEXT  CHECK (proposal_id IS NULL OR (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0')),
+    api_id TEXT NOT NULL CHECK (length(api_id) = 66 AND substr(api_id,1,2) = '0x' AND substr(api_id,3) NOT GLOB '*[^0-9a-f]*'),
+    version TEXT NOT NULL CHECK (length(version) BETWEEN 1 AND 78 AND version NOT GLOB '*[^0-9]*' AND (length(version)=1 OR substr(version,1,1)<>'0') AND (length(version)<78 OR version COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND version<>'0'),
+    openapi_hash TEXT NOT NULL CHECK (length(openapi_hash) = 66 AND substr(openapi_hash,1,2) = '0x' AND substr(openapi_hash,3) NOT GLOB '*[^0-9a-f]*'),
+    proposal_id TEXT CHECK (proposal_id IS NULL OR (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0')),
     analysis_id TEXT,
-    repository TEXT NOT NULL,
+    repository TEXT NOT NULL CHECK (length(trim(repository))>0),
     branch_name TEXT,
+    base_commit_sha TEXT,
     commit_sha TEXT,
-    pull_request_number INTEGER CHECK (pull_request_number >= 0),
+    merge_commit_sha TEXT,
+    pull_request_number INTEGER CHECK (pull_request_number > 0),
     pull_request_url TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('PENDING','BRANCH_CREATED','COMMITTED','PR_OPEN','MERGED','CLOSED','BASELINE_PUBLISHED','FAILED')),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    FOREIGN KEY (deployment_id, proposal_id) REFERENCES proposals(deployment_id, proposal_id) ON DELETE RESTRICT,
+    UNIQUE (deployment_id, proposal_id),
+    UNIQUE (repository, pull_request_number),
+    FOREIGN KEY (deployment_id, api_id) REFERENCES apis(deployment_id, api_id) ON DELETE RESTRICT,
+    FOREIGN KEY (deployment_id, proposal_id, api_id, version, openapi_hash) REFERENCES proposals(deployment_id, proposal_id, api_id, candidate_version, openapi_hash) ON DELETE RESTRICT,
     FOREIGN KEY (deployment_id, analysis_id) REFERENCES analyses(deployment_id, analysis_id) ON DELETE RESTRICT,
-    CHECK (proposal_id IS NOT NULL OR analysis_id IS NOT NULL),
-    CHECK (length(trim(status))>0 AND length(trim(repository))>0),
-    CHECK (pull_request_number IS NULL OR pull_request_number>0)
+    CHECK ((proposal_id IS NULL AND version='1' AND analysis_id IS NULL AND pull_request_number IS NULL AND merge_commit_sha IS NULL AND status IN ('PENDING','BASELINE_PUBLISHED','FAILED')) OR (proposal_id IS NOT NULL AND version<>'1' AND status<>'BASELINE_PUBLISHED')),
+    CHECK ((pull_request_number IS NULL)=(pull_request_url IS NULL)),
+    CHECK (status NOT IN ('BRANCH_CREATED','COMMITTED','PR_OPEN','MERGED','CLOSED') OR (branch_name IS NOT NULL AND base_commit_sha IS NOT NULL AND analysis_id IS NOT NULL)),
+    CHECK (status NOT IN ('COMMITTED','PR_OPEN','MERGED','CLOSED','BASELINE_PUBLISHED') OR commit_sha IS NOT NULL),
+    CHECK (status NOT IN ('PR_OPEN','MERGED','CLOSED') OR pull_request_number IS NOT NULL),
+    CHECK (status<>'MERGED' OR merge_commit_sha IS NOT NULL)
 ) STRICT;
 
 CREATE TABLE notifications (
@@ -915,8 +941,8 @@ CREATE TABLE notifications (
     proposal_id TEXT NOT NULL CHECK (length(proposal_id) BETWEEN 1 AND 78 AND proposal_id NOT GLOB '*[^0-9]*' AND (length(proposal_id)=1 OR substr(proposal_id,1,1)<>'0') AND (length(proposal_id)<78 OR proposal_id COLLATE BINARY <= '115792089237316195423570985008687907853269984665640564039457584007913129639935') AND proposal_id<>'0'),
     consumer_address TEXT NOT NULL CHECK (length(consumer_address) = 42 AND substr(consumer_address,1,2) = '0x' AND substr(consumer_address,3) NOT GLOB '*[^0-9a-f]*'),
     recipient_email TEXT,
-    notification_type TEXT NOT NULL,
-    status TEXT NOT NULL,
+    notification_type TEXT NOT NULL CHECK (notification_type IN ('OPENING_NOTIFICATION','REMINDER_NOTIFICATION')),
+    status TEXT NOT NULL CHECK (status IN ('PENDING','WAITING_CONTACT','WAITING_PUBLICATION','PROCESSING','RETRY_WAIT','SENT','FAILED','CANCELLED')),
     attempt_count INTEGER NOT NULL CHECK (attempt_count >= 0) DEFAULT 0,
     next_attempt_at TEXT,
     last_error_code TEXT,
@@ -925,8 +951,11 @@ CREATE TABLE notifications (
     sent_at TEXT,
     UNIQUE (deployment_id, proposal_id, consumer_address, notification_type),
     FOREIGN KEY (deployment_id, proposal_id) REFERENCES proposals(deployment_id, proposal_id) ON DELETE RESTRICT,
-    CHECK (length(trim(notification_type))>0 AND length(trim(status))>0),
-    CHECK (sent_at IS NULL OR recipient_email IS NOT NULL)
+    CHECK ((status='SENT' AND sent_at IS NOT NULL AND recipient_email IS NOT NULL) OR (status<>'SENT' AND sent_at IS NULL)),
+    CHECK (status NOT IN ('PROCESSING','RETRY_WAIT','SENT') OR recipient_email IS NOT NULL),
+    CHECK (status<>'RETRY_WAIT' OR next_attempt_at IS NOT NULL),
+    CHECK (status NOT IN ('FAILED','CANCELLED') OR (last_error_code IS NOT NULL AND length(trim(last_error_code))>0)),
+    CHECK (status<>'WAITING_PUBLICATION' OR notification_type='OPENING_NOTIFICATION')
 ) STRICT;
 
 -- Un solo contesto non archiviato, anche quando sospeso.
@@ -953,10 +982,13 @@ CREATE INDEX ix_events_kind ON blockchain_events(deployment_id, event_name, leng
 CREATE INDEX ix_idempotency_recovery ON idempotency_requests(deployment_id, status, updated_at);
 CREATE INDEX ix_outbox_due ON outbox_tasks(deployment_id, status, next_attempt_at, task_id);
 CREATE INDEX ix_outbox_event ON outbox_tasks(deployment_id, source_event_id);
-CREATE INDEX ix_git_proposal ON git_publications(deployment_id, proposal_id);
+CREATE UNIQUE INDEX ux_outbox_baseline ON outbox_tasks(deployment_id, api_id, task_type) WHERE proposal_id IS NULL;
+CREATE UNIQUE INDEX ux_git_baseline ON git_publications(deployment_id, api_id, version) WHERE proposal_id IS NULL;
+CREATE INDEX ix_outbox_api ON outbox_tasks(deployment_id, api_id, task_type, status);
+CREATE INDEX ix_git_api_version ON git_publications(deployment_id, api_id, length(version), version COLLATE BINARY);
 CREATE INDEX ix_git_analysis ON git_publications(deployment_id, analysis_id);
 CREATE INDEX ix_notifications_due ON notifications(deployment_id, status, next_attempt_at, notification_id);
-CREATE INDEX ix_notifications_scope ON notifications(deployment_id, proposal_id, status);
+CREATE INDEX ix_notifications_scope ON notifications(deployment_id, proposal_id, notification_type, status);
 ```
 
 ## 20. Catalogo delle chiavi e relazioni
@@ -981,15 +1013,15 @@ CREATE INDEX ix_notifications_scope ON notifications(deployment_id, proposal_id,
 | blockchain_events | event_id | FK deployment/chain ID; UNIQUE ambiente/emittente/block hash/log index. |
 | event_checkpoints | deployment_id | FK deployment; al massimo un checkpoint. |
 | idempotency_requests | request_id | FK deployment, wallet, preparazione o coppia analisi/attestazione nello stesso contesto; scope univoco. |
-| outbox_tasks | task_id | FK proposta ed evento nello stesso ambiente; UNIQUE ambiente/proposta/tipo. |
-| git_publications | publication_id | FK opzionali proposta/analisi nello stesso ambiente, almeno una presente; vincoli di pubblicazione da completare. |
+| outbox_tasks | task_id | FK API, evento e proposta opzionale nello stesso ambiente; UNIQUE ambiente/proposta/tipo e indice parziale bootstrap. |
+| git_publications | publication_id | FK API e proposta/API/versione/hash, analisi opzionale; unicità per proposta e bootstrap; numero PR per repository. |
 | notifications | notification_id | FK proposta; UNIQUE ambiente/proposta/Consumer/tipo; nessuna FK obbligatoria verso contatti. |
 
 ## 21. Esito delle verifiche documentali
 
-Il DDL riportato nel §19 è stato eseguito mediante Python `sqlite3`, con database temporaneo file-backed, SQLite 3.46.1, foreign key abilitate, WAL e synchronous FULL. I controlli isolati comprendono creazione delle 21 tabelle, vincoli di unicità, riferimenti cross-deployment, valori `uint256`, cardinalità 1:1, associazione per digest, proposte senza attestazione locale, coerenza dei riferimenti release, idempotenza, deduplicazione delle attività, rollback e controlli d'integrità. I dati dei test sono fixture sintetiche: non rappresentano firme EIP-712 valide o transazioni reali.
+Il DDL precedente alla revisione D-105 è stato eseguito mediante Python `sqlite3`, con database temporaneo file-backed, SQLite 3.46.1, foreign key abilitate, WAL e synchronous FULL. I controlli isolati comprendono creazione delle 21 tabelle, vincoli di unicità, riferimenti cross-deployment, valori `uint256`, cardinalità 1:1, associazione per digest, proposte senza attestazione locale, coerenza dei riferimenti release, idempotenza, deduplicazione delle attività, rollback e controlli d'integrità. I dati dei test sono fixture sintetiche: non rappresentano firme EIP-712 valide o transazioni reali.
 
-**SQLite 3.46.1: 31 controlli superati**
+**Verifica storica D-77–D-91 — SQLite 3.46.1: 31 controlli superati**
 - Secondo contesto non archiviato: OK
 - Più credenziali attive per indirizzo: OK
 - Digest credenziale duplicato: OK
@@ -1022,6 +1054,8 @@ Il DDL riportato nel §19 è stato eseguito mediante Python `sqlite3`, con datab
 - foreign_key_check vuoto: OK
 - integrity_check ok: OK
 
+**Verifica consolidata D-105 — SQLite 3.46.1: 34 controlli superati.** DDL completo eseguito nuovamente su database temporaneo file-backed, WAL e foreign key abilitate. Controlli mirati: bootstrap senza proposalId e unicità, tipi task/soglia chain, FK ambiente/API, pubblicazioni e hash, stati SMTP, due notifiche distinte, rollback task, numero tabelle e integrità. Fixture sintetiche. Non sono stati rieseguiti integralmente i 31 controlli storici.
+
 Non sono stati eseguiti test FastAPI, Hardhat, EIP-712, notifiche reali, prove concorrenti di più processi o benchmark end-to-end. Il diagramma ER è fornito come sorgente PlantUML, non renderizzato in questa sessione. Le proprietà che richiedono l'implementazione dei Repository e dei servizi non sono dimostrate dai test SQL. Il DDL è da installare e verificare nella futura implementazione, non è stato applicato al database di progetto.
 
 ## 22. Limiti, assunzioni e decisioni rinviate
@@ -1030,7 +1064,6 @@ SQLite è appropriato al prototipo con un backend modulare e una sola istanza lo
 
 | Documento/fase | Decisioni ancora aperte |
 |---|---|
-| [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Accessi al repository, ordine Git/PR rispetto all'ammissione, correlazione operativa e unicità delle pubblicazioni, gestione amministrativa dei recapiti, stati persistenti e mapping sulle viste REST, claim/retry/scadenza e recupero degli effetti esterni. Eventuali affinamenti alle tre tabelle D-90 mediante migrazione e allineamento documentale. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Identità e versione runtime, verifica diretta read-only on-chain, fail-closed, rollback e procedura Docker. Non dipende dall'indice SQLite. |
 | Implementazione | Migration runner, Repository, configurazione dei volumi e dei processi, procedura atomica dei file, verifica compatibilità SQLite nei container, test di concorrenza, integrità, interoperabilità, recupero e benchmark. |
 

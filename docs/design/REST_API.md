@@ -346,6 +346,8 @@ Per le letture puntuali on-chain e le liste derivate direttamente da un getter, 
 
 Non introdurre cache locali come fonte di autorizzazione, di politica o di chiave notarile corrente. Il Deployment Gate continua a leggere `isReleaseAuthorized` direttamente dalla blockchain. Le autorizzazioni applicative REST della sezione 5 non cambiano la visibilità o l'access control Solidity.
 
+Il workflow di deployment è definito in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md). L'Embedded Gate non richiede API Key, endpoint REST o consultazione di proiezioni SQLite. Il Provider gestisce Blue-Green Deployment e Nginx direttamente nella propria infrastruttura; non sono previsti endpoint ContractChain per avviare container, modificare il routing o richiedere rollback.
+
 ## 12. D-71 – Notification & Git Status
 
 La pubblicazione delle specifiche nel repository Git condiviso e la creazione delle Pull Request, il recupero dei contatti e l'invio SMTP sono operazioni off-chain asincrone. Il contratto REST ne espone la consultazione senza accoppiarle alla transazione di governance.
@@ -749,9 +751,10 @@ Il recupero di un'attestazione conservata non implica che sia ancora presentabil
 
 Lo schema fisico SQLite, i riferimenti agli artefatti, le chiavi e gli indici, l'atomicità locale e le procedure di recupero sono definiti in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). I dettagli operativi ancora da definire sono riportati nella tabella seguente.
 
+Identità runtime, verifica diretta e orchestrazione del rilascio sono definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md), senza estendere il catalogo REST.
+
 | Documento o fase | Dettagli da definire |
 |---|---|
-| [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Configurazione di apiId, versione, endpoint blockchain, verifica della specifica runtime, rollback e orchestrazione Docker. |
 | Implementazione | Modelli Pydantic effettivi, router, adapter, provisioning delle API Key, soglie di rate limiting e limiti di parsing, gestione operativa dei retry, verifica dell'OpenAPI generata, test end-to-end, Golden Test Vector e benchmark. |
 
 La presente specifica non modifica le firme Solidity, i campi EIP-712, i cataloghi di compatibilità o le soglie di governance. Le precisazioni di allineamento necessarie nei documenti precedenti devono essere revisionate insieme a questa specifica prima del consolidamento e dell'aggiornamento di PROGRESS.md.

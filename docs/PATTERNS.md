@@ -28,7 +28,7 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
     Ruolo:
     Subordinare l'avvio di una nuova versione del microservizio alla verifica dell'autorizzazione registrata on-chain.
     Funzione:
-    Prima che il microservizio renda disponibili i propri endpoint, il Deployment Gate calcola l'hash SHA-256 della rappresentazione canonica del contratto OpenAPI generato dall'applicazione e verifica l'autorizzazione on-chain mediante isReleaseAuthorized. Se la verifica fallisce, il processo termina senza avviare il servizio.
+    L'Embedded Deployment Gate è invocato nel lifespan della stessa istanza FastAPI da avviare. Genera la specifica runtime, applica il package condiviso di validazione/canonicalizzazione e calcola SHA-256. Verifica contesto blockchain e tripla `(apiId, version, runtimeHash)` tramite `isReleaseAuthorized` in sola lettura. Una risposta false o l'impossibilità di verificare produce Fail-Closed: il processo termina senza rendere disponibili gli endpoint. Non utilizza copie cache di autorizzazioni, GitHub o SQLite. [Deployment Gate](design/DEPLOYMENT_GATE.md)
 
 5. Strategy Pattern
     Ruolo:
@@ -52,3 +52,9 @@ Gli elementi individuati sono organizzati in due categorie: Core Patterns, che s
 4. Event-Driven Notification (Git-Based Collaboration)
     Ruolo:
         L'ammissione on-chain di una proposta attiva la pubblicazione Git e la creazione della Pull Request tramite ProposalCreated, non il semplice upload. ObjectionWindowOpened genera le attività di avviso iniziale e reminder per i Consumer dello snapshot; il reminder è destinato a chi non ha ancora presentato opposizione. Il meccanismo ispirato al Transactional Outbox Pattern registra in SQLite eventi, proiezioni, attività e checkpoint nella stessa transazione. Il Worker esegue GitHub e SMTP fuori da tale transazione, sincronizza main tramite merge delle proposte Approved e chiusura senza merge delle Rejected. Le operazioni Git vengono riconciliate dopo crash; le notifiche SMTP sono best effort e gli esiti incerti non vengono reinviati automaticamente. Nessuna notifica o review GitHub modifica lo stato on-chain. [Git Notifier](design/GIT_NOTIFIER.md) · [Database Schema](design/DATABASE_SCHEMA.md)
+
+5. Blue-Green Deployment (Traffic Switching)
+    Ruolo:
+    Preservare la release operativa durante la verifica di una nuova versione, rendendo il passaggio reversibile.
+    Funzione:
+    Docker Compose esegue container distinti per le release. Nginx instrada verso Blue finché Green non ha superato l'Embedded Deployment Gate, readiness e smoke test. Il Provider effettua lo switch manuale solo per Consumer compatibili o già migrati; il routing per versione consente la coesistenza di release autorizzate con contratti non retrocompatibili. Il rollback ripristina il routing precedente senza modificare la governance. Il proxy non verifica autorizzazioni e non ripete automaticamente richieste verso release differenti. [Deployment Gate](design/DEPLOYMENT_GATE.md)

@@ -166,6 +166,8 @@ Prima dell’avvio il Deployment Gate verifica on-chain, con `isReleaseAuthorize
 
 Il prototipo conserva le autorizzazioni senza revoca amministrativa, scadenza automatica, deprecazione obbligatoria o limite al numero delle versioni autorizzate. Una release obsoleta o riconosciuta in seguito come vulnerabile può quindi rimanere avviabile. L’autorizzazione riguarda il contratto API e non certifica la sicurezza permanente del servizio. Il Checker confronta la candidata solo con l’ultima baseline. Per QA-05 e NFR-05 anche l’organizzazione del deployment Docker deve preservare il servizio già in esecuzione quando l’avvio della candidata fallisce.
 
+D-116–D-119 in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) adottano container distinti, Blue-Green Deployment manuale e Nginx Reverse Proxy. Il Provider mantiene la release precedente avviata e il suo routing durante il controllo della candidata. Il cutover richiede startup verificato, readiness, smoke test e compatibilità o migrazione esplicita dei Consumer; una breaking change approvata può essere pubblicata con routing per versione senza spostare indiscriminatamente il traffico. Il rollback operativo non modifica baseline, autorizzazioni o proposte e un nuovo startup richiede sempre la verifica on-chain.
+
 ## 15. Scenari completi di governance
 
 | Situazione | Sequenza ed esito osservabile |
@@ -215,7 +217,7 @@ La verifica prevista usa Hardhat sull’EVM locale per gli effetti on-chain e py
 | Frontend | Usa il wallet per proposta e opposizione. Mostra stato, deadline, soglia e conteggio. Dopo la scadenza offre l’azione di finalizzazione anche a un account estraneo alla proposta. |
 | Consortium Git & Notifier | Pubblica specifiche e PR dopo l'ammissione; sincronizza l'esito con merge o chiusura. Usa snapshot, deadline e hasObjected per gli avvisi iniziali e i reminder. Non partecipa alla governance. |
 | Governance Smart Contract e Registry | Il primo gestisce gli indirizzi notarili, verifica le attestazioni rispetto alla chiave attiva, mantiene politica, proposte, snapshot, baseline e autorizzazioni. Il secondo fornisce le adesioni correnti per API. |
-| Deployment Gate e deployment Docker | Il Gate verifica la tripla della release in sola lettura prima dell’avvio. La procedura di deployment deve preservare la versione già in servizio se la candidata viene bloccata. |
+| Deployment Gate e deployment Docker | Embedded Gate verifica la tripla all'avvio mediante lettura diretta. Docker Compose mantiene container separati e Nginx instrada soltanto verso release pronte secondo il workflow Blue-Green. L'avvio fallito della candidata non modifica il routing precedente. [Deployment Gate](DEPLOYMENT_GATE.md) |
 
 ## 19. Limiti, assunzioni di fiducia e decisioni rinviate
 
@@ -223,8 +225,6 @@ Il bootstrap, le adesioni iniziali e la gestione delle chiavi notarili richiedon
 
 Le proiezioni SQLite di API, dipendenze correnti, proposte, release e opposizioni, nonché la correlazione con le attestazioni, sono definite in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), D-86 e D-87. L'indice locale non determina l'esito della governance, l'eleggibilità o l'autorizzazione al rilascio.
 
-| Documento successivo | Dettagli da definire |
-|---|---|
-| [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Verifica operativa di identità, versione e hash runtime, rollback e continuità del deployment Docker. |
+La verifica operativa della release, il Fail-Closed, il Blue-Green Deployment, il routing Nginx e il rollback sono definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md). Rimangono da eseguire le attività di implementazione, integrazione e verifica dei requisiti.
 
 Il limite pratico dello snapshot richiede misure di gas. Gli scenari di test e i benchmark descritti sono attività della fase implementativa.

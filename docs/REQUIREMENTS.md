@@ -38,10 +38,9 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Motivazione:
     Il rigetto di una versione API non deve compromettere la continuità operativa
     Supporto Architetturale:
-    In caso di rigetto la versione precedente resta in esecuzione. Il silenzio-assenso permette la finalizzazione dalla scadenza anche senza partecipazione dei Consumer
+    In caso di rigetto, Blue-Green Deployment con container distinti e Nginx conserva la release precedente in esecuzione e il suo routing. L'Embedded Deployment Gate blocca l'avvio non autorizzato della candidata; il silenzio-assenso permette la finalizzazione dalla scadenza anche senza partecipazione dei Consumer.
     Conflitti:
-    Il Deployment Gate impedisce l’avvio di una release non autorizzata. La continuità della release già in esecuzione dipende anche dal deployment Docker.
-
+    In caso di rigetto, Blue-Green Deployment con container distinti e Nginx conserva la release precedente in esecuzione e il suo routing. L'Embedded Deployment Gate blocca l'avvio non autorizzato della candidata; il silenzio-assenso permette la finalizzazione dalla scadenza anche senza partecipazione dei Consumer.
 6. Prestazioni ed efficienza delle risorse (Performance efficiency: Time behaviour, Resource utilisation)
     Motivazione:
     L’analisi dei contratti è probabilmente onerosa e l’esecuzione on-chain ha un costo; ciò verrà verificato attraverso uno o più benchmark 
@@ -95,7 +94,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Requisito Verificabile:
     Il rigetto di una nuova versione API non deve interrompere una versione precedente già autorizzata e in esecuzione.
     Metodo di Verifica:
-    Simulare il rigetto della v2 e verificare che la v1 risponda al 100% delle richieste inviate durante e dopo l’avvio interrotto della v2.
+    Simulare il rigetto della v2 mantenendo la v1 in esecuzione e Nginx instradato verso la v1. Inviare richieste ripetute alla stessa route del proxy prima, durante e dopo il tentativo fallito di avvio della v2. Verificare che il Gate blocchi la candidata, che il routing resti invariato e che il 100% delle richieste inviate durante e dopo l'avvio interrotto riceva la risposta applicativa attesa dalla v1.
 
 6. Prestazioni ed efficienza delle risorse
     Requisito Verificabile:
@@ -119,4 +118,5 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Requisito Verificabile:
     Qualora il Deployment Gate non riesca a verificare l'autorizzazione on-chain, l'avvio della nuova versione del microservizio deve essere impedito.
     Metodo di Verifica:
-    Rendere temporaneamente irraggiungibile il nodo EVM e verificare che la nuova versione non venga avviata e che quella precedente, se già in esecuzione, non venga interrotta dal Gate.
+    Rendere temporaneamente impossibile la verifica RPC per un nuovo startup, senza arrestare la release già in esecuzione. Verificare la terminazione con exit code non nullo della candidata e l'assenza di readiness; verificare inoltre che Nginx mantenga il routing della release precedente e che questa continui a rispondere. Il ripristino della connettività consente un nuovo tentativo esplicito, non un bypass del Gate.
+

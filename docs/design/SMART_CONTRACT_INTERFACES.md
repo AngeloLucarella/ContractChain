@@ -296,12 +296,12 @@ Tutte le letture sono prive di privilegi. Il comportamento per entità mancanti 
 | R | `event GovernanceBound(address indexed governance);` | Binding riuscito, una volta. Governance identifica il peer permanente. | Verificare e indicizzare il legame. |
 | R | `event ConsumerRegistered(bytes32 indexed apiId,address indexed consumer);` | Adesione aggiunta al Registry. | Aggiungere la dipendenza corrente. |
 | R | `event ConsumerRemoved(bytes32 indexed apiId,address indexed consumer);` | Adesione rimossa; snapshot preesistenti invariati. | Rimuovere la dipendenza corrente. |
-| G | `event ApiRegistered(bytes32 indexed apiId,address indexed provider,string apiName);` | Bootstrap; API, proprietario e slug registrati. | Indicizzare identità e Provider. |
-| G | `event ProposalCreated(uint256 indexed proposalId,bytes32 indexed apiId,address indexed provider,uint256 candidateVersion,bytes32 openApiHash,bool hasBreaking);` | Ogni ammissione; identifica tentativo, candidata, digest e percorso. | Indicizzare la proposta; il frontend legge l’ID dal receipt. |
-| G | `event ObjectionWindowOpened(uint256 indexed proposalId,bytes32 indexed apiId,uint256 eligibleConsumerCount,uint256 objectionThreshold,uint256 deadline);` | Solo Pending; emette cardinalità, soglia e termine fissati. | Creare una sola attività persistente di apertura. |
-| G | `event ObjectionSubmitted(uint256 indexed proposalId,address indexed consumer,uint256 objectionCount);` | Opposizione valida; mittente e nuovo totale. | Sincronizzare opposizione e conteggio. |
-| G | `event ProposalFinalized(uint256 indexed proposalId,bytes32 indexed apiId,ProposalState finalState,uint256 objectionCount);` | Fast-Track o finalizzazione; stato terminale e conteggio conclusivo. | Aggiornare esito e impedire avvisi obsoleti. |
-| G | `event ReleaseAuthorized(bytes32 indexed apiId,uint256 indexed version,bytes32 openApiHash);` | Bootstrap o approvazione; nuova tripla autorizzata. | Aggiornare indice release. Il Gate consulta il contratto. |
+| G | `event ApiRegistered(bytes32 indexed apiId,address indexed provider,string apiName);` | Bootstrap; API, proprietario e slug registrati. | Indicizzare identità e Provider; correlare al ReleaseAuthorized v1 dello stesso receipt. |
+| G | `event ProposalCreated(uint256 indexed proposalId,bytes32 indexed apiId,address indexed provider,uint256 candidateVersion,bytes32 openApiHash,bool hasBreaking);` | Ogni ammissione; identifica tentativo, candidata, digest e percorso. | Indicizzare la proposta, correlare attestazione e registrare PUBLISH_PROPOSAL; il frontend legge l'ID dal receipt. |
+| G | `event ObjectionWindowOpened(uint256 indexed proposalId,bytes32 indexed apiId,uint256 eligibleConsumerCount,uint256 objectionThreshold,uint256 deadline);` | Solo Pending; emette cardinalità, soglia e termine fissati. | Registrare OPENING_NOTIFICATION e REMINDER_NOTIFICATION, con soglia temporale chain del reminder. |
+| G | `event ObjectionSubmitted(uint256 indexed proposalId,address indexed consumer,uint256 objectionCount);` | Opposizione valida; mittente e nuovo totale. | 	Sincronizzare opposizione e conteggio; il Worker ricontrolla hasObjected per gli eventuali reminder. |
+| G | `event ProposalFinalized(uint256 indexed proposalId,bytes32 indexed apiId,ProposalState finalState,uint256 objectionCount);` | Fast-Track o finalizzazione; stato terminale e conteggio conclusivo. | 	Aggiornare esito, registrare SYNC_FINALIZATION e impedire avvisi obsoleti. |
+| G | `event ReleaseAuthorized(bytes32 indexed apiId,uint256 indexed version,bytes32 openApiHash);` | Bootstrap o approvazione; nuova tripla autorizzata. | 	Aggiornare indice release; per v1 correlata ad ApiRegistered creare PUBLISH_BASELINE. Per versioni successive la sincronizzazione Git deriva da ProposalFinalized. Il Gate consulta il contratto. |
 | G | `event CompatibilityPolicyUpdated(bytes32 indexed previousStrategyId,uint256 previousVersion,bytes32 indexed newStrategyId,uint256 newVersion);` | Costruttore con coppia precedente (0,0), poi setter con coppia sostituita ed effettiva. | Indicizzare e verificare supporto della coppia. |
 | G | `event NotaryKeyRegistered(address indexed key);` | Deployment o registrazione di un indirizzo operativo nuovo. | Registrare la storia della chiave. |
 | G | `event NotaryKeyActivated(address indexed key);` | Prima attiva, sostituzione o ripristino; key è la nuova attiva. | Aggiornare proiezione ed esaminare allineamento backend. |
@@ -417,10 +417,13 @@ participant Notifier
 Governance -> Governance : ProposalCreated, ObjectionWindowOpened
 Listener -> Governance : get_logs(intervallo)
 Listener -> Dispatcher : log ordinati
-Dispatcher -> SQLite : proposta, attività apertura e checkpoint (commit)
-Worker -> SQLite : recupera attività
+Dispatcher -> SQLite : proposta, pubblicazione, apertura, reminder e checkpoint (commit)
+Worker -> SQLite : recupera attività dovute
 Worker -> Governance : stato, deadline, getProposalConsumers(id)
-Worker -> Notifier : prepara destinatari, PR e invii
+Worker -> Notifier : pubblicazione PR / avviso iniziale
+... soglia chain del reminder ...
+Worker -> Governance : stato, tempo, hasObjected(id, consumer)
+Worker -> Notifier : reminder se ancora eleggibile
 Notifier --> Worker : esito esterno
 Worker -> SQLite : registra esito
 @enduml
@@ -452,19 +455,17 @@ stop
 @enduml
 ```
 
-## 23. Transactional Outbox e attività di notifica
+## 23. Transactional Outbox, pubblicazioni e attività di notifica
 
-ObjectionWindowOpened genera una sola attività persistente di apertura per ambiente e proposta, nella stessa transazione del checkpoint. ProposalCreated indicizza anche i Fast-Track e da solo non genera email. Il worker recupera separatamente l’attività, verifica proposta Pending e finestra ancora aperta rispetto al tempo blockchain, poi legge getProposalConsumers. Gli iscritti correnti al Registry non sono la fonte dei destinatari.
+D-95 e D-100 di [GIT_NOTIFIER.md](GIT_NOTIFIER.md) definiscono i trigger: ReleaseAuthorized v1 correlato ad ApiRegistered genera PUBLISH_BASELINE; ProposalCreated genera PUBLISH_PROPOSAL anche per Fast-Track; ObjectionWindowOpened genera OPENING_NOTIFICATION e REMINDER_NOTIFICATION; ProposalFinalized genera SYNC_FINALIZATION. Tutte le attività sono registrate atomicamente con log, proiezioni e checkpoint. Non pubblicare analisi non ammesse. Non introdurre nuovi eventi o funzioni Solidity.
 
-Le tabelle `outbox_tasks`, `git_publications` e `notifications` e le rispettive chiavi logiche sono definite in D-90 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). L'unicità delle attività locali non garantisce Exactly-Once degli effetti esterni. Gli stati definitivi delle attività, l'ordine di pubblicazione Git/PR, la riconciliazione e il retry sono disciplinati dal successivo GIT_NOTIFIER.md.
+Le tabelle outbox_tasks, git_publications e notifications sono definite in D-90 consolidata da D-105 in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Il Worker usa il tempo blockchain, verifica che la proposta sia Pending e la finestra ancora aperta, consulta getProposalConsumers e, per il reminder, hasObjected. La soglia temporale chain è deadline meno anticipo configurato (30 s demo, 1800 s operativo); next_attempt_at regola l'esecuzione locale. Il reminder non presuppone che la notifica iniziale sia stata ricevuta e può omettere il link PR se non disponibile. Il Registry corrente non determina i destinatari. Zero Consumer: nessun invio individuale.
 
-Il Consortium Git & Notifier associa artefatti, PR e contatti. Se i riferimenti mancano, l’attività resta recuperabile finché utile. Per ogni destinatario la chiave logica è (ambiente, proposalId, Consumer, tipo di notifica). Con zero aventi diritto non si creano invii individuali. Ricontrollare l’attualità prima dell’invio. Pending, Sent e Failed possono descrivere attività locali, separatamente dagli stati delle proposte. GitHub e SMTP operano fuori dalla transazione SQLite del checkpoint. Se SMTP accetta l’email e il processo si arresta prima della registrazione di Sent, un retry può duplicare l’invio: l’unicità della registrazione locale non garantisce Exactly-Once Delivery.
-
-Lo stato della pubblicazione Git e delle attività di notifica viene esposto al frontend mediante gli endpoint di consultazione definiti in D-71 di [REST_API.md](REST_API.md). Tali endpoint non avviano nuove attività, non eseguono retry e non modificano lo stato della proposta blockchain.
+Le operazioni Git/SMTP avvengono fuori dalla transazione SQLite. Git è riconciliato dopo esiti incerti; SMTP è best effort, con esito ambiguo registrato FAILED/SMTP_OUTCOME_UNKNOWN e nessun reinvio automatico. Non garantire Exactly-Once o consegna. Per Approved sincronizzare merge, per Rejected chiusura senza merge, senza effetti sulla decisione blockchain. La finestra non viene estesa a causa di ritardi off-chain. Gli endpoint GET D-71 di [REST_API.md](REST_API.md) espongono lo stato delle attività senza mutazioni.
 
 ## 24. Disconnessioni e reset
 
-Al riavvio controllare l’hash del checkpoint prima di proseguire. Con blocco 102 completato e altezza 105, recuperare 103–105 inclusi. Un errore RPC lascia il cursore a 102. Un errore SQLite annulla l’unità corrente. Un errore GitHub/SMTP lascia l’attività recuperabile. Una proposta già terminale o una finestra conclusa impedisce notifiche obsolete.
+Al riavvio controllare l’hash del checkpoint prima di proseguire. Con blocco 102 completato e altezza 105, recuperare 103–105 inclusi. Un errore RPC lascia il cursore a 102. Un errore SQLite annulla l’unità corrente. Un esito GitHub incerto richiede riconciliazione remota; un errore SMTP temporaneo certo può essere ritentato entro la deadline, mentre un esito SMTP ambiguo è registrato senza reinvio automatico secondo D-103/D-104. Una proposta già terminale o una finestra conclusa impedisce notifiche obsolete.
 
 Su Hardhat locale si assumono blocchi disponibili senza attese di conferme ulteriori. Hash discordante, checkpoint oltre la testa, contratti inattesi o reset impongono sospensione del Listener e degli invii riferiti allo storico dubbio. Riallineamento o inizializzazione del nuovo contesto sono controllati; chain ID e indirizzi possono coincidere dopo reset. Applicare D-39 anche alle chiavi e agli artefatti. Una rete distribuita richiederà regole specifiche di finalità. Il prototipo non esegue riconciliazione automatica generale delle riorganizzazioni.
 
@@ -539,7 +540,7 @@ Le classi di costo sono rispetto al numero di Consumer, a dimensione degli altri
 | Events & Custom Errors | Correttezza delle firme degli eventi. Valori degli argomenti. Parametri indexed. Ordine di emissione. Eventi del deployment. Eventi del Fast-Track. Eventi della Objection Window. Eventi di finalizzazione. Eventi amministrativi. Assenza di eventi applicativi persistenti a seguito di revert. Decodifica dei Custom Errors attraverso l'ABI. |
 | Interoperabilità | Confrontare apiId in Solidity/Python/TypeScript sullo stesso Provider e slug; verificare revert sui nomi invalidi. Conservare i controlli su digest, firma e dodici campi di D-36–D-45. |
 
-**pytest, integrazione off-chain.** Validare emittenti, ABI e decodifica partendo dal deployment. Simulare eventi multipli nella stessa transazione e transazioni di entrambi i contratti nello stesso blocco, batch vuoti, ripetizioni, errori RPC, SQLite e handler. Verificare rollback atomico e ripresa senza perdite al riavvio. Simulare PR temporaneamente assente, errore GitHub/SMTP, duplicazione dopo accettazione SMTP, zero Consumer, modifica Registry dopo apertura, finestra scaduta e proposta finalizzata prima dell’invio. Verificare l’arresto su hash incoerente, reset o checkpoint oltre altezza. In ogni scenario le anomalie off-chain preservano lo stato di governance.
+**pytest, integrazione off-chain.** Validare emittenti, ABI e decodifica partendo dal deployment. Simulare eventi multipli nella stessa transazione e transazioni di entrambi i contratti nello stesso blocco, batch vuoti, ripetizioni, errori RPC, SQLite e handler. Verificare rollback atomico e ripresa senza perdite al riavvio. Simulare le task bootstrap, pubblicazione, apertura, reminder e finalizzazione; PR temporaneamente assente, errore GitHub/SMTP, riconciliazione Git dopo crash, esito SMTP ambiguo senza reinvio, zero Consumer, modifica Registry dopo apertura, reminder prima/alla/dopo soglia chain, Consumer già opposto, finestra scaduta e proposta finalizzata prima dell'invio. Verificare l'indipendenza della notifica reminder dalla ricezione dell'opening e la possibilità di omettere il link PR non disponibile. Verificare l’arresto su hash incoerente, reset o checkpoint oltre altezza. In ogni scenario le anomalie off-chain preservano lo stato di governance.
 
 Questi scenari non sono stati eseguiti. Il Golden Test Vector EIP-712 resta da generare e verificare.
 
@@ -553,7 +554,6 @@ Il consorzio è fidato per bootstrap, adesioni, amministrazione delle chiavi e p
 
 | Documento o fase | Decisioni ancora aperte |
 |---|---|
-| [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Contatti, pubblicazione Git/PR, correlazione operativa con artefatti e proposalId, retry e coordinamento dei worker. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Configurazione del Gate, rollback e orchestrazione del deployment Docker. |
 | Implementazione | Compilazione delle interfacce, ABI generate, batch size, test end-to-end, interoperabilità e benchmark del gas. |
 

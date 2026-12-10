@@ -1,0 +1,178 @@
+@startuml
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor white
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultTextAlignment center
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+
+skinparam componentStyle rectangle
+skinparam componentFontSize 13
+skinparam componentFontStyle bold
+skinparam componentBorderColor #475569
+skinparam componentBackgroundColor #FFFFFF
+
+skinparam actorFontSize 12
+skinparam actorBorderThickness 2
+skinparam actorBorderColor #475569
+skinparam actorStyle awesome
+
+skinparam packageStyle rectangle
+skinparam packageTitleAlignment center
+skinparam packageTitleFontSize 14
+skinparam packageTitleFontStyle bold
+skinparam packageBorderColor #64748B
+skinparam packageBackgroundColor #F8FAFC
+
+skinparam noteFontSize 11
+skinparam noteBackgroundColor #FFFBEA
+skinparam noteBorderColor #94A3B8
+
+skinparam ArrowThickness 1.5
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #334155
+
+skinparam linetype polyline
+skinparam nodesep 70
+skinparam ranksep 60
+skinparam roundCorner 8
+
+title CONTRACTCHAIN - HIGH-LEVEL ARCHITECTURE
+
+package "CLIENT LAYER (React + Vite + TypeScript)" as ClientLayer {
+    package "ORGANIZATION A (API Provider)" as OrgA {
+        actor "API Developer" as DevA
+        component "Provider Web Client\n(wagmi / viem / Web3 Provider)" as WebClientA
+        DevA -right-> WebClientA : Propose v2 API
+    }
+
+    package "ORGANIZATION B (API Consumer)" as OrgB {
+        actor "Consumer Reviewer" as DevB
+        component "Consumer Web Client\n(wagmi / viem / Web3 Provider)" as WebClientB
+        DevB -right-> WebClientB : Review & Object
+    }
+}
+
+package "OFF-CHAIN ANALYZER & NOTARY SERVICE (FastAPI)" as BackendCluster {
+    component "API Contract Manager" as ContractMgr
+    component "Compatibility Checker\n(Strategy Pattern)" as CompChecker
+    component "Oracle / Notary Engine\n(SHA-256 & Notary Key)" as OracleEngine
+    component "Blockchain Event Listener\nweb3.py · dispatcher / handlers" as Listener
+    component "Consortium Git & Notifier\nNotification Worker" as GitNotifier
+
+
+    ContractMgr -right-> CompChecker : Compare v1 / v2
+    CompChecker -right-> OracleEngine : Compatibility Report
+    OracleEngine -[hidden]down-> GitNotifier
+}
+
+package "OFF-CHAIN STORAGE" as OffChainStorage {
+    database "SQLite + Filesystem" as Storage
+}
+
+package "COLLABORATION & NOTIFICATION SERVICES" as ExternalServices {
+    component "GitHub\n(Shared API repository)" as GitHub
+    component "SMTP / Mailpit" as Mailpit
+    
+    GitHub -[hidden]right-> Mailpit
+}
+
+Listener -[#64748B]-> Storage : checkpoint + outbox
+Storage -[#64748B]-> GitNotifier : attività persistenti
+BackendCluster -[#64748B]down-> Storage : API / reports / metadata
+GitNotifier -[#0284C7]down-> GitHub : publish / pull request
+GitNotifier -[#0284C7]down-> Mailpit : opening + reminder
+OffChainStorage -[hidden]right-> ExternalServices
+
+package "CONSORTIUM BLOCKCHAIN NETWORK (EVM)" as BlockchainCluster {
+    component "Consumer Dependency Registry\n(OpenZeppelin Access Control)" as Registry
+    component "API Governance Smart Contract\n(State Machine & Objection Window)" as GovernanceSC
+    
+    GovernanceSC -left-> Registry : getConsumers(apiId) / snapshot
+}
+
+note right of GovernanceSC 
+*Governance & Trust Assumptions:*
+1. *Consortium*: organizzazioni amministrativamente indipendenti.
+2. *Non-Custodial Signing*: wallet delle organizzazioni firmano le transazioni di governance.
+3. *Oracle Attestation*: il backend firma solo l'attestato tecnico.
+4. *Differentiated Governance*:
+    - hasBreaking == false -> Fast-Track Approval
+    - hasBreaking == true  -> Time-Bounded Objection
+5. *Anti-Lock-in*:
+    - Consumer eleggibili fissati nello snapshot dal Registry
+    - Soglia di opposizione determina il rigetto
+    - Dalla deadline: finalizzazione permissionless secondo snapshot e soglia
+6. *Deployment Gate*:
+    - Tripla API, versione e hash runtime autorizzata on-chain
+    - Start Service solo se autorizzato
+    - Blue-Green + Nginx preservano la release attiva
+    - Consorzio cooperativo nel rispetto del deployment
+end note
+
+package "RUNTIME DEPLOYMENT (Organization A)" as RuntimeOrgA {
+    component "Nginx Reverse Proxy\n(Blue-Green / version routing)" as Nginx
+    node "Payment v1 (Docker)" as Blue {
+        component "FastAPI v1" as ServiceV1
+        component "Embedded Gate v1" as GateV1
+        ServiceV1 -down-> GateV1 : lifespan
+    }
+    node "Payment v2 (Docker)" as Green {
+        component "FastAPI v2" as ServiceV2
+        component "Embedded Gate v2" as GateV2
+        ServiceV2 -down-> GateV2 : lifespan
+    }
+    Nginx -[#0284C7]down-> ServiceV1 : active route
+    Nginx -[#0284C7,dashed]down-> ServiceV2 : after readiness / cutover
+}
+package "CONSUMER RUNTIME (Organization B)" as RuntimeOrgB {
+    component "Order Service (Docker)" as OrderService
+}
+OrderService -[#0284C7]-> Nginx : Payment API REST
+
+note bottom of Green
+*Embedded Startup Guard (both releases)*
+1. Genera app.openapi() dall'istanza effettiva
+2. Valida e canonicalizza con package condiviso
+3. Calcola SHA-256 e verifica contesto EVM
+4. Verifica la tripla autorizzata in sola lettura
+
+*True:* startup consentito; readiness separata.
+*False/Error:* exit non zero.
+La release Blue rimane operativa se Green fallisce.
+Nginx non autorizza release; switch manuale.
+end note
+
+ClientLayer -[hidden]down-> BackendCluster
+BackendCluster -[hidden]down-> OffChainStorage
+ExternalServices -[hidden]down-> BlockchainCluster
+BlockchainCluster -[hidden]down-> RuntimeOrgA
+
+WebClientA -[#0284C7]down-> ContractMgr : upload v2 (REST)
+OracleEngine -[#0284C7]up-> WebClientA : signed attestation
+WebClientB -[#0284C7]down-> ContractMgr : read report
+
+WebClientA -[#7C3AED]down-> GovernanceSC : createProposal(attestation, signature)
+WebClientB -[#7C3AED]down-> GovernanceSC : submitObjection(proposalId)\nfinalizeProposal(proposalId) [permissionless]
+
+GitNotifier -[#16A34A]down-> GovernanceSC : getProposalConsumers / hasObjected
+Listener -[#16A34A]down-> BlockchainCluster : polling HTTP / get_logs\nlog emessi da entrambi i contratti
+ContractMgr -[#16A34A]down-> GovernanceSC : getCompatibilityPolicy()
+OracleEngine -[#16A34A]down-> GovernanceSC : activeNotary()
+GateV1 -[#16A34A]up-> GovernanceSC : isReleaseAuthorized(apiId, version, runtimeHash)
+GateV2 -[#16A34A]up-> GovernanceSC : isReleaseAuthorized(apiId, version, runtimeHash)
+
+legend bottom
+  |= Colore |= Comunicazione |
+  | <color:#0284C7>blu</color> | REST / integrazioni off-chain |
+  | <color:#7C3AED>viola</color> | Transazioni Web3 firmate dai wallet |
+  | <color:#16A34A>verde</color> | Consultazioni blockchain in sola lettura |
+  | <color:#64748B>grigio</color> | Persistenza off-chain |
+endlegend
+@enduml

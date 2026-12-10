@@ -371,18 +371,27 @@ Esempi di risposte HTTP 200:
   "proposalId": "12",
   "scope": "ALL",
   "status": "TRACKED",
-  "total": 5,
-  "sent": 3,
+  "total": 8,
+  "sent": 5,
   "pending": 1,
-  "failed": 1
+  "failed": 1,
+  "cancelled": 1,
+  "byType": {
+    "opening": {"total": 5, "sent": 3, "pending": 0, "failed": 1, "cancelled": 1},
+    "reminder": {"total": 3, "sent": 2, "pending": 1, "failed": 0, "cancelled": 0}
+  }
 }
 ```
 
-I riferimenti Git sono illustrativi. `PublicationResponse.status` è una vista sintetica, con valori `UNAVAILABLE` (proiezione o riferimento non ancora disponibile), `PENDING`, `PUBLISHED`, `FAILED`. I riferimenti commitSha e pullRequestUrl sono null finché non disponibili. `NotificationStatusResponse.scope` vale `ALL` per Provider proprietario e Administrator, `SELF` per Consumer. `status` distingue `UNAVAILABLE` (dati locali non ancora acquisiti), `NOT_APPLICABLE` (nessuna finestra o nessun destinatario nello scope), `TRACKED` (attività tracciate). Con UNAVAILABLE i contatori sono null; con NOT_APPLICABLE sono zero; con TRACKED contano le attività osservabili nello scope, non una promessa di invio a tutti i Consumer. I conteggi non espongono indirizzi email. `pending` aggrega le attività non ancora concluse; `sent` indica accettazione SMTP registrata, non lettura o consegna finale certificata; `failed` aggrega gli ultimi esiti falliti, anche se ritentabili. Per le attività definitivamente non più utili non promettere nuovi invii; la mappatura completa di queste attività e degli stati intermedi sulle viste REST sarà definita in GIT_NOTIFIER.md. Non interpretare i contatori come macchina a stati definitiva delle notifiche. Fino a tale definizione non assumere che total sia sempre uguale alla somma di sent, pending e failed in presenza di attività ulteriori (per esempio annullate per scadenza).
+I riferimenti Git sono illustrativi. `PublicationResponse.status` è una vista sintetica: UNAVAILABLE per record assente, PENDING per PENDING/BRANCH_CREATED/COMMITTED, PUBLISHED per PR_OPEN/MERGED/CLOSED, FAILED per FAILED. I riferimenti commitSha e pullRequestUrl sono null finché non verificati; PUBLISHED non significa Approved. BASELINE_PUBLISHED riguarda il bootstrap senza proposalId e non compare in questo endpoint.
 
-Una proposta può essere Pending o terminale indipendentemente dallo stato Git o SMTP. Non trasformare un errore di pubblicazione in un rigetto della proposta. Non mostrare cinque invii attesi solo perché lo snapshot contiene cinque indirizzi, se le attività individuali non sono ancora state create. Il worker usa lo snapshot e verifica la finestra effettivamente aperta; non crea nuove notifiche obsolete dopo la deadline. Fast-Track non produce ObjectionWindowOpened. Lo stato locale non garantisce Exactly-Once Delivery (D-60).
+`NotificationStatusResponse.scope` vale ALL per Provider proprietario e Administrator, SELF per Consumer autorizzato. `status` distingue UNAVAILABLE (dati locali non ancora acquisiti), NOT_APPLICABLE (nessuna finestra o nessun destinatario nello scope), TRACKED (attività tracciate, anche se le righe non sono ancora materializzate). I contatori total, sent, pending, failed, cancelled sono tutti null per UNAVAILABLE, tutti zero per NOT_APPLICABLE, e contano esclusivamente le righe materializzate visibili nello scope per TRACKED. `byType.opening` e `byType.reminder` riportano gli stessi cinque contatori separatamente. Per ogni gruppo e per l'aggregato total = sent + pending + failed + cancelled; l'aggregato è la somma dei due tipi. Non sono conteggi di destinatari unici o di email garantite.
 
-Le strutture persistenti `outbox_tasks`, `git_publications` e `notifications` sono definite in D-90 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). La sequenza esatta di pubblicazione e creazione delle Pull Request, la correlazione operativa, il catalogo definitivo degli stati persistenti, il trattamento delle attività non più utili e il retry rimangono nel perimetro di [GIT_NOTIFIER.md](GIT_NOTIFIER.md). Le enumerazioni in questa sezione descrivono viste REST sintetiche, non nuove macchine a stati dei contratti. Nessun endpoint di retry manuale viene introdotto in questa fase.
+Mapping: PENDING, WAITING_CONTACT, WAITING_PUBLICATION e PROCESSING confluiscono in pending; RETRY_WAIT e FAILED in failed (ultimo esito fallito anche se ritentabile); SENT in sent; CANCELLED in cancelled. SENT significa accettazione SMTP registrata, non prova di consegna o lettura. FAILED include gli esiti SMTP incerti per i quali non è previsto un reinvio automatico. I contatori non espongono recapiti. Si applicano D-100–D-105 di [GIT_NOTIFIER.md](GIT_NOTIFIER.md).
+
+Una proposta può essere Pending o terminale indipendentemente dallo stato Git/SMTP. Non trasformare un errore di pubblicazione in un rigetto. Il Worker usa lo snapshot, verifica stato e tempo blockchain e pianifica un reminder (30 secondi prima della deadline nel demo, 30 minuti nello scenario operativo) soltanto per i Consumer che non hanno ancora presentato opposizione. Non esiste voto favorevole esplicito. Non contare gli avvisi programmati ma non ancora materializzati, né creare nuove notifiche obsolete dopo la deadline. Fast-Track non produce ObjectionWindowOpened e non genera avvisi. SMTP è best effort; la perdita occasionale è accettabile e il reminder è indipendente dalla prima notifica.
+
+Le strutture persistenti `outbox_tasks`, `git_publications` e `notifications` sono definite in D-90, consolidata da D-105, di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). La pubblicazione dopo l'ammissione, il merge/close secondo esito on-chain, gli stati persistenti, il mapping REST, la pianificazione dei reminder, la riconciliazione Git e il retry sono definiti in [GIT_NOTIFIER.md](GIT_NOTIFIER.md). Le viste REST non introducono stati di governance o endpoint di retry manuale.
 
 ## 13. D-72 – Request & Response Models
 
@@ -439,7 +448,8 @@ Nella seguente specifica `?` indica un campo nullable (presente con valore null 
 | CompatibilityPolicyResponse | strategyId: B32; policyVersion: U256 |
 | NotaryConfigurationResponse | activeNotary: EthereumAddress?; standbyNotaries: EthereumAddress[] |
 | PublicationResponse | proposalId: U256; status: PublicationStatus (§12); commitSha: string?; pullRequestUrl: string? |
-| NotificationStatusResponse | proposalId: U256; scope: ALL/SELF; status: NotificationTrackingStatus (§12); total, sent, pending, failed: int? non negativi |
+| NotificationCounts | total, sent, pending, failed, cancelled: int? non negativi; semantica dei null/zeri secondo §12 |
+| NotificationStatusResponse | proposalId: U256; scope: ALL/SELF; status: NotificationTrackingStatus (§12); tutti i campi di NotificationCounts; byType: oggetto con opening: NotificationCounts e reminder: NotificationCounts |
 | PaginationMetadata | offset: int; limit: int; total: int |
 | SyncMetadata | lastProcessedBlock: U256?; latestObservedBlock: U256?; synchronized: bool |
 | PaginatedResponse<T> | items: T[]; pagination: PaginationMetadata; sync: SyncMetadata, presente solo per le proiezioni SQLite |
@@ -703,6 +713,8 @@ Usare pytest con le funzionalità di test FastAPI e HTTPX già previste nello st
 
 I test REST devono rispettare anche D-60/D-61 per la sincronizzazione degli eventi e non assumere un finalizzatore automatico. I casi Hardhat e il Golden Test Vector EIP-712 rimangono quelli previsti nei documenti precedenti. Questa fase non contiene risultati di test eseguiti.
 
+Verificare il mapping D-105 dei contatori aggregati e per tipo, incluso cancelled, scope ALL/SELF, RETRY_WAIT e SMTP_OUTCOME_UNKNOWN, UNAVAILABLE con contatori null e NOT_APPLICABLE con zero. Verificare che un reminder non materializzato non aumenti total e che i due tipi non siano confusi con il numero di Consumer. Nessun GET avvia operazioni Git o SMTP.
+
 ### 18.3 Benchmark
 
 Preservare NFR-06 senza reinterpretare il suo obiettivo: il 95% delle analisi di compatibilità su specifiche fino a 50 operazioni deve completarsi entro 2 s con 5 richieste concorrenti; consultazione di un report entro 1 s. Usare gli insiemi di prova di dimensione nota previsti in D-23 (ad esempio 10, 25 e 50 operazioni, almeno 100 analisi per configurazione). Rilevare media, mediana, p95, uso delle risorse e fallimenti. Non confondere la durata del Checker con quella dell'intero endpoint.
@@ -739,7 +751,6 @@ Lo schema fisico SQLite, i riferimenti agli artefatti, le chiavi e gli indici, l
 
 | Documento o fase | Dettagli da definire |
 |---|---|
-| [GIT_NOTIFIER.md](GIT_NOTIFIER.md) | Contatti, accessi al repository, ordine di pubblicazione e creazione delle PR, correlazione operativa, stati delle attività e mappatura sulle viste REST, retry, scadenze e coordinamento del worker. |
 | [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) | Configurazione di apiId, versione, endpoint blockchain, verifica della specifica runtime, rollback e orchestrazione Docker. |
 | Implementazione | Modelli Pydantic effettivi, router, adapter, provisioning delle API Key, soglie di rate limiting e limiti di parsing, gestione operativa dei retry, verifica dell'OpenAPI generata, test end-to-end, Golden Test Vector e benchmark. |
 

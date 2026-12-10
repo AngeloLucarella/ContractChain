@@ -264,7 +264,7 @@ W -> DB : registra esito
 @enduml
 ```
 
-GitHub non è un gate del rilascio. Il futuro Deployment Gate consulta esclusivamente la tripla autorizzata on-chain. Nessun errore Git revoca una release, prolunga la finestra o annulla una decisione.
+GitHub non è un gate del rilascio. L'Embedded Deployment Gate consulta esclusivamente la tripla autorizzata on-chain. Il Provider può avviare una release autorizzata anche prima del merge GitHub; lo switch Nginx richiede la readiness e i controlli operativi definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md). Nessun errore Git revoca una release, prolunga la finestra o annulla una decisione. Un merge non avvia container o cambia routing.
 
 ## 11. D-100 – Notifiche iniziali e reminder
 
@@ -606,9 +606,10 @@ GitHub è esterno: il demo completo non è offline. Il consorzio è fidato per p
 
 ## 19. Decisioni rinviate e consolidamento
 
+Il protocollo di deployment è definito in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md) ed è indipendente dalla sincronizzazione Git e SMTP.
+
 | Documento/fase | Dettagli |
 |---|---|
-| DEPLOYMENT_GATE.md | Identità/versione runtime, canonicalizzazione, verifica diretta on-chain, fail-closed, rollback e Docker. |
 | Implementazione | Configurazione effettiva GitHub e token, regole repository, moduli Python, migration runner, Pydantic, template, lifecycle, procedure amministrative, timeout/rate limit, test end-to-end e benchmark. |
 
 Aggiornare D-90 e DDL/ER in DATABASE_SCHEMA.md, D-71/D-72 in REST_API.md, trigger e protocollo D-59/D-60 in SMART_CONTRACT_INTERFACES.md e riferimenti architetturali secondo il registro degli allineamenti. Non modificare la repository di sviluppo, implementare servizi, eseguire transazioni reali o aggiornare PROGRESS.md prima della revisione definitiva del team.

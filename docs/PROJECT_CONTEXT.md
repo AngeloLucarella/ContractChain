@@ -48,4 +48,4 @@ L'evoluzione controllata dei contratti API in un ambiente multi-organizzazione d
     Descrizione:
     L'evoluzione delle API richiede che i consumer interessati vengano informati tempestivamente delle modifiche proposte e possano confrontare le nuove specifiche con quelle precedenti. Una comunicazione frammentata rende difficile la valutazione dell'impatto delle modifiche.
     Implicazione Architetturale:
-    Introduzione del Consortium Git & Notifier, che pubblica le specifiche in un repository condiviso, rende consultabili le differenze tramite pull request e notifica l’apertura della finestra ai Consumer nello snapshot della proposta.
+    Introduzione del Consortium Git & Notifier, che dopo l'ammissione on-chain pubblica le specifiche su una repository consortile condivisa, rende consultabili le differenze mediante Pull Request e sincronizza gli esiti approvati o rigettati. L'apertura della finestra genera avvisi per i Consumer dello snapshot e un reminder prima della deadline per chi non ha presentato opposizione. Le integrazioni Git e SMTP sono asincrone e non determinano le decisioni blockchain.

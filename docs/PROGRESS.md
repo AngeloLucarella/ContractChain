@@ -2,6 +2,37 @@
 
 ## 10 dicembre 2026
 
+### Interface Design — Git Notifier
+
+Il team ha completato la revisione e approvato [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md), le decisioni D-92–D-106 e gli allineamenti documentali, incluso lo schema consolidato D-105.
+
+| Decisione | Regola |
+|---|---|
+| D-92 – Consortium Git & Notifier Responsibilities | Worker, Git Publisher e Notification Service interni al backend. |
+| D-93 – GitHub Repository & Access Control | Repository privata separata e credenziale a privilegi limitati. |
+| D-94 – Repository Structure & Naming | Namespace ambiente/API, storico delle versioni e branch per proposta; JSON leggibile verificato. |
+| D-95 – Git Publication Trigger | Pubblicazione dopo ammissione on-chain. |
+| D-96 – Baseline Publication | Bootstrap v1 direttamente su main. |
+| D-97 – Proposal Branch & Commit | Git Data API, commit coerente e verifica baseline. |
+| D-98 – Pull Request Management | Una PR per proposta ammessa, anche Fast-Track. |
+| D-99 – Governance Outcome Synchronization | Merge per Approved, chiusura per Rejected, ordine per API. |
+| D-100 – Notification Trigger & Recipients | Opening allo snapshot e reminder ai Consumer senza opposizione registrata. |
+| D-101 – Email Content & SMTP Integration | Email individuali via SMTP/Mailpit e link verificati; reminder anche senza PR disponibile. |
+| D-102 – Outbox & Worker Lifecycle | Task persistenti e pianificazione in funzione del tempo blockchain. |
+| D-103 – Retry & Failure Management | Backoff, retry limitati e recovery amministrativo Git. |
+| D-104 – External Operation Idempotency | Riconciliazione Git; SMTP best effort senza reinvio automatico di esiti incerti. |
+| D-105 – Persistence & REST Status Mapping | DDL/ER consolidati, 21 tabelle; cancelled e byType nelle viste REST. |
+| D-106 – Security, Testing & Limitations | Verifiche previste e assunzioni operative esplicite. |
+
+Il DDL consolidato è stato eseguito isolatamente su SQLite 3.46.1 con 34 controlli mirati superati. Non sono stati rieseguiti integralmente i 31 controlli precedenti; nessun test applicativo, rendering PlantUML, richiesta GitHub operativa, invio SMTP reale o benchmark è stato eseguito.
+
+**Limiti.** GitHub è una proiezione eventualmente consistente, dipende dai permessi e dalla disponibilità del servizio; la pubblicazione non condiziona il Gate. Le email possono essere perse o avere esito incerto; la consegna non è garantita. Il reminder usa tempo blockchain (30 s demo / 30 min scenario operativo), non richiede un voto favorevole e non modifica la deadline o il principio di silenzio-assenso. Una decisione già registrata non viene annullata da anomalie off-chain.
+
+**Attività rinviate**
+
+- Definire verifica runtime, Fail-Closed, rollback e orchestrazione Docker in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
+- Configurare repository, permessi, credenziale GitHub, contatti e SMTP; implementare migrazioni e servizi, test end-to-end, verifiche temporali Hardhat e benchmark.
+
 ### Interface Design — Database Schema
 
 Il team ha completato la revisione e approvato [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md), comprese le decisioni D-77–D-91 e gli allineamenti documentali.

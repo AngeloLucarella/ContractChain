@@ -25,6 +25,8 @@ Il livello applicativo coordina l'autenticazione, l'autorizzazione per risorsa, 
 
 Il livello infrastrutturale gestisce la persistenza dei documenti, dei report, delle attestazioni, dei metadati delle credenziali e delle informazioni necessarie all'idempotenza mediante SQLite e filesystem. Gestisce inoltre le integrazioni con la blockchain, il repository Git condiviso e il servizio di notifica.
 
+La persistenza è implementata tramite Repository interni al livello infrastrutturale, usando il modulo standard Python sqlite3 senza ORM. SQLite conserva metadati, credenziali sotto forma di hash, analisi, attestazioni, proiezioni, checkpoint e attività persistenti; il filesystem conserva i soli artefatti canonici immutabili indirizzati per hash. Le unità di lavoro transazionali sono coordinate dal livello applicativo e non includono chiamate RPC, GitHub o SMTP. Lo schema fisico e le procedure di recupero sono definiti in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md).
+
 Le interfacce REST e i relativi workflow sono definiti in [REST_API.md](design/REST_API.md).
 
 ## CONSORTIUM BLOCKCHAIN ARCHITECTURE

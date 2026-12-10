@@ -26,6 +26,10 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 - Keep blockchain state authoritative; never use SQLite projections to authorize governance writes or deployment.
 - Commit each completed REST analysis, its single attestation and its idempotency result atomically; do not renew attestations by reusing an existing analysis.
 - Commit event logs, projections, persistent tasks and checkpoint atomically; execute external RPC, GitHub and SMTP calls outside SQLite write transactions.
+- Publish specifications to the consortium Git repository only after on-chain bootstrap/admission. Never treat a GitHub merge or review as governance authorization.
+- Preserve the notification snapshot and check the on-chain deadline and hasObjected before reminder delivery. Do not send obsolete opening or reminder notifications.
+- Reconcile uncertain GitHub mutations; do not automatically retry SMTP operations with uncertain outcomes. Preserve the best-effort notification model.
+- Follow docs/design/GIT_NOTIFIER.md for Git/SMTP workflows and the consolidated D-105 schema and REST status mapping.
 - The Deployment Gate must fail closed.
 
 ## Development Rules

@@ -2,6 +2,40 @@
 
 ## 10 dicembre 2026
 
+### Interface Design — Deployment Gate
+
+Il team ha completato la revisione e approvato [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md), formalizzando le decisioni D-107–D-121 e i relativi allineamenti.
+
+| Decisione | Regola |
+|---|---|
+| D-107 – Deployment Gate Responsibilities | Verifica pre-avvio autonoma e read-only on-chain. |
+| D-108 – Gate Integration & Packaging | Embedded Gate integrato nel lifespan FastAPI. |
+| D-109 – Release Identity & Configuration | Provider, slug e versione dichiarata; apiId derivato localmente. |
+| D-110 – Runtime OpenAPI Generation | Specifica generata dall'istanza FastAPI effettiva. |
+| D-111 – Runtime Canonicalization & Hashing | Package condiviso, validazione e SHA-256. |
+| D-112 – Blockchain Connectivity & Trust | Manifest pubblico, controllo di rete e istanza, RPC diretto. |
+| D-113 – Release Authorization Verification | Verifica della tripla autorizzata; solo true consente lo startup. |
+| D-114 – Fail-Fast Startup Lifecycle | Lifespan obbligatorio, un worker nella demo, readiness dopo verifica. |
+| D-115 – Error Handling & Fail-Closed | Blocco all'errore, timeout espliciti, nessun bypass o fallback. |
+| D-116 – Docker Deployment Architecture | Container distinti per release; reti Compose e Nginx. |
+| D-117 – Release Deployment Workflow | Blue-Green Deployment manuale senza arresto preventivo della release attiva. |
+| D-118 – Nginx Reverse Proxy & Traffic Management | Switch dopo Gate/readiness/smoke test, routing per versione per migrazioni. |
+| D-119 – Rollback Management | Ripristino del routing o nuovo startup autorizzato; baseline invariata. |
+| D-120 – Security & Observability | Consorzio cooperativo, governance indipendente, logging locale. |
+| D-121 – Testing & Demonstration Scenario | Demo Order/Payment, NFR-01, NFR-05 e NFR-09, benchmark startup. |
+
+**Allineamenti.** Nginx aggiunto allo stack, Blue-Green come approccio complementare, HLA aggiornato nel sorgente, verifica della continuità precisata senza alterare gli NFR. Nessun cambiamento a Solidity ABI, EIP-712, schema SQLite (21 tabelle), catalogo REST o politiche di governance.
+
+**Limiti.** Il Gate verifica il contratto OpenAPI generato all'avvio nell'infrastruttura cooperativa concordata, non certifica l'intero codice eseguibile. La continuità dipende anche da Docker/Nginx; approvazione non significa retrocompatibilità. Il proxy non decide la governance. La configurazione e il nodo RPC sono fidati; la demo Hardhat non costituisce una rete distribuita reale.
+
+**Attività implementative successive**
+
+- Implementare i package condivisi, il validatore, il Checker, il Notary e gli smart contract con test indipendenti.
+- Generare ABI/manifest dal deployment, implementare persistenza, REST, frontend e gestione delle credenziali.
+- Implementare listener, Outbox, Git Publisher e Notification Service; predisporre repository e contatti dimostrativi.
+- Implementare Embedded Gate, Dockerfile, Compose, immagini Payment v1/v2, Order e Nginx OSS con versione fissata; renderizzare e verificare l'HLA.
+- Eseguire golden tests di canonicalizzazione, interoperabilità EIP-712, test Solidity/Python/REST, scenari Git/SMTP e test end-to-end Docker/Nginx; misurare gli NFR e il gas. Le verifiche isolate dei frammenti documentali non costituiscono test applicativi del sistema.
+
 ### Interface Design — Git Notifier
 
 Il team ha completato la revisione e approvato [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md), le decisioni D-92–D-106 e gli allineamenti documentali, incluso lo schema consolidato D-105.

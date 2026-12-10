@@ -21,6 +21,11 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 - Store only hashes of REST API keys. Never expose or commit plaintext credentials.
 - Keep REST authentication separate from wallet-based blockchain transaction signing.
 - Preserve the approved REST interfaces and request idempotency rules defined in docs/design/REST_API.md.
+- Use Python's standard sqlite3 module without an ORM and preserve the schema, constraints and transaction boundaries in docs/design/DATABASE_SCHEMA.md.
+- Store immutable canonical artifacts in the filesystem and verify their SHA-256 hashes before use. Store metadata and references in SQLite.
+- Keep blockchain state authoritative; never use SQLite projections to authorize governance writes or deployment.
+- Commit each completed REST analysis, its single attestation and its idempotency result atomically; do not renew attestations by reusing an existing analysis.
+- Commit event logs, projections, persistent tasks and checkpoint atomically; execute external RPC, GitHub and SMTP calls outside SQLite write transactions.
 - The Deployment Gate must fail closed.
 
 ## Development Rules

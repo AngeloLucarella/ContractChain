@@ -118,4 +118,4 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     È una possibile integrazione futura per confrontare il nostro Custom Compatibility Checker con uno strumento open source esistente, citato nello stato dell'arte.
     Ruolo:
-    Da valutare come seconda Compatibility Strategy o come baseline di confronto dopo aver implementato e testato il checker custom.
+    Da valutare come strumento esterno di confronto e validazione del Custom Compatibility Checker oppure come futura implementazione integrabile mediante un Adapter. L'eventuale integrazione non modifica le due strategie iniziali, BackwardCompatibilityStrategy e StrictCompatibilityStrategy, definite in D-15.

@@ -8,7 +8,7 @@ La scelta delle tecnologie e dei framework privilegia la coerenza con l’archit
     Motivazione:
     Formato standard che descrive i contratti REST tra i microservizi. Coerente con la letteratura selezionata sulle API e rende possibile confrontare in modo automatico due versioni dello stesso contratto.
     Ruolo:
-    Rappresenta API v1/v2 e costituisce l'input del Compatibility Checker.
+    Rappresenta API v1/v2 e costituisce l'input del Compatibility Checker. La conformità delle specifiche OpenAPI 3.1.x viene verificata mediante `openapi-spec-validator`, mentre PyYAML e il modulo standard Python `json` gestiscono il parsing dei formati ammessi. La validazione applica il profilo autocontenuto e offline definito in [CANONICALIZATION.md](design/CANONICALIZATION.md).
 
 2. Pydantic + FastAPI
     Motivazione:

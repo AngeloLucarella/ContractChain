@@ -52,14 +52,39 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 
 ## Reference Documents
 
+### Architecture and Requirements
+
 - docs/PROJECT_CONTEXT.md
 - docs/REQUIREMENTS.md
 - docs/ARCHITECTURE.md
 - docs/PATTERNS.md
 - docs/TECHNOLOGY_STACK.md
-- docs/DEVELOPMENT_PLAN.md
+
+### Approved Interface Design
+
+- docs/design/API_IDENTITY.md
+- docs/design/CANONICALIZATION.md
+- docs/design/COMPATIBILITY_CHECKER.md
+- docs/design/GOVERNANCE_RULES.md
+- docs/design/ATTESTATION.md
+- docs/design/SMART_CONTRACT_INTERFACES.md
+- docs/design/REST_API.md
+- docs/design/DATABASE_SCHEMA.md
+- docs/design/GIT_NOTIFIER.md
 - docs/design/DEPLOYMENT_GATE.md
+
+### Supporting Specifications
+
+- docs/design/DATABASE_SCHEMA.sql
+- docs/diagrams/ContractChain_HLA.puml
+- docs/diagrams/DATABASE_SCHEMA_ER.puml
+
+### Project Management
+
+- docs/DEVELOPMENT_PLAN.md
 - docs/PROGRESS.md
+
+Consult the relevant approved decisions before implementing a component. If specifications appear inconsistent, report the discrepancy before changing the approved design.
 
 # Hardhat + viem project
 

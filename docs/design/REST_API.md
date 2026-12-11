@@ -318,6 +318,8 @@ Il Registry restituisce un insieme senza ordinamento stabile. Prima di paginare 
 
 L'API non è considerata registrata sulla base della sola preparazione off-chain. L'eventuale indice delle release contiene la versione 1 e le release approvate, mai una candidata Pending o Rejected come nuova autorizzazione. Una proposta storicamente Rejected rimane tale anche se la stessa versione e lo stesso hash vengono approvati in un tentativo successivo.
 
+Ogni elemento dello storico delle opposizioni restituisce il conteggio risultante dall'evento `ObjectionSubmitted` corrispondente. Il valore è recuperato dal registro persistente degli eventi e non rappresenta necessariamente il conteggio corrente della proposta.
+
 ### 11.1 Paginazione e sincronizzazione
 
 Le query di elenco accettano `offset` (default 0, non negativo) e `limit` (default 20, intervallo 1–100). Il totale conta esclusivamente gli elementi autorizzati prima della paginazione. Un offset oltre l'ultimo elemento restituisce un array vuoto. Per liste provenienti dal Registry o dallo snapshot il backend può paginare in memoria gli array restituiti dai getter; non introdurre nuovi getter Solidity. Il limite HTTP non elimina il costo RPC dell'enumerazione completa (D-61).

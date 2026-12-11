@@ -157,6 +157,9 @@ mapping(uint256 => address[])
 mapping(uint256 => mapping(address => bool))
     private snapshotEligibility;
 
+mapping(uint256 => mapping(address => bool))
+    private objections;
+
 struct ReleaseAuthorization {
     bool authorized;
     bytes32 openApiHash;

@@ -26,5 +26,31 @@ blockchain/cache/
 *.db
 *.sqlite3
 
+# SQLite databases and auxiliary files
+*.sqlite
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-journal
+*.sqlite-journal
+*.sqlite3-journal
+
+# ContractChain runtime data
+/backend/data/artifacts/
+/backend/data/backups/
+
+/backend/data/contracts/*
+!/backend/data/contracts/.gitkeep
+
+/backend/data/reports/*
+!/backend/data/reports/.gitkeep
+
+# Local test and coverage results
+.coverage
+htmlcov/
+
 # File temporanei
 *.log

@@ -643,6 +643,8 @@ Log di esempio abbreviato; in implementazione gli identificatori/hash devono ess
 
 Il Provider (Organizzazione A) sviluppa Payment Service. Il Consumer (Organizzazione B) esegue Order Service e invia richieste a Payment attraverso Nginx. Il Consorzio registra la baseline v1 e l'unico Consumer avente diritto per questa API. Le organizzazioni usano wallet distinti; il backend usa la sola chiave notarile operativa.
 
+Per rendere riproducibile il confronto dimostrativo, utilizzare modelli di richiesta con proprietà aggiuntive vietate (`additionalProperties: false`) in tutte le release e mantenere stabile il resto della specifica. La variante v2b aggiunge una proprietà opzionale con comportamento predefinito coerente con v1. Verificare mediante una fixture del Compatibility Checker che le differenze effettivamente generate siano riconosciute dal catalogo approvato. Non assumere il Fast-Track sulla base della sola opzionalità del campo.
+
 ### Contratti applicativi minimi
 
 `POST /payments` v1: `orderId` intero e `amount` numero, entrambi obbligatori. Risposta dimostrativa HTTP 200 stabile con esito del pagamento simulato. v2a aggiunge `currency` obbligatoria (BC-09), a parità delle altre condizioni; non usare un'operazione reale di pagamento.

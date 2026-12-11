@@ -4,7 +4,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
 ## QUALITY ATTRIBUTES
 1. Integrità e Autenticità (Security: Integrity, Authenticity)
     Motivazione:
-    Le decisioni di governance e gli artefatti analizzati devono essere verificabili e non alterabili
+    Le decisioni di governance devono essere verificabili attraverso il registro blockchain. L'integrità e l'autenticità degli artefatti analizzati devono poter essere verificate mediante le impronte crittografiche e le attestazioni associate.
     Supporto Architetturale:
     Hash degli artefatti, firma dell’attestazione, transazioni firmate dai wallet, controllo dell’hash al rilascio
     Conflitti:
@@ -14,7 +14,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Motivazione:
     In un contesto interorganizzativo deve essere possibile ricostruire chi ha deciso cosa e quando
     Supporto Architetturale:
-    Stati della proposta e opposizioni registrati on-chain, storico dei rigetti archiviato off-chain, report di compatibilità pubblicati
+    Stati delle proposte e opposizioni registrati on-chain, storico dei tentativi conservato off-chain, report di compatibilità consultabili mediante accesso autorizzato e riferimenti alle Pull Request del consorzio.
     Conflitti:
     Riservatezza: opposizioni e hash sono visibili ai membri del consorzio. Costi: ogni registrazione on-chain ha un costo di esecuzione
 
@@ -28,7 +28,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
 
 4. Modificabilità (Maintainability: Modifiability, Modularity)
     Motivazione:
-    Le regole di compatibilità sono ancora in definizione
+    Le regole e le politiche di compatibilità possono evolvere nel tempo. Deve essere possibile estendere il Compatibility Checker senza modificare le interfacce REST e la logica di governance on-chain.
     Supporto Architetturale:
     Architettura Layered, componente di analisi con politiche sostituibili, governance separata dall’analisi
     Conflitti:
@@ -51,7 +51,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
 
 7. Usabilità (Interaction capability) 
     Motivazione:
-    I revisori devono capire che cosa approvano o contestano
+    I revisori devono comprendere le modifiche proposte e le loro implicazioni, così da poter decidere consapevolmente se presentare un'opposizione.
     Supporto Architetturale:
     Differenze tra versioni, notifiche ai Consumer dello snapshot, interfaccia di opposizione
     Conflitti:
@@ -68,7 +68,7 @@ Questa sezione presenta i principali quality attributes e non-functional require
 ## NON-FUNCTIONAL REQUIREMENTS
 1. Integrità e Autenticità
     Requisito Verificabile:
-    Il sistema deve rilevare qualsiasi alterazione dei contratti API e dei compatibility report rispetto agli hash registrati. Deve inoltre verificare l'autenticità delle attestazioni prodotte dal Notary Engine.
+    Il sistema deve rilevare le alterazioni della rappresentazione canonica dei contratti API e dei compatibility report rispetto alle impronte SHA-256 registrate. Deve inoltre verificare l'autenticità delle attestazioni prodotte dal Notary Engine.
     Metodo di Verifica:
     Modificare un file dopo la registrazione e verificare che il controllo SHA-256 rilevi la mancata corrispondenza. Verificare inoltre che il Deployment Gate interrompa l’avvio se l’hash del contratto in esecuzione non corrisponde a quello autorizzato.
 

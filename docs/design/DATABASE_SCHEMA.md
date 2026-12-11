@@ -204,7 +204,27 @@ La tabella delle dipendenze correnti rimuove la riga alla rimozione; la storia r
 
 Gli snapshot completi dei Consumer non vengono duplicati: si usa `getProposalConsumers` e `isEligibleConsumer` del Governance. `proposals` conserva numerosità, soglia e conteggio, ma non modifica l'elettorato. L'indice univoco parziale su Pending verifica al massimo una Pending per API nel mirror. Per Pending zero Consumer la soglia è 0; per N positivo è floor(N/2)+1. Il livello applicativo verifica la formula con `int` e ricostruisce le transizioni tramite log; nessuna finalizzazione è decisa in SQLite. Il `CHECK` verifica soltanto vincoli strutturali (conteggio non oltre lo snapshot, sentinelle, stato e campi di finalizzazione). Non creare una tabella di stato corrente per politica e chiave notarile: le letture autorevoli sono dirette, la cronologia amministrativa è conservata negli eventi.
 
+Il campo REST `pendingProposalId` restituito nell'elenco delle API viene derivato dalla proiezione `proposals`, individuando l'unica proposta in stato `Pending` per la coppia `(deployment_id, api_id)`. In assenza di una proposta Pending il valore restituito è la stringa `"0"`. Il calcolo avviene nella stessa vista SQLite utilizzata per leggere la proiezione dell'API e il checkpoint. Non è necessario duplicare il campo nella tabella `apis`. Query d'esempio di riferimento:
+
+```sql
+SELECT
+    a.api_id,
+    a.provider_address,
+    a.api_name,
+    a.latest_approved_version,
+    a.latest_approved_hash,
+    COALESCE(p.proposal_id, '0') AS pending_proposal_id
+FROM apis AS a
+LEFT JOIN proposals AS p
+    ON p.deployment_id = a.deployment_id
+    AND p.api_id = a.api_id
+    AND p.state = 'Pending'
+WHERE a.deployment_id = ?;
+```
+
 Le autorizzazioni REST sono verificate sulla blockchain prima di filtrare e paginare gli elenchi. Il Consumer storico accede alla specifica proposta secondo il suo snapshot, non sulla base della dipendenza locale. Leggere indice e checkpoint nella stessa vista SQLite per le risposte D-70; `synchronized=true` indica allineamento con l'altezza osservata per quella risposta, non finalità della rete né garanzia di assenza di blocchi successivi. La paginazione resta offset/limit, con ordinamento deterministico e PK come discriminante quando necessario.
+
+Per costruire `ObjectionResponse`, il valore storico di `objectionCount` viene recuperato dal payload dell'evento `ObjectionSubmitted` associato alla riga di `objections`, verificando ambiente, contratto emittente, transazione e posizione del log. Non utilizzare il contatore corrente della proposta per rappresentare opposizioni storiche.
 
 ## 13. D-87 – Proposal Correlation
 

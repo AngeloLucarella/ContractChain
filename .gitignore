@@ -54,3 +54,6 @@ htmlcov/
 
 # File temporanei
 *.log
+
+# Local release configurations
+/deployment/*.env

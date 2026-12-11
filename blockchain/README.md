@@ -34,11 +34,23 @@ npx hardhat test nodejs
 
 This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
 
-To run the deployment to a local chain:
+### Deployment to the local Hardhat node
 
-```shell
-npx hardhat ignition deploy ignition/modules/Counter.ts
+Start the local blockchain in a dedicated terminal:
+
+```bash
+npx --no-install hardhat node --hostname 127.0.0.1
 ```
+
+In a second terminal, deploy the sample contract to the running node:
+
+```bash
+npx --no-install hardhat ignition deploy ignition/modules/Counter.ts --network localhost
+```
+
+The local demonstration network uses chain ID 31337. The blockchain state is shared by the connected components while the node is running.
+
+The Counter contract and its tests are temporary development-environment examples. They will be replaced by ConsumerDependencyRegistry and APIGovernance during implementation.
 
 To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
 

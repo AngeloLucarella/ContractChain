@@ -70,11 +70,11 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Requisito Verificabile:
     Il sistema deve rilevare le alterazioni della rappresentazione canonica dei contratti API e dei compatibility report rispetto alle impronte SHA-256 registrate. Deve inoltre verificare l'autenticità delle attestazioni prodotte dal Notary Engine.
     Metodo di Verifica:
-    Modificare un file dopo la registrazione e verificare che il controllo SHA-256 rilevi la mancata corrispondenza. Verificare inoltre che il Deployment Gate interrompa l’avvio se l’hash del contratto in esecuzione non corrisponde a quello autorizzato.
+    Modificare il contenuto informativo di una specifica OpenAPI e alterare i byte di un Compatibility Report conservato, verificando il rilevamento della mancata corrispondenza con gli hash registrati. Verificare che un'attestazione valida sia accettata e che la modifica di un campo firmato o l'utilizzo di una firma non autorizzata comporti il rifiuto dell'ammissione. Verificare inoltre che il Deployment Gate interrompa l'avvio quando l'hash della specifica runtime non corrisponde a quello autorizzato.
 
 2. Auditabilità e Tracciabilità
     Requisito Verificabile:
-    Ogni decisione di governance deve essere riconducibile alla relativa proposta all'indirizzo del proposer, all'esito e a una registrazione temporale. Per le proposte soggette a finestra di opposizione devono essere identificabili le opposizioni registrate e gli indirizzi dei Consumer che le hanno presentate.
+    Ogni decisione relativa a una proposta di governance deve essere riconducibile alla proposta stessa, all'indirizzo del Provider che l'ha presentata, all'esito e alla relativa registrazione temporale.
     Metodo di Verifica:
     Ricostruire la sequenza di proposta, eventuali opposizioni e decisione finale consultando gli eventi e lo stato dello smart contract.
 
@@ -82,13 +82,13 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Requisito Verificabile:
     Le opposizioni devono essere autorizzate mediante firme prodotte dai wallet delle organizzazioni, senza che il backend custodisca le relative chiavi private. L'unica chiave privata Ethereum di firma custodita dal backend è la chiave notarile operativa, che non conferisce diritto di opposizione. Le API Key utilizzate per l'autenticazione REST sono credenziali applicative distinte, conservate sotto forma di hash, e non consentono di firmare transazioni blockchain.
     Metodo di Verifica:
-    Presentare un’opposizione con un account non autorizzato, e con la chiave di notarizzazione, e verificare il rifiuto della transazione. Verificare inoltre che il backend non memorizzi le chiavi private Ethereum delle organizzazioni.
+    Presentare un'opposizione mediante un account non autorizzato e mediante l'account notarile dedicato, non appartenente allo snapshot dei Consumer, verificando il rifiuto delle transazioni. Verificare inoltre che il backend non custodisca le chiavi private Ethereum delle organizzazioni.
 
 4. Modificabilità
     Requisito Verificabile:
     Deve essere possibile introdurre una nuova strategia di Compatibility Checking senza modificare il Governance Smart Contract o gli endpoint REST esistenti.
     Metodo di Verifica:
-    Implementare una seconda strategia e verificare che utilizzi la stessa interfaccia e che i test precedenti continuino a funzionare.
+    Introdurre una strategia aggiuntiva rispetto alle strategie BackwardCompatibilityStrategy e StrictCompatibilityStrategy, verificando che implementi la stessa interfaccia, possa essere selezionata mediante il meccanismo di politica autorizzata e non richieda modifiche al Governance Smart Contract o agli endpoint REST esistenti. Verificare che i test precedenti continuino a funzionare.
 
 5. Disponibilità e continuità del servizio
     Requisito Verificabile:

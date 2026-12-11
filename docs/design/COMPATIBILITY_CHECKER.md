@@ -113,9 +113,9 @@ Nell’Optimistic Governance una proposta con `UNKNOWN` può essere approvata al
 | Sezione JSON | Campi e significato |
 |---|---|
 | `identity` | `reportVersion` identifica il formato, `apiId` l’API. |
-| `baseline`, `candidate` | Ciascuna riporta `version` e `openApiHash` della precisa specifica usata. |
+| `baseline`, `candidate` | Ciascuna riporta `version`, rappresentata mediante una stringa decimale canonica positiva compatibile con `uint256`, e `openApiHash` della precisa specifica usata. |
 | `analysis` | `strategy`, `policyVersion`, `status` e `hasBreaking`. I soli esiti conclusivi sono `COMPATIBLE` e `REQUIRES_REVIEW`. |
-| `summary` | `totalChanges`, `breakingChanges`, `nonBreakingChanges`, `unknownChanges` contano le classificazioni tecniche. |
+| `summary` | `totalChanges`, `breakingChanges`, `nonBreakingChanges`, `unknownChanges` contano le classificazioni tecniche e sono rappresentati mediante interi JSON non negativi. |
 | `changes` | Elenco completo delle differenze. Ciascuna ha `ruleId`, `type`, `classification`, `location` (JSON Pointer), `description` e `requiresReview`. Riporta `path`, `method`, `previousValue` e `newValue` quando applicabili. |
 
 La posizione individua l’elemento nel documento pertinente, per esempio nella baseline per una rimozione. Il testo spiega la regola applicata, il motivo di mancata classificazione o, sotto Strict, il motivo della revisione di una modifica retrocompatibile. Per le differenze residue si usa un identificatore generico, illustrato da `UNKNOWN`. Contatori e classificazioni restano tecnici anche se la politica richiede revisione.

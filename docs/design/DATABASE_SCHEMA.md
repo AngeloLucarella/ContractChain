@@ -224,6 +224,8 @@ WHERE a.deployment_id = ?;
 
 Le autorizzazioni REST sono verificate sulla blockchain prima di filtrare e paginare gli elenchi. Il Consumer storico accede alla specifica proposta secondo il suo snapshot, non sulla base della dipendenza locale. Leggere indice e checkpoint nella stessa vista SQLite per le risposte D-70; `synchronized=true` indica allineamento con l'altezza osservata per quella risposta, non finalità della rete né garanzia di assenza di blocchi successivi. La paginazione resta offset/limit, con ordinamento deterministico e PK come discriminante quando necessario.
 
+Per costruire `ObjectionResponse`, il valore storico di `objectionCount` viene recuperato dal payload dell'evento `ObjectionSubmitted` associato alla riga di `objections`, verificando ambiente, contratto emittente, transazione e posizione del log. Non utilizzare il contatore corrente della proposta per rappresentare opposizioni storiche.
+
 ## 13. D-87 – Proposal Correlation
 
 `proposal_attestations` associa opzionalmente una proposta a una attestazione locale. PK composta `(deployment_id, proposal_id)`, `attestation_id` UNIQUE. Il digest è ripetuto deliberatamente nell'associazione per permettere FK composte verso entrambe le tabelle e imporre in SQL l'uguaglianza del digest e del contesto. La relazione è 0..1 per ciascun lato, perché un'attestazione può non essere ammessa e una proposta valida può essere priva di archivi locali.

@@ -145,8 +145,8 @@ La baseline comune agli esempi è la seguente specifica. Le quattro candidate so
 ```json
 {
   "identity": {"reportVersion": "1", "apiId": "0xabababababababababababababababababababababababababababababababab"},
-  "baseline": {"version": 1, "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
-  "candidate": {"version": 2, "openApiHash": "0xdde1c9ed08c218e5cb002fecca4c2b060e587a4a1dc7e8a6d848a39345802f5e"},
+  "baseline": {"version": "1", "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
+  "candidate": {"version": "2", "openApiHash": "0xdde1c9ed08c218e5cb002fecca4c2b060e587a4a1dc7e8a6d848a39345802f5e"},
   "analysis": {"strategy": "BackwardCompatibilityStrategy", "policyVersion": "1", "status": "COMPATIBLE", "hasBreaking": false},
   "summary": {"totalChanges": 1, "breakingChanges": 0, "nonBreakingChanges": 1, "unknownChanges": 0},
   "changes": [
@@ -169,8 +169,8 @@ La baseline comune agli esempi è la seguente specifica. Le quattro candidate so
 ```json
 {
   "identity": {"reportVersion": "1", "apiId": "0xabababababababababababababababababababababababababababababababab"},
-  "baseline": {"version": 1, "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
-  "candidate": {"version": 2, "openApiHash": "0xc46592f0dbd1b448a724fbc94ef755d9ffb110e89eb10f13e3fd4ad1222cc5e4"},
+  "baseline": {"version": "1", "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
+  "candidate": {"version": "2", "openApiHash": "0xc46592f0dbd1b448a724fbc94ef755d9ffb110e89eb10f13e3fd4ad1222cc5e4"},
   "analysis": {"strategy": "BackwardCompatibilityStrategy", "policyVersion": "1", "status": "REQUIRES_REVIEW", "hasBreaking": true},
   "summary": {"totalChanges": 1, "breakingChanges": 1, "nonBreakingChanges": 0, "unknownChanges": 0},
   "changes": [
@@ -195,8 +195,8 @@ La baseline comune agli esempi è la seguente specifica. Le quattro candidate so
 ```json
 {
   "identity": {"reportVersion": "1", "apiId": "0xabababababababababababababababababababababababababababababababab"},
-  "baseline": {"version": 1, "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
-  "candidate": {"version": 2, "openApiHash": "0x9a754c8457942eda8120e9b1bfd95d8da36ec8cc13168dd0f4770968e6bff690"},
+  "baseline": {"version": "1", "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
+  "candidate": {"version": "2", "openApiHash": "0x9a754c8457942eda8120e9b1bfd95d8da36ec8cc13168dd0f4770968e6bff690"},
   "analysis": {"strategy": "BackwardCompatibilityStrategy", "policyVersion": "1", "status": "REQUIRES_REVIEW", "hasBreaking": true},
   "summary": {"totalChanges": 1, "breakingChanges": 0, "nonBreakingChanges": 0, "unknownChanges": 1},
   "changes": [
@@ -221,8 +221,8 @@ La baseline comune agli esempi è la seguente specifica. Le quattro candidate so
 ```json
 {
   "identity": {"reportVersion": "1", "apiId": "0xabababababababababababababababababababababababababababababababab"},
-  "baseline": {"version": 1, "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
-  "candidate": {"version": 2, "openApiHash": "0x203eb968a96ac6d3b42818a09832fb5c43151bf048a3984db87f52cd06e41e44"},
+  "baseline": {"version": "1", "openApiHash": "0xb2ba318afca59a483aabd7b28a5c8f81ac388205f254ea5efe7453d869db4ed6"},
+  "candidate": {"version": "2", "openApiHash": "0x203eb968a96ac6d3b42818a09832fb5c43151bf048a3984db87f52cd06e41e44"},
   "analysis": {"strategy": "StrictCompatibilityStrategy", "policyVersion": "2", "status": "REQUIRES_REVIEW", "hasBreaking": true},
   "summary": {"totalChanges": 1, "breakingChanges": 0, "nonBreakingChanges": 1, "unknownChanges": 0},
   "changes": [

@@ -16,6 +16,8 @@ Il riferimento implementativo preliminare è `json.dumps` con `sort_keys=True`, 
 
 La garanzia riguarda l’equivalenza di rappresentazione nel modello supportato. La semantica generale di OpenAPI va oltre questo confronto. La procedura non implementa integralmente RFC 8785 (JSON Canonicalization Scheme): per esempio, `1` e `1.0` possono produrre byte differenti. La compatibilità resta responsabilità del Compatibility Checker.
 
+Il parsing dei valori numerici deve evitare conversioni silenziose con perdita di precisione o significato. I valori interi sono conservati mediante int Python. Per i valori decimali, verificare la rappresentabilità nel modello numerico adottato prima della serializzazione canonica. Rifiutare i valori non finiti e quelli per i quali il parsing o la serializzazione producono una perdita del valore numerico originario. La configurazione concreta dei parser JSON e YAML deve applicare la stessa regola.
+
 **D-10 – Reference Management.** La specifica deve essere autocontenuta. Sono ammessi riferimenti interni tramite `$ref` e JSON Pointer, per esempio `#/components/schemas/Ordine`. Si controllano sintassi del puntatore ed esistenza della destinazione nel documento. Riferimenti a file esterni o risorse remote, `$dynamicRef` e modifiche dell’URI di base tramite `$id` sono fuori perimetro. Validazione e risoluzione operano senza accessi esterni. La canonicalizzazione conserva il riferimento e include l’intero documento, anche `components`, nell’hash. Il Checker può seguire i puntatori interni necessari all’analisi evitando espansioni ricorsive incontrollate.
 
 **D-11 – Document Validation.** Si distinguono tre livelli. La *Parsing Validation* verifica sintassi, unicità delle chiavi e conformità al modello dati. La *OpenAPI Validation* usa la dipendenza concordata `openapi-spec-validator` per verificare la conformità a OpenAPI 3.1. La *ContractChain Validation* applica i controlli specifici del prototipo, compresi quelli sui riferimenti. Le restrizioni che impediscono accessi esterni si verificano **prima** di qualsiasi operazione del validatore che potrebbe risolvere riferimenti. Tutta la validazione avviene offline. Per un documento ammesso, una differenza rilevata ma fuori catalogo è classificabile come `UNKNOWN` secondo D-19.
@@ -124,6 +126,7 @@ I golden tests assoceranno ogni input di riferimento ai **byte canonici e al dig
 | Report conservato e copia con contenuto modificato | Il primo riproduce il digest atteso, la copia ha una propria impronta. |
 | Analisi conclusa con una modifica `UNKNOWN` | Report attestabile con `hasBreaking=true` e finestra di opposizione. |
 | Input invalido o vietato, errore tecnico o analisi interrotta | Nessun booleano attestabile e nessuna attestazione utilizzabile. |
+| Numeri decimali ad alta precisione, overflow e underflow | Rifiuto dei valori che non possono essere serializzati senza perdita del valore numerico; nessuna conversione silenziosa. |
 
 ## 10. Implicazioni per gli altri componenti
 

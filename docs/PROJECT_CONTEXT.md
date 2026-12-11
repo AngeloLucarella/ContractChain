@@ -2,7 +2,7 @@
 Il progetto si colloca nel dominio del Enterprise B2B Integration, API Lifecycle Governance e Distributed Systems all'interno di ecosistemi consortili, quali consorzi bancari, supply chain, sanità digitale, open banking o piattaforme multi-enterprise.
 
 In tali contesti, più organizzazioni indipendenti e giuridicamente distinte collaborano scambiandosi dati e servizi tramite API REST descritte da contratti OpenAPI. In un consorzio B2B, le organizzazioni partecipanti operano sotto amministrazioni indipendenti e non dispongono necessariamente di un'autorità centrale universalmente fidata. Per rappresentare il contesto applicativo, viene adottato uno scenario dimostrativo che coinvolge due organizzazioni con ruoli distinti. L'architettura è tuttavia progettata per supportare più organizzazioni, inclusi diversi consumer della stessa API. I due ruoli principali sono:
-    - API Provider (Organizzazione A : sviluppa, mantiene ed evolve i servizi esposti al consorzio, proponendo aggiornamenti contrattuali (es. passaggio da v1 a v2).
+    - API Provider (Organizzazione A) : sviluppa, mantiene ed evolve i servizi esposti al consorzio, proponendo aggiornamenti contrattuali (es. passaggio da v1 a v2).
     - API Consumer (Organizzazione B): integra tali API nei propri sistemi critici di produzione, dipendendo direttamente dalla stabilità e retrocompatibilità delle interfacce.
 
 Nel prototipo, l'indirizzo Ethereum costituisce l'identità operativa di ciascuna organizzazione. Il consorzio gestisce il provisioning amministrativo delle credenziali REST, associando una API Key all'indirizzo Ethereum dell'organizzazione.

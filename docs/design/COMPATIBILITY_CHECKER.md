@@ -120,7 +120,19 @@ Nell’Optimistic Governance una proposta con `UNKNOWN` può essere approvata al
 
 La posizione individua l’elemento nel documento pertinente, per esempio nella baseline per una rimozione. Il testo spiega la regola applicata, il motivo di mancata classificazione o, sotto Strict, il motivo della revisione di una modifica retrocompatibile. Per le differenze residue si usa un identificatore generico, illustrato da `UNKNOWN`. Contatori e classificazioni restano tecnici anche se la politica richiede revisione.
 
-A parità di input e politica devono restare stabili sia l’ordine di `changes` sia le descrizioni, indipendentemente dall’ordine di visita. Un ordinamento riproducibile può, per esempio, confrontare i rilievi per posizione e regola e usare i byte JSON canonici dell’intero rilievo per sciogliere le parità. L’ordinamento delle chiavi JSON previsto da D-12 da solo non ordina un array. Il report esclude timestamp, durate e metadati variabili. Gli identificatori off-chain `analysisId` e `attestationId`, le API Key e le informazioni relative all’idempotenza delle richieste REST non appartengono al Compatibility Report canonico. Tali informazioni vengono gestite separatamente dal livello applicativo e non partecipano al calcolo di `reportHash`. Precede la proposta on-chain e quindi non contiene `proposalId`. L’applicazione conserva l’artefatto immutato e calcola `reportHash` esternamente sui byte canonici, escludendo il digest dal contenuto. I valori di versione, di tipo e di identità nei quattro esempi illustrano il formato.
+A parità di input e politica devono restare stabili sia l'ordine di `changes` sia le descrizioni, indipendentemente dall'ordine di visita. I rilievi sono ordinati lessicograficamente per `location`, quindi per `ruleId` e, in caso di ulteriore parità, per i byte JSON canonici dell'intero rilievo. Le descrizioni sono generate mediante template deterministici associati alle regole. L'ordinamento delle chiavi JSON previsto da D-12 non sostituisce l'ordinamento dell'array `changes`. Un possibile riferimento implementativo potrebbe essere il seguente:
+
+```python
+changes.sort(
+    key=lambda change: (
+        change["location"],
+        change["ruleId"],
+        canonicalize(change)
+    )
+)
+```
+
+Gli identificatori off-chain `analysisId` e `attestationId`, le API Key e le informazioni relative all’idempotenza delle richieste REST non appartengono al Compatibility Report canonico. Tali informazioni vengono gestite separatamente dal livello applicativo e non partecipano al calcolo di `reportHash`. Precede la proposta on-chain e quindi non contiene `proposalId`. L’applicazione conserva l’artefatto immutato e calcola `reportHash` esternamente sui byte canonici, escludendo il digest dal contenuto. I valori di versione, di tipo e di identità nei quattro esempi illustrano il formato.
 
 La baseline comune agli esempi è la seguente specifica. Le quattro candidate sono alternative indipendenti per la versione applicativa 2. Ciascuna introduce la sola differenza indicata.
 

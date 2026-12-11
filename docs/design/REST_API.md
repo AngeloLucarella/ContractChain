@@ -357,6 +357,8 @@ La pubblicazione delle specifiche nel repository Git condiviso e la creazione de
 | `/proposals/{proposalId}/publication` | PublicationResponse | Accesso proposta |
 | `/proposals/{proposalId}/notifications` | NotificationStatusResponse | Accesso proposta, visibilità filtrata secondo D-64 |
 
+Per `GET /apis` il campo `pendingProposalId` è derivato dalla proiezione locale delle proposte Pending, coerentemente con il checkpoint restituito. Per `GET /apis/{apiId}` il medesimo campo proviene direttamente da `getApi(apiId)` on-chain.
+
 Esempi di risposte HTTP 200:
 
 ```json

@@ -43,6 +43,8 @@ La matrice seguente descrive le autorizzazioni relative alle operazioni di gover
 
 L’amministratore non può imporre un esito. Il Trusted Notary è privo di privilegi amministrativi, non presenta proposte o opposizioni per conto delle organizzazioni e non decide la governance. La finalizzazione permissionless non assegna alcun compito operativo al Notary Engine.
 
+La separazione delle identità notarili, amministrative e operative delle organizzazioni è garantita dal provisioning amministrativo degli account dedicati, secondo D-42. Il ruolo notarile non attribuisce di per sé alcun diritto di opposizione. Il consorzio non registra gli indirizzi notarili come Provider o Consumer e non assegna loro privilegi amministrativi. Il contratto verifica il diritto di opposizione mediante lo snapshot della proposta; non implementa un vincolo globale di incompatibilità tra tutte le identità del consorzio.
+
 ## 4. Consumer Dependency Registry
 
 Per ogni `apiId` il Registry associa un insieme di indirizzi Ethereum, comune a tutte le versioni dell’API. Sono previste registrazione, rimozione, verifica di appartenenza e consultazione dell’insieme. Scrive soltanto l’amministrazione autorizzata del consorzio tramite il proprio account, senza votazioni amministrative. Il Provider non può escludere un Consumer dalla propria proposta.

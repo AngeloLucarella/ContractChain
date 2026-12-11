@@ -39,4 +39,3 @@ Refer to the [Installation Guide](Installation_Guide.txt) for the initial develo
 - `backend/`: backend application.
 - `blockchain/`: smart contracts and blockchain tests.
 - `docs/`: architecture, design specifications and project documentation.
-- 

@@ -191,7 +191,7 @@ address public activeNotary;
 
 La presenza è esplicita: il valore di default dell’enum Pending non dimostra l’esistenza di una proposta. Zero è la sentinella per lo slot libero. Ogni ammissione assegna il prossimo ID globale da 1, anche per tentativi successivi della stessa versione. Il revert non consuma l’ID. Nel Fast-Track `createdAt == finalizedAt`; deadline, numerosità, soglia e opposizioni sono zero e lo snapshot è assente. Nella Pending `createdAt = block.timestamp`, `finalizedAt = 0` e il conteggio iniziale è zero. La proposta conserva digest e indirizzo recuperato. Firma completa e documenti restano negli archivi off-chain.
 
-Lo storage conserva inoltre `mapping(uint256 => mapping(address => bool)) private objections`, la politica `CompatibilityPolicy private currentPolicy` e la durata `uint256 public immutable objectionWindowDuration`. Gli snapshot restano consultabili dopo la finalizzazione.
+Lo storage conserva inoltre la politica `CompatibilityPolicy private currentPolicy` e la durata `uint256 public immutable objectionWindowDuration`. Gli snapshot e le opposizioni restano consultabili dopo la finalizzazione.
 
 ## 8. Consumer Dependency Registry Interface
 

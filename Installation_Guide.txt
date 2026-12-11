@@ -551,6 +551,17 @@ PlantUML: opzionale per chi deve renderizzare localmente i diagrammi.
 Installare Java e Graphviz se necessari e scaricare plantuml.jar:
 https://plantuml.com/command-line
 
+openapi-spec-validator: dipendenza prevista da D-11 per la validazione
+delle specifiche OpenAPI 3.1.x. Installazione e fissaggio della versione
+rinviati all'implementazione del package contractchain_openapi.
+
+SQLite: verificare una versione almeno pari a 3.38.0, necessaria
+per utilizzare le tabelle STRICT e le funzioni JSON previste dal DDL.
+
+Nginx Open Source: reverse proxy previsto per il Blue-Green Deployment.
+Verrà eseguito mediante Docker Compose, con un'immagine a versione fissata
+durante l'implementazione. Non richiede installazione nativa su Windows.
+
   java -version
   dot -V
   java -jar plantuml.jar -testdot
@@ -575,7 +586,13 @@ ContractChain/
 |   |-- .env.example
 |   |-- .env (locale)
 |   |-- app/{api,services,schemas,infrastructure}/
-|   |-- data/{contracts,reports}/
+|   |-- data/
+|   |   |-- contractchain.db (locale)
+|   |   |-- artifacts/
+|   |   |   `-- {deploymentId}/
+|   |   |       |-- openapi/
+|   |   |       `-- reports/
+|   |   `-- backups/ (locale)
 |   `-- tests/
 |-- blockchain/
 |   |-- contracts/
@@ -587,9 +604,18 @@ ContractChain/
 |   |-- package-lock.json
 |   `-- node_modules/ (locale)
 `-- docs/adr/
+|-- shared/
+|   |-- contractchain_openapi/
+|   `-- contractchain_gate/
+|-- demo_services/
+|   |-- order_service/
+|   `-- payment_service/
+|-- deployment/
+|   |-- manifests/
+|   `-- nginx/
+|       `-- conf.d/
 
-I Dockerfile e i microservizi dimostrativi v1/v2 con Deployment Gate
-saranno introdotti durante lo sviluppo.
+I Dockerfile, i microservizi dimostrativi v1/v2 con Deployment Gate e le cartelle `shared`, `demo_services` e `deployment` saranno introdotti durante lo sviluppo.
 
 ====================================================================
 APPENDICE A — SE I FILE DEL SETUP NON SONO ANCORA SU GITHUB

@@ -314,6 +314,8 @@ Gli endpoint di consultazione forniscono al frontend le informazioni necessarie 
 | `/governance/policy` | CompatibilityPolicyResponse | APIGovernance, `getCompatibilityPolicy` |
 | `/governance/notaries` | NotaryConfigurationResponse | APIGovernance, `activeNotary`, `getStandbyNotaries` |
 
+Per `GET /apis` il campo `pendingProposalId` è derivato dalla proiezione locale delle proposte Pending, coerentemente con il checkpoint restituito. Per `GET /apis/{apiId}` il medesimo campo proviene direttamente da `getApi(apiId)` on-chain.
+
 Il Registry restituisce un insieme senza ordinamento stabile. Prima di paginare i Consumer correnti o lo snapshot, ordinare gli indirizzi in modo deterministico. Per lo storico delle proposte ordinare per proposalId decrescente; per le release per version decrescente; per le opposizioni per posizione di emissione del log crescente. Ordinare gli elenchi delle API per apiId. Queste convenzioni riguardano le viste REST, non alterano l'ordine degli insiemi on-chain. I confronti degli identificatori numerici devono essere numerici e non lessicografici.
 
 L'API non è considerata registrata sulla base della sola preparazione off-chain. L'eventuale indice delle release contiene la versione 1 e le release approvate, mai una candidata Pending o Rejected come nuova autorizzazione. Una proposta storicamente Rejected rimane tale anche se la stessa versione e lo stesso hash vengono approvati in un tentativo successivo.
@@ -358,8 +360,6 @@ La pubblicazione delle specifiche nel repository Git condiviso e la creazione de
 |---|---|---|
 | `/proposals/{proposalId}/publication` | PublicationResponse | Accesso proposta |
 | `/proposals/{proposalId}/notifications` | NotificationStatusResponse | Accesso proposta, visibilità filtrata secondo D-64 |
-
-Per `GET /apis` il campo `pendingProposalId` è derivato dalla proiezione locale delle proposte Pending, coerentemente con il checkpoint restituito. Per `GET /apis/{apiId}` il medesimo campo proviene direttamente da `getApi(apiId)` on-chain.
 
 Esempi di risposte HTTP 200:
 

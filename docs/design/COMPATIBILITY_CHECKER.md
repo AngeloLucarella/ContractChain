@@ -16,9 +16,9 @@ Il confronto è statico, nella direzione **Baseline → Candidate**, tra due spe
 | D-17 – Supported Non-Breaking Changes | NBC-01–NBC-12 richiedono la verifica delle precondizioni nel contesto effettivo. |
 | D-18 – Reference Resolution | Il resolver segue soltanto JSON Pointer interni, anche annidati, tenendo distinti i due documenti. |
 | D-19 – Conservative Handling of Unclassified Changes | Ogni differenza rilevante deve essere spiegata. Una differenza rilevata ma non classificabile è `UNKNOWN` e richiede la finestra temporale di opposizione. Un errore interrompe il workflow. |
-| D-20 – Compatibility Report Structure | Il report è un artefatto JSON immutabile, deterministico e versionato. Registra evidenze tecniche, identificatore della strategia, versione della politica, esito e `hasBreaking`. (D-66)|
+| D-20 – Compatibility Report Structure | Il report è un artefatto JSON immutabile, deterministico e versionato. Registra evidenze tecniche, identificatore della strategia, versione della politica, esito e `hasBreaking`. |
 | D-21 – Determination of hasBreaking | Il flag indica se almeno una modifica richiede revisione. È utilizzabile solo per un risultato conclusivo. |
-| D-22 – Strategy Interface & Internal Structure | Il livello applicativo seleziona la strategia dalla politica on-chain e la inietta nel Context. Il Context resta indipendente dalla blockchain e usa comparator, resolver, catalogo e modelli Pydantic nel backend a livelli. (D-66)|
+| D-22 – Strategy Interface & Internal Structure | Il livello applicativo seleziona la strategia dalla politica on-chain e la inietta nel Context. Il Context resta indipendente dalla blockchain e usa comparator, resolver, catalogo e modelli Pydantic nel backend a livelli. |
 | D-23 – Testing & Performance Benchmark | Test pytest per regole, strategie, selezione dalla politica on-chain ed errori di configurazione, con verifiche di integrazione. Benchmark del Checker e misure end-to-end secondo i requisiti approvati. |
 
 ## 3. Motivazioni

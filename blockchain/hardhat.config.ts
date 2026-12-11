@@ -28,6 +28,12 @@ export default defineConfig({
       type: "edr-simulated",
       chainType: "op",
     },
+    localhost: {
+      type: "http",
+      chainType: "11",
+      url: "http://127.0.0.1:8545",
+      chainId: 31337,
+    },
     sepolia: {
       type: "http",
       chainType: "l1",

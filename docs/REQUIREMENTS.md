@@ -40,7 +40,8 @@ Questa sezione presenta i principali quality attributes e non-functional require
     Supporto Architetturale:
     In caso di rigetto, Blue-Green Deployment con container distinti e Nginx conserva la release precedente in esecuzione e il suo routing. L'Embedded Deployment Gate blocca l'avvio non autorizzato della candidata; il silenzio-assenso permette la finalizzazione dalla scadenza anche senza partecipazione dei Consumer.
     Conflitti:
-    In caso di rigetto, Blue-Green Deployment con container distinti e Nginx conserva la release precedente in esecuzione e il suo routing. L'Embedded Deployment Gate blocca l'avvio non autorizzato della candidata; il silenzio-assenso permette la finalizzazione dalla scadenza anche senza partecipazione dei Consumer.
+    Efficienza delle risorse: la coesistenza di più release aumenta il consumo di risorse. Complessità operativa: la continuità del servizio richiede una corretta configurazione del reverse proxy e il coordinamento delle operazioni di rilascio. Il controllo Fail-Closed privilegia l'integrità rispetto alla disponibilità delle nuove release.
+
 6. Prestazioni ed efficienza delle risorse (Performance efficiency: Time behaviour, Resource utilisation)
     Motivazione:
     L’analisi dei contratti è probabilmente onerosa e l’esecuzione on-chain ha un costo; ciò verrà verificato attraverso uno o più benchmark 

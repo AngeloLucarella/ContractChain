@@ -141,7 +141,7 @@ I flag sono informazioni correnti, ricavate dai ruoli dei due contratti; non cos
 | apiName | ApiName | Sì |
 | file | UploadFile OpenAPI JSON/YAML | Sì |
 
-Richiedere `Idempotency-Key` secondo D-74. Verificare binding operativo, ruolo amministrativo, Provider e slug; calcolare `apiId` con `keccak256(abi.encode(provider, apiName))`, coerente con `computeApiId`. Verificare che l'API non esista già. Validare il documento secondo D-07–D-13, canonicalizzarlo, calcolare SHA-256 e conservare immutabilmente i byte canonici e i metadati della preparazione. Nessuna proposta ordinaria o attestazione EIP-712 per il bootstrap.
+Richiedere Idempotency-Key secondo D-74. Verificare binding operativo, ruolo amministrativo, Provider e slug; calcolare apiId con keccak256(abi.encode(provider, apiName)), coerente con computeApiId. Calcolare il fingerprint della richiesta e consultare il registro di idempotenza secondo D-89. Se esiste un risultato COMPLETED con la stessa chiave e lo stesso fingerprint, restituire il risultato originario dopo la verifica delle autorizzazioni correnti, anche se la baseline è stata nel frattempo registrata on-chain. Soltanto per una nuova operazione o un retry autorizzato di un tentativo fallito verificare che l'API non esista già. Validare il documento secondo D-07–D-13, canonicalizzarlo, calcolare SHA-256 e conservare immutabilmente i byte canonici e i metadati della preparazione. Nessuna proposta ordinaria o attestazione EIP-712 per il bootstrap.
 
 Risposta HTTP 201 `BaselinePreparationResponse` (esempio schematico: `H` e `A` nelle descrizioni successive indicano hash completi, non valori utilizzabili):
 

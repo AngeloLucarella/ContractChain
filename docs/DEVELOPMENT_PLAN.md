@@ -1,6 +1,6 @@
 # DEVELOPMENT PLAN
 
-The original development timeline is documented in the [Development Plan Gantt Diagram (diagrams/Development_Plan_Gantt.svg).
+The original development timeline is documented in the [Development Plan Gantt Diagram](diagrams/Development_Plan_Gantt.svg).
 
 The initial schedule was not fully followed because the Interface Design phase required additional refinement and architectural consolidation.
 

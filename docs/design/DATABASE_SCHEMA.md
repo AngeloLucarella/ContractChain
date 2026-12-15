@@ -267,6 +267,28 @@ end
 @enduml
 ```
 
+```mermaid
+sequenceDiagram
+    participant L as Event Listener
+    participant B as Blockchain RPC
+    participant DB as SQLite
+
+    L->>DB: Legge checkpoint
+    L->>B: Verifica ambiente, hash e recupera intervallo
+    B-->>L: Log, header e dati immutabili
+    L->>L: Decodifica, valida e ordina
+    L->>DB: BEGIN IMMEDIATE; ricontrollo checkpoint
+    L->>DB: INSERT log nuovi; applica proiezioni
+    L->>DB: Associa attestazioni; INSERT attività outbox
+    L->>DB: UPDATE checkpoint (ultimo blocco e hash)
+
+    alt Tutti gli effetti locali coerenti
+        L->>DB: COMMIT
+    else Errore
+        L->>DB: ROLLBACK
+    end
+```
+
 Il duplicato già registrato non riapplica effetti. Non usare `INSERT OR REPLACE`, che può cancellare e ricreare righe, né ignorare indiscriminatamente errori di integrità: distinguere la violazione della specifica chiave di deduplicazione da un conflitto semantico. Eventi nuovi, proiezioni, associazioni verificabili, attività Outbox e checkpoint sono salvati atomicamente. In caso di errore tornare al checkpoint precedente. Al riavvio verificare hash del checkpoint, altezza corrente e contesto; in caso di incongruenza sospendere Listener e Worker. Nessuna garanzia di finalità per una futura rete distribuita senza politica di conferme adeguata.
 
 ## 15. D-89 – REST Idempotency Persistence

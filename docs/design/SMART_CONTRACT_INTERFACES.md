@@ -55,21 +55,22 @@ I costruttori e le loro firme sono riportati nel catalogo (§17). Validare ammin
 
 Dopo il binding il Consortium Administrator predispone il manifest pubblico D-112 di [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md), ricavando dalla ricevuta di creazione di APIGovernance indirizzo, numero/hash del blocco e hash della transazione, insieme a chainId e deploymentId amministrativo. Il manifest e l'ABI pubblica vengono distribuiti ai Provider tramite il provisioning dell'ambiente; nessuna nuova interfaccia Solidity è necessaria.
 
-```plantuml
-@startuml
-actor Admin
-participant ConsumerDependencyRegistry as R
-participant APIGovernance as G
-Admin -> R : deploy(admin)
-Admin -> G : deploy(admin, R, durata, attiva, riserve)
-Admin -> R : bindGovernance(G)
-R -> G : getRegistryAddress()
-G --> R : R
-R --> Admin : GovernanceBound
-Admin -> R : getGovernanceAddress()
-Admin -> G : getRegistryAddress(), getCompatibilityPolicy()
-Admin -> G : activeNotary(), getStandbyNotaries()
-@enduml
+```mermaid
+sequenceDiagram
+    actor Admin
+    participant R as ConsumerDependencyRegistry
+    participant G as APIGovernance
+
+    Admin->>R: deploy(admin)
+    Admin->>G: deploy(admin, R, durata, attiva, riserve)
+    Admin->>R: bindGovernance(G)
+    R->>G: getRegistryAddress()
+    G-->>R: R
+    R-->>Admin: GovernanceBound
+    Admin->>R: getGovernanceAddress()
+    Admin->>G: getRegistryAddress(), getCompatibilityPolicy()
+    Admin->>G: activeNotary(), getStandbyNotaries()
+
 ```
 
 ## 6. Identità e registrazione
@@ -388,19 +389,29 @@ backend/
             └── event_handlers.py
 ```
 
-```plantuml
-@startuml
-component "Backend FastAPI" {
-  [Listener] --> [Dispatcher]
-  [Dispatcher] --> [Handlers]
-  [Notification Worker] --> [Consortium Git & Notifier]
-}
-database SQLite
-[Registry e Governance] --> [Listener] : log via web3.py
-[Handlers] --> SQLite : eventi, indici, outbox, checkpoint
-SQLite --> [Notification Worker] : attività
-[Consortium Git & Notifier] --> [GitHub e SMTP]
-@enduml
+```mermaid
+flowchart TD
+    subgraph Backend["Backend FastAPI"]
+        L["Listener"]
+        D["Dispatcher"]
+        H["Handlers"]
+        W["Notification Worker"]
+        N["Consortium Git & Notifier"]
+
+        L --> D
+        D --> H
+        W --> N
+    end
+
+    DB[("SQLite")]
+    G["Registry e Governance"]
+    E["GitHub e SMTP"]
+
+    G -->|log via web3.py| L
+    H -->|eventi, indici, outbox, checkpoint| DB
+    DB -->|attività| W
+    N --> E
+
 ```
 
 ## 21. Event Dispatcher ed Event Handlers
@@ -413,27 +424,30 @@ L’associazione viene conservata in SQLite in maniera idempotente. Qualora l’
 
 D-86 e D-87 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) definiscono le proiezioni e la tabella `proposal_attestations`. La correlazione opzionale usa FK composte che impongono lo stesso ambiente e digest per proposta e attestazione, oltre alle verifiche applicative dei dati attestati. L'assenza dell'associazione non impedisce l'indicizzazione di una proposta valida.
 
-```plantuml
-@startuml
-participant Governance
-participant Listener
-participant Dispatcher
-database SQLite
-participant Worker
-participant Notifier
-Governance -> Governance : ProposalCreated, ObjectionWindowOpened
-Listener -> Governance : get_logs(intervallo)
-Listener -> Dispatcher : log ordinati
-Dispatcher -> SQLite : proposta, pubblicazione, apertura, reminder e checkpoint (commit)
-Worker -> SQLite : recupera attività dovute
-Worker -> Governance : stato, deadline, getProposalConsumers(id)
-Worker -> Notifier : pubblicazione PR / avviso iniziale
-... soglia chain del reminder ...
-Worker -> Governance : stato, tempo, hasObjected(id, consumer)
-Worker -> Notifier : reminder se ancora eleggibile
-Notifier --> Worker : esito esterno
-Worker -> SQLite : registra esito
-@enduml
+```mermaid
+sequenceDiagram
+    participant Governance
+    participant Listener
+    participant Dispatcher
+    participant SQLite@{"type": "database"}
+    participant Worker
+    participant Notifier
+
+    Governance->>Governance: ProposalCreated, ObjectionWindowOpened
+    Listener->>Governance: get_logs(intervallo)
+    Listener->>Dispatcher: log ordinati
+    Dispatcher->>SQLite: proposta, pubblicazione, apertura, reminder e checkpoint (commit)
+    Worker->>SQLite: recupera attività dovute
+    Worker->>Governance: stato, deadline, getProposalConsumers(id)
+    Worker->>Notifier: pubblicazione PR / avviso iniziale
+
+    Note over Governance,Notifier: soglia chain del reminder
+
+    Worker->>Governance: stato, tempo, hasObjected(id, consumer)
+    Worker->>Notifier: reminder se ancora eleggibile
+    Notifier-->>Worker: esito esterno
+    Worker->>SQLite: registra esito
+
 ```
 
 ## 22. Checkpoint, ordinamento e idempotenza
@@ -446,20 +460,20 @@ L’idempotenza dell’elaborazione degli eventi blockchain è distinta dall’i
 
 D-88 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) formalizza `blockchain_events` ed `event_checkpoints`, con un checkpoint per ambiente dei due contratti. Log, header dei blocchi, dati immutabili e riferimenti dei receipt necessari al batch vengono acquisiti prima della transazione SQLite. Le proiezioni rispettano l'ordine dei log; `ApiRegistered` e `ReleaseAuthorized` della medesima transazione identificano la baseline iniziale, mentre `ReleaseAuthorized` per una versione successiva si correla al `ProposalFinalized` dello stesso receipt. La transazione locale registra log, proiezioni, associazioni e attività Outbox insieme al checkpoint, dopo averne ricontrollato il contesto e il valore iniziale.
 
-```plantuml
-@startuml
-start
-:Leggi checkpoint e verifica hash;
-:Recupera log e ordina;
-:BEGIN SQLite;
-:Inserisci eventi nuovi, aggiorna indici e attività;
-if (Tutto l’intervallo elaborato?) then (sì)
-  :Salva checkpoint e COMMIT;
-else (no)
-  :ROLLBACK e ripresa dal checkpoint precedente;
-endif
-stop
-@enduml
+```mermaid
+flowchart TD
+    Start((Start)) --> A["Leggi checkpoint e verifica hash"]
+    A --> B["Recupera log e ordina"]
+    B --> C["BEGIN SQLite"]
+    C --> D["Inserisci eventi nuovi, aggiorna indici e attività"]
+    D --> E{"Tutto l’intervallo elaborato?"}
+
+    E -->|sì| F["Salva checkpoint e COMMIT"]
+    E -->|no| G["ROLLBACK e ripresa dal checkpoint precedente"]
+
+    F --> Stop((Stop))
+    G --> Stop
+
 ```
 
 ## 23. Transactional Outbox, pubblicazioni e attività di notifica
@@ -476,20 +490,22 @@ Al riavvio controllare l’hash del checkpoint prima di proseguire. Con blocco 1
 
 Su Hardhat locale si assumono blocchi disponibili senza attese di conferme ulteriori. Hash discordante, checkpoint oltre la testa, contratti inattesi o reset impongono sospensione del Listener e degli invii riferiti allo storico dubbio. Riallineamento o inizializzazione del nuovo contesto sono controllati; chain ID e indirizzi possono coincidere dopo reset. Applicare D-39 anche alle chiavi e agli artefatti. Una rete distribuita richiederà regole specifiche di finalità. Il prototipo non esegue riconciliazione automatica generale delle riorganizzazioni.
 
-```plantuml
-@startuml
-participant Backend
-database SQLite
-participant RPC
-Backend -> SQLite : checkpoint 102, hash H
-Backend -> RPC : hash(102), head
-alt hash corretto e head = 105
- Backend -> RPC : get_logs(103..105)
- Backend -> SQLite : commit effetti e checkpoint 105
-else hash discordante o head < 102
- Backend -> Backend : sospendi elaborazione e avvisi
-end
-@enduml
+```mermaid
+sequenceDiagram
+    participant Backend
+    participant SQLite@{"type": "database"}
+    participant RPC
+
+    Backend->>SQLite: checkpoint 102, hash H
+    Backend->>RPC: hash(102), head
+
+    alt hash corretto e head = 105
+        Backend->>RPC: get_logs(103..105)
+        Backend->>SQLite: commit effetti e checkpoint 105
+    else hash discordante o head #60; 102
+        Backend->>Backend: sospendi elaborazione e avvisi
+    end
+
 ```
 
 ## 25. Scenari completi di interazione

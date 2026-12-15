@@ -58,33 +58,33 @@ backend/app/
 └── schemas/notification.py
 ```
 
-```plantuml
-@startuml
-left to right direction
-skinparam componentStyle rectangle
-component "APIGovernance + Registry" as Chain
-package "FastAPI backend" {
-  component "Listener / Dispatcher" as L
-  component "Application handlers" as H
-  database "SQLite" as DB
-  folder "Artefatti canonici" as FS
-  component "Notification Worker" as W
-  component "Git Publisher" as G
-  component "Notification Service" as N
-}
-cloud "GitHub / API-Specs" as GH
-component "SMTP / Mailpit" as SMTP
-L --> Chain : polling read-only
-L --> H : log ordinati
-H --> DB : log + proiezioni + task + checkpoint
-W --> DB : claim / esiti
-W --> Chain : stato / snapshot / hasObjected
-W --> G
-W --> N
-G --> FS : verifica SHA-256
-G --> GH : REST API
-N --> SMTP : email individuali
-@enduml
+```mermaid
+flowchart LR
+    Chain["APIGovernance + Registry"]
+
+    subgraph Backend["FastAPI backend"]
+        L["Listener / Dispatcher"]
+        H["Application handlers"]
+        DB[("SQLite")]
+        FS["Artefatti canonici"]
+        W["Notification Worker"]
+        G["Git Publisher"]
+        N["Notification Service"]
+    end
+
+    GH["GitHub / API-Specs"]
+    SMTP["SMTP / Mailpit"]
+
+    L -->|polling read-only| Chain
+    L -->|log ordinati| H
+    H -->|log + proiezioni + task + checkpoint| DB
+    W -->|claim / esiti| DB
+    W -->|stato / snapshot / hasObjected| Chain
+    W --> G
+    W --> N
+    G -->|verifica SHA-256| FS
+    G -->|REST API| GH
+    N -->|email individuali| SMTP
 ```
 
 ## 4. D-93 – Repository e controllo degli accessi
@@ -232,36 +232,40 @@ Serializzare tutte le scritture Git gestite da un unico worker. Per ciascuna API
 
 Prima del merge: verificare head/base/repository della PR, commit SHA, i tre file candidati, hash degli artefatti, diff limitato ai path previsti, baseline su main e assenza di conflitti. Usare `PUT .../merge` con `sha` dell'head verificata e merge method configurato `merge`. Il parametro sha protegge l'head, non blocca un cambiamento concorrente della base: l'ipotesi di unico writer ordinario è essenziale. Non usare force push o risoluzioni automatiche di conflitti. Rileggere PR e main dopo l'operazione; verificare la versione e hash sincronizzati e preservare il commit SHA risultante. Se il merge è già avvenuto, riconciliare il suo risultato; non ripeterlo. Se main ha già versioni superiori, verificare il file storico senza retrocedere. In caso di discordanza sospendere il flusso Git interessato e segnalare l'anomalia.
 
-```plantuml
-@startuml
-participant Provider as P
-participant "APIGovernance" as G
-participant "Listener" as L
-database SQLite as DB
-participant Worker as W
-participant GitHub as GH
-P -> G : createProposal(attestation, signature)
-G -> G : ammissione / eventi
-L -> G : get_logs
-L -> DB : commit log, proiezioni, task, checkpoint
-W -> DB : claim PUBLISH_PROPOSAL
-W -> G : verifica dati e contesto
-W -> GH : branch, commit, PR
-W -> DB : registra pubblicazione
-alt Objection Window
-  note over G: opposizioni e finalizzazione on-chain indipendenti
-end
-L -> G : recupero ProposalFinalized
-L -> DB : SYNC_FINALIZATION (anche nello stesso batch Fast-Track)
-W -> G : getProposal + autorizzazione
-alt Approved
-  W -> GH : verifica baseline / head; merge
-else Rejected
-  W -> GH : close PR senza merge
-end
-W -> GH : verifica esito remoto
-W -> DB : registra esito
-@enduml
+```mermaid
+sequenceDiagram
+    participant P as Provider
+    participant G as APIGovernance
+    participant L as Listener
+    participant DB@{"type": "database", "alias": "SQLite"}
+    participant W as Worker
+    participant GH as GitHub
+
+    P->>G: createProposal(attestation, signature)
+    G->>G: ammissione / eventi
+    L->>G: get_logs
+    L->>DB: commit log, proiezioni, task, checkpoint
+    W->>DB: claim PUBLISH_PROPOSAL
+    W->>G: verifica dati e contesto
+    W->>GH: branch, commit, PR
+    W->>DB: registra pubblicazione
+
+    alt Objection Window
+        Note over G: opposizioni e finalizzazione on-chain indipendenti
+    end
+
+    L->>G: recupero ProposalFinalized
+    L->>DB: SYNC_FINALIZATION (anche nello stesso batch Fast-Track)
+    W->>G: getProposal + autorizzazione
+
+    alt Approved
+        W->>GH: verifica baseline / head#59; merge
+    else Rejected
+        W->>GH: close PR senza merge
+    end
+
+    W->>GH: verifica esito remoto
+    W->>DB: registra esito
 ```
 
 GitHub non è un gate del rilascio. L'Embedded Deployment Gate consulta esclusivamente la tripla autorizzata on-chain. Il Provider può avviare una release autorizzata anche prima del merge GitHub; lo switch Nginx richiede la readiness e i controlli operativi definiti in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.md). Nessun errore Git revoca una release, prolunga la finestra o annulla una decisione. Un merge non avvia container o cambia routing.
@@ -333,22 +337,27 @@ Una sola istanza logica del Worker nel backend. Avvio dopo migrazioni e verifica
 
 Task type: PUBLISH_BASELINE, PUBLISH_PROPOSAL, OPENING_NOTIFICATION, REMINDER_NOTIFICATION, SYNC_FINALIZATION. Le prime e ultime task Git non scadono alla deadline; le due task di avviso sì. Stato PENDING, PROCESSING, RETRY_WAIT, COMPLETED, FAILED, CANCELLED. COMPLETED per Git significa postcondizione remota verificata, per task di apertura/reminder significa materializzazione completata. FAILED indica blocco non recuperato automaticamente o limite tentativi; recovery amministrativo esplicito. CANCELLED per avvisi obsoleti, non per una pubblicazione storica ancora necessaria.
 
-```plantuml
-@startuml
-[*] --> PENDING
-PENDING --> PROCESSING : claim / due
-RETRY_WAIT --> PROCESSING : retry due
-PROCESSING --> RETRY_WAIT : errore temporaneo o prerequisito assente
-PROCESSING --> COMPLETED : postcondizione verificata
-PROCESSING --> FAILED : errore permanente o limite
-PROCESSING --> RETRY_WAIT : recovery Git dopo crash
-PENDING --> CANCELLED : avviso obsoleto
-RETRY_WAIT --> CANCELLED : avviso obsoleto
-PROCESSING --> CANCELLED : avviso obsoleto
-FAILED --> PENDING : recovery amministrativo Git
-COMPLETED --> [*]
-CANCELLED --> [*]
-@enduml
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+
+    PENDING --> PROCESSING : claim / due
+    RETRY_WAIT --> PROCESSING : retry due
+
+    PROCESSING --> RETRY_WAIT : errore temporaneo o prerequisito assente
+    PROCESSING --> COMPLETED : postcondizione verificata
+    PROCESSING --> FAILED : errore permanente o limite
+    PROCESSING --> RETRY_WAIT : recovery Git dopo crash
+
+    PENDING --> CANCELLED : avviso obsoleto
+    RETRY_WAIT --> CANCELLED : avviso obsoleto
+    PROCESSING --> CANCELLED : avviso obsoleto
+
+    FAILED --> PENDING : recovery amministrativo Git
+
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+
 ```
 
 Acquisire task/riga individuale con breve `BEGIN IMMEDIATE`, selezionare solo contesto ACTIVE e stato eseguibile, aggiornare PROCESSING e commit prima di I/O. Incrementare attempt_count al momento di avviare un effettivo tentativo esterno (per task Git, un tentativo di workflow; per notifica, un tentativo SMTP). Un prerequisito non ancora soddisfatto o una verifica temporale non dovuta non consuma il budget; usare next_attempt_at per riprogrammare. Non mantenere lock durante RPC/GitHub/SMTP. Dopo I/O, nuova transazione per registrare risultato e stato; verificare che la task sia ancora quella acquisita e il contesto coerente. Non ammettere takeover di un worker ancora attivo; recovery PROCESSING solo dopo accertato arresto del precedente. Non introdurre lease distribuiti. Se un reset o una sospensione si manifesta durante una chiamata esterna, non è possibile annullarne l'effetto già avvenuto; sospendere ulteriori invii e riconciliare Git.
@@ -357,40 +366,46 @@ Acquisire task/riga individuale con breve `BEGIN IMMEDIATE`, selezionare solo co
 
 PUBLISH_BASELINE e le precedenti release Git sono prerequisiti per il branch della versione successiva. PUBLISH_PROPOSAL precede SYNC_FINALIZATION e l'invio delle opening. La materializzazione delle opening può avvenire mentre Git è in corso; il loro invio attende PR verificata. Reminder indipendente dalla PR e dall'esito della opening. I retry di una task non devono bloccare tutte le altre; se il prerequisito è FAILED, segnalare dipendenza bloccata e consentire recovery amministrativo, non consumare ciclicamente tentativi. Le notifiche non ancora inviate vengono annullate alla deadline o quando la proposta diventa terminale, incluse quelle con ultimo errore noto se ancora ritentabili. Un FAILED definitivo per SMTP conserva l'esito; una SENT non viene annullata retroattivamente.
 
-```plantuml
-@startuml
-participant Governance as G
-participant Listener as L
-database SQLite as DB
-participant Worker as W
-participant SMTP as S
-G -> G : ObjectionWindowOpened
-L -> G : recupero log
-L -> DB : BEGIN; apertura + reminder (soglia chain); checkpoint; COMMIT
-W -> G : snapshot / stato / tempo
-W -> DB : materializza opening
-W -> DB : claim opening con PR e contatto disponibili
-W -> S : invio iniziale
-W -> DB : esito
-... polling del tempo blockchain ...
-W -> G : stato / latest timestamp
-alt Pending, soglia raggiunta, prima della deadline
-  W -> G : getProposalConsumers + hasObjected
-  W -> DB : materializza reminder deduplicati
-  loop Per ogni reminder pronto
-    W -> G : ricontrolla stato / tempo / hasObjected
-    alt ancora eleggibile, senza opposizione
-      W -> DB : PROCESSING
-      W -> S : invio anche senza PR
-      W -> DB : esito
-    else non più utile
-      W -> DB : CANCELLED
+```mermaid
+sequenceDiagram
+    participant G as Governance
+    participant L as Listener
+    participant DB@{"type": "database", "alias": "SQLite"}
+    participant W as Worker
+    participant S as SMTP
+
+    G->>G: ObjectionWindowOpened
+    L->>G: recupero log
+    L->>DB: BEGIN#59; apertura + reminder (soglia chain)#59; checkpoint#59; COMMIT
+    W->>G: snapshot / stato / tempo
+    W->>DB: materializza opening
+    W->>DB: claim opening con PR e contatto disponibili
+    W->>S: invio iniziale
+    W->>DB: esito
+
+    Note over G,S: polling del tempo blockchain
+
+    W->>G: stato / latest timestamp
+
+    alt Pending, soglia raggiunta, prima della deadline
+        W->>G: getProposalConsumers + hasObjected
+        W->>DB: materializza reminder deduplicati
+
+        loop Per ogni reminder pronto
+            W->>G: ricontrolla stato / tempo / hasObjected
+
+            alt ancora eleggibile, senza opposizione
+                W->>DB: PROCESSING
+                W->>S: invio anche senza PR
+                W->>DB: esito
+            else non più utile
+                W->>DB: CANCELLED
+            end
+        end
+
+    else scaduta o terminale
+        W->>DB: CANCELLED per avvisi non più utili
     end
-  end
-else scaduta o terminale
-  W -> DB : CANCELLED per avvisi non più utili
-end
-@enduml
 ```
 
 ## 14. D-103 – Retry e fallimenti
@@ -424,21 +439,24 @@ L'unicità SQL garantisce una sola attività logica, non una transazione distrib
 
 **SMTP best effort.** Una perdita occasionale è accettabile per il prototipo. Se il server accetta il messaggio e l'esito è registrato, SENT. Se è certo che il tentativo non è stato accettato, applicare D-103. Se il worker si arresta con riga PROCESSING o il risultato è ambiguo, al riavvio classificare conservativamente FAILED con `SMTP_OUTCOME_UNKNOWN`, non reinviare automaticamente. Potrebbe essere stato consegnato oppure perso; non affermare che non è stato ricevuto. Un Message-ID stabile non costituisce deduplicazione SMTP. Il reminder è un nuovo avviso autonomo, non il retry della prima email, e può raggiungere il Consumer anche dopo una opening incerta. Nessuna garanzia exactly-once o almeno-una-volta di consegna; nessuna influenza sulla governance.
 
-```plantuml
-@startuml
-participant Worker as W
-database SQLite as DB
-participant GitHub as GH
-W -> DB : PROCESSING
-W -> GH : POST pull request
-GH --> W : PR #25
-note over W,DB : arresto prima della registrazione
-... riavvio controllato ...
-W -> GH : cerca PR per head/base, state=all
-GH --> W : PR #25
-W -> W : verifica commit, metadata e hash
-W -> DB : salva riferimenti, COMPLETED
-@enduml
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant DB@{"type": "database", "alias": "SQLite"}
+    participant GH as GitHub
+
+    W->>DB: PROCESSING
+    W->>GH: POST pull request
+    GH-->>W: PR #35;25
+
+    Note over W,DB: arresto prima della registrazione
+    Note over W,GH: riavvio controllato
+
+    W->>GH: cerca PR per head/base, state=all
+    GH-->>W: PR #35;25
+    W->>W: verifica commit, metadata e hash
+    W->>DB: salva riferimenti, COMPLETED
+
 ```
 
 ## 16. D-105 – Persistenza e mapping REST
@@ -481,27 +499,33 @@ Avanzamento ordinario PENDING → BRANCH_CREATED → COMMITTED → PR_OPEN → M
 | FAILED | Esito definitivo locale, anche ambiguo con codice SMTP_OUTCOME_UNKNOWN. |
 | CANCELLED | Avviso non più utile, con codice diagnostico. |
 
-```plantuml
-@startuml
-[*] --> PENDING
-PENDING --> WAITING_CONTACT : contatto assente
-PENDING --> WAITING_PUBLICATION : PR assente (opening)
-WAITING_CONTACT --> PENDING : contatto disponibile
-WAITING_PUBLICATION --> PENDING : PR disponibile
-PENDING --> PROCESSING : claim + verifiche
-RETRY_WAIT --> PROCESSING : retry consentito
-PROCESSING --> SENT : SMTP accettato
-PROCESSING --> RETRY_WAIT : rifiuto temporaneo certo
-PROCESSING --> FAILED : errore definitivo o incerto
-PENDING --> CANCELLED : non più utile
-WAITING_CONTACT --> CANCELLED : non più utile
-WAITING_PUBLICATION --> CANCELLED : non più utile
-RETRY_WAIT --> CANCELLED : non più utile
-PROCESSING --> CANCELLED : non più utile prima di invio
-SENT --> [*]
-FAILED --> [*]
-CANCELLED --> [*]
-@enduml
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+
+    PENDING --> WAITING_CONTACT : contatto assente
+    PENDING --> WAITING_PUBLICATION : PR assente (opening)
+
+    WAITING_CONTACT --> PENDING : contatto disponibile
+    WAITING_PUBLICATION --> PENDING : PR disponibile
+
+    PENDING --> PROCESSING : claim + verifiche
+    RETRY_WAIT --> PROCESSING : retry consentito
+
+    PROCESSING --> SENT : SMTP accettato
+    PROCESSING --> RETRY_WAIT : rifiuto temporaneo certo
+    PROCESSING --> FAILED : errore definitivo o incerto
+
+    PENDING --> CANCELLED : non più utile
+    WAITING_CONTACT --> CANCELLED : non più utile
+    WAITING_PUBLICATION --> CANCELLED : non più utile
+    RETRY_WAIT --> CANCELLED : non più utile
+    PROCESSING --> CANCELLED : non più utile prima di invio
+
+    SENT --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+
 ```
 
 Gli stati terminali SENT/FAILED/CANCELLED non sono stati di governance. Il motivo di fallimento o annullamento è un codice stabile (`SMTP_OUTCOME_UNKNOWN`, `WINDOW_CLOSED`, `ALREADY_OBJECTED`, ecc.). Il record PROCESSING recuperato dopo crash è FAILED/SMTP_OUTCOME_UNKNOWN. Non annullare una SENT. Conservare i record secondo D-91.

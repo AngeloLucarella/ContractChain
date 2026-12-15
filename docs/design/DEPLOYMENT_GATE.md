@@ -264,37 +264,39 @@ Disabilitare reload automatico e restart automatico dei container demo. I proces
 
 ### Diagramma di sequenza – Startup
 
-```plantuml
-@startuml
-participant Uvicorn as U
-participant "FastAPI app" as A
-participant "Embedded Gate" as G
-participant "Shared OpenAPI Library" as C
-participant "EVM RPC / APIGovernance" as B
-U -> A : startup / lifespan on
-A -> A : ready=false
-A -> G : verify(app)
-G -> A : app.openapi() (schema rigenerato)
-A --> G : runtime specification
-G -> C : validate, canonicalize, SHA-256
-C --> G : runtimeHash
-G -> B : verifica contesto, codice e manifest
-alt contesto valido
-  G -> B : isReleaseAuthorized(apiId, version, runtimeHash)
-  B --> G : bool
-else contesto non verificabile
-  B --> G : errore
-end
-alt true e nessun errore
-  G --> A : autorizzato
-  A -> A : ready=true
-  A --> U : startup complete
-else false, errore o timeout
-  G --> A : DeploymentGateError
-  A --> U : startup failed
-  U -> U : exit non zero
-end
-@enduml
+```mermaid
+sequenceDiagram
+    participant U as Uvicorn
+    participant A as FastAPI app
+    participant G as Embedded Gate
+    participant C as Shared OpenAPI Library
+    participant B as EVM RPC / APIGovernance
+
+    U->>A: startup / lifespan on
+    A->>A: ready=false
+    A->>G: verify(app)
+    G->>A: app.openapi() (schema rigenerato)
+    A-->>G: runtime specification
+    G->>C: validate, canonicalize, SHA-256
+    C-->>G: runtimeHash
+    G->>B: verifica contesto, codice e manifest
+
+    alt contesto valido
+        G->>B: isReleaseAuthorized(apiId, version, runtimeHash)
+        B-->>G: bool
+    else contesto non verificabile
+        B-->>G: errore
+    end
+
+    alt true e nessun errore
+        G-->>A: autorizzato
+        A->>A: ready=true
+        A-->>U: startup complete
+    else false, errore o timeout
+        G-->>A: DeploymentGateError
+        A-->>U: startup failed
+        U->>U: exit non zero
+    end
 ```
 
 ## 11. D-115 – Errori, timeout e Fail-Closed
@@ -340,33 +342,36 @@ Il nodo Hardhat deve essere già avviato, con contratto distribuito, binding eff
 
 ### Diagramma dei componenti runtime
 
-```plantuml
-@startuml
-skinparam componentStyle rectangle
-left to right direction
-package "Organization B" {
-  component "Order Service\nConsumer" as O
-}
-package "Organization A - Docker Compose" {
-  component "Nginx\nReverse Proxy" as N
-  node "payment-v1 container" {
-    component "FastAPI v1" as A1
-    component "Embedded Gate" as G1
-    A1 --> G1 : lifespan
-  }
-  node "payment-v2 container" {
-    component "FastAPI v2" as A2
-    component "Embedded Gate" as G2
-    A2 --> G2 : lifespan
-  }
-  O --> N : HTTP
-  N --> A1 : route attiva v1
-  N ..> A2 : solo dopo readiness\ne cutover autorizzato
-}
-component "Hardhat / APIGovernance" as B
-G1 --> B : eth_call
-G2 --> B : eth_call
-@enduml
+```mermaid
+flowchart LR
+    subgraph OrgB["Organization B"]
+        O["Order Service<br/>Consumer"]
+    end
+
+    subgraph OrgA["Organization A - Docker Compose"]
+        N["Nginx<br/>Reverse Proxy"]
+
+        subgraph Container1["payment-v1 container"]
+            A1["FastAPI v1"]
+            G1["Embedded Gate"]
+            A1 -->|lifespan| G1
+        end
+
+        subgraph Container2["payment-v2 container"]
+            A2["FastAPI v2"]
+            G2["Embedded Gate"]
+            A2 -->|lifespan| G2
+        end
+
+        N -->|route attiva v1| A1
+        N -.->|solo dopo readiness<br/>e cutover autorizzato| A2
+    end
+
+    B["Hardhat / APIGovernance"]
+
+    O -->|HTTP| N
+    G1 -->|eth_call| B
+    G2 -->|eth_call| B
 ```
 
 ### Frammento Compose illustrativo
@@ -445,36 +450,35 @@ Il comando `build` presuppone che il servizio finale includa `build:` o una conf
 
 Nessuna operazione di GitHub, email o backend è un prerequisito al Gate; la PR può essere ancora non sincronizzata pur essendo on-chain Approved. Per la demo è ammesso tentare l'avvio di una candidata Pending/Rejected proprio per dimostrare il blocco. Il normale workflow tenta il rilascio dopo l'approvazione, ma il controllo è comunque obbligatorio.
 
-```plantuml
-@startuml
-start
-:Blue attiva, Nginx su Blue;
-:Provider prepara immagine e configurazione Green;
-:Avvia soltanto il container Green;
-if (Gate autorizza?) then (sì)
-  :Completa startup e readiness;
-  if (Readiness e smoke test positivi?) then (sì)
-    if (Consumer compatibili o già migrati?) then (sì)
-      :Configura switch controllato;
-    else (no)
-      :Mantieni route precedente;
-      :Aggiungi route v2 esplicita;
-    endif
-    :Verifica e reload Nginx;
-    if (Routing verificato?) then (sì)
-      :Mantieni Blue per drain / rollback;
-    else (no)
-      :Ripristina configurazione precedente;
-    endif
-  else (no)
-    :Mantieni routing Blue;
-  endif
-else (no)
-  :Green termina con errore;
-  :Mantieni routing Blue;
-endif
-stop
-@enduml
+```mermaid
+flowchart TD
+    Start((Start)) --> A["Blue attiva, Nginx su Blue"]
+    A --> B["Provider prepara immagine e configurazione Green"]
+    B --> C["Avvia soltanto il container Green"]
+    C --> D{"Gate autorizza?"}
+
+    D -->|sì| E["Completa startup e readiness"]
+    D -->|no| F["Green termina con errore"]
+    F --> G["Mantieni routing Blue"]
+
+    E --> H{"Readiness e smoke test positivi?"}
+    H -->|sì| I{"Consumer compatibili o già migrati?"}
+    H -->|no| G
+
+    I -->|sì| J["Configura switch controllato"]
+    I -->|no| K["Mantieni route precedente"]
+    K --> L["Aggiungi route v2 esplicita"]
+
+    J --> M["Verifica e reload Nginx"]
+    L --> M
+
+    M --> N{"Routing verificato?"}
+    N -->|sì| O["Mantieni Blue per drain / rollback"]
+    N -->|no| P["Ripristina configurazione precedente"]
+
+    O --> Stop((Stop))
+    P --> Stop
+    G --> Stop
 ```
 
 ## 14. D-118 – Nginx, readiness e routing
@@ -566,36 +570,38 @@ Eseguire il secondo comando soltanto se il primo riesce. Il reload permette ai w
 
 Nginx risolve i nomi dei servizi Compose durante il caricamento della configurazione statica; una ricreazione di un container può modificarne l'IP. Non inserire upstream verso una candidata non avviata. Dopo ricreazione di un servizio attualmente referenziato, verificarne readiness e riapplicare/reload della configurazione in modo controllato per risolvere di nuovo il nome; non promettere failover automatico o DNS dinamico. La strategia demo non richiede moduli Nginx Plus.
 
-```plantuml
-@startuml
-participant Provider as P
-participant "Docker Compose" as D
-participant "Blue v1" as B
-participant "Green v2 (Embedded Gate)" as G
-participant "Nginx" as N
-participant "Order Service" as C
-C -> N : POST /payments
-N -> B : POST /payments
-P -> D : up --no-deps payment-v2
-D -> G : startup
-alt Gate fallisce
-  G --> D : exit non zero
-  C -> N : POST /payments
-  N -> B : POST /payments
-else Gate riesce
-  G --> P : readiness + smoke test
-  P -> N : nginx -t / reload dopo verifica
-  alt compatibile / migrazione completata
-    C -> N : POST /payments
-    N -> G : POST /payments
-  else breaking / migrazione non completata
-    C -> N : POST /payments
-    N -> B : POST /payments
-    C -> N : POST /v2/payments (client migrato)
-    N -> G : POST /payments
-  end
-end
-@enduml
+```mermaid
+sequenceDiagram
+    participant P as Provider
+    participant D as Docker Compose
+    participant B as Blue v1
+    participant G as Green v2 (Embedded Gate)
+    participant N as Nginx
+    participant C as Order Service
+
+    C->>N: POST /payments
+    N->>B: POST /payments
+    P->>D: up --no-deps payment-v2
+    D->>G: startup
+
+    alt Gate fallisce
+        G-->>D: exit non zero
+        C->>N: POST /payments
+        N->>B: POST /payments
+    else Gate riesce
+        G-->>P: readiness + smoke test
+        P->>N: nginx -t / reload dopo verifica
+
+        alt compatibile / migrazione completata
+            C->>N: POST /payments
+            N->>G: POST /payments
+        else breaking / migrazione non completata
+            C->>N: POST /payments
+            N->>B: POST /payments
+            C->>N: POST /v2/payments (client migrato)
+            N->>G: POST /payments
+        end
+    end
 ```
 
 ## 15. D-119 – Rollback e continuità

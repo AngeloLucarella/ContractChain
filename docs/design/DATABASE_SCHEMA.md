@@ -246,27 +246,6 @@ Prima di `BEGIN IMMEDIATE` recuperare i log, gli header dei blocchi per timestam
 
 Le letture RPC non avvengono sotto lock di scrittura. Verificare che il checkpoint di partenza e il contesto non siano cambiati quando si acquisisce la transazione locale; in caso contrario abbandonare il batch e recuperare nuovamente. Le letture correnti non possono ricostruire uno stato storico arbitrario; usare i log ordinati e dati immutabili, eventuali letture storiche se necessarie e supportate. Se mancano dati necessari alla proiezione, non avanzare. Il prototipo assume l'assenza di chain reorganization nel normale funzionamento Hardhat, secondo D-60.
 
-```plantuml
-@startuml
-participant "Event Listener" as L
-participant "Blockchain RPC" as B
-database SQLite as DB
-L -> DB : Legge checkpoint
-L -> B : Verifica ambiente, hash e recupera intervallo
-B --> L : Log, header e dati immutabili
-L -> L : Decodifica, valida e ordina
-L -> DB : BEGIN IMMEDIATE; ricontrollo checkpoint
-L -> DB : INSERT log nuovi; applica proiezioni
-L -> DB : Associa attestazioni; INSERT attività outbox
-L -> DB : UPDATE checkpoint (ultimo blocco e hash)
-alt Tutti gli effetti locali coerenti
-  L -> DB : COMMIT
-else Errore
-  L -> DB : ROLLBACK
-end
-@enduml
-```
-
 ```mermaid
 sequenceDiagram
     participant L as Event Listener

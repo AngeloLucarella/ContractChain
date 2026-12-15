@@ -137,7 +137,7 @@ L'indice SQLite può risultare temporaneamente arretrato rispetto alla blockchai
 Non sono stati eseguiti test applicativi durante questa fase documentale.
 
 ### Interface Design — SMART CONTRACT INTERFACES
-Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md), [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), [ATTESTATION.md](design/ATTESTATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md) e [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md). E' stato aggiornato [ContractChain_HLA.svg](diagrams/ContractChain_HLA.svg).
+Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md), [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), [ATTESTATION.md](design/ATTESTATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md) e [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md). E' stato aggiornato [ContractChain_HLA.svg](diagrams/high_level_architecture/ContractChain_HLA.svg).
 
 | Decisione | Regola |
 | --- | --- |

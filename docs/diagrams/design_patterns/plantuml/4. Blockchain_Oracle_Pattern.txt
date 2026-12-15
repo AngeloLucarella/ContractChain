@@ -78,15 +78,26 @@ alt Technical workflow successful
 
     Frontend -> Governance : createProposal(attestation, signature)
 
-    Governance -> Governance : Verify notary signature,\nprovider, nonce, expiration,\nbaseline and policy
+        Governance -> Governance : Verify notary signature,\nprovider, nonce, expiration,\nbaseline, policy and admission conditions
 
-    alt hasBreaking == false
-        Governance -> Governance : Register proposal\nFast-Track Approval
-    else hasBreaking == true
-        Governance -> Governance : Register proposal\nOpen Objection Window
+    alt Admission invalid
+        Governance -> Governance : Revert transaction\nNo proposal registered\nNonce not consumed
+
+        Governance --> Frontend : Execution reverted
+        Frontend --> Provider : Proposal not admitted
+
+    else Admission valid and hasBreaking == false
+        Governance -> Governance : Register proposal\nConsume nonce\nFast-Track Approval
+
+        Governance --> Frontend : Successful execution
+        Frontend --> Provider : Proposal approved
+
+    else Admission valid and hasBreaking == true
+        Governance -> Governance : Register proposal\nConsume nonce\nOpen Objection Window
+
+        Governance --> Frontend : Successful execution
+        Frontend --> Provider : Proposal pending
     end
-
-    Frontend --> Provider : Proposal submitted
 else Technical workflow failed
     App --> Frontend : Error response\nNo usable attestation
 end

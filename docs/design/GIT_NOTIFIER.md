@@ -403,6 +403,9 @@ sequenceDiagram
             end
         end
 
+    else Pending, soglia non ancora raggiunta
+        W->>W: attendi il prossimo ciclo di polling
+
     else scaduta o terminale
         W->>DB: CANCELLED per avvisi non più utili
     end

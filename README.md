@@ -20,7 +20,8 @@ The current repository contains the project specifications and the initial devel
 - [Architectural Patterns and Approaches](docs/PATTERNS.md)
 - [Technology Stack](docs/TECHNOLOGY_STACK.md)
 - [Interface Design](docs/design/)
-- [High-Level Architecture – PlantUML](docs/diagrams/ContractChain_HLA.puml)
+- [High-Level Architecture](docs/diagrams/high_level_architecture/ContractChain_HLA.pdf)
+- [Design Patterns Diagrams](docs/diagrams/design_patterns/)
 - [Project Progress](docs/PROGRESS.md)
 
 ## Development Environment

@@ -383,7 +383,7 @@ Il diagramma completo dello Schema ER è visionabile a [DATABASE_SCHEMA_ER.pdf](
 
 ## 19. Definizioni SQL complete — schema consolidato
 
-La specifica seguente include tutte le tabelle, PK, FK, vincoli UNIQUE, CHECK e indici aggiuntivi. Eseguire in una migrazione transazionale dopo la configurazione del §4. I campi UUID/timestamp e i vincoli semantici indicati nelle sezioni precedenti sono validati dai servizi; i CHECK JSON riguardano il formato generale, non la correttezza delle firme o del contenuto. Gli indici parziali esprimono le cardinalità operative. La versione 001 non viene riapplicata a un database già migrato.
+La specifica SQL allegata include tutte le tabelle, PK, FK, vincoli UNIQUE, CHECK e indici aggiuntivi. Eseguire in una migrazione transazionale dopo la configurazione del §4. I campi UUID/timestamp e i vincoli semantici indicati nelle sezioni precedenti sono validati dai servizi; i CHECK JSON riguardano il formato generale, non la correttezza delle firme o del contenuto. Gli indici parziali esprimono le cardinalità operative. La versione 001 non viene riapplicata a un database già migrato.
 
 Le tabelle complete SQL sono visionabili a [DATABASE_SCHEMA.sql](/docs/design/DATABASE_SCHEMA.sql).
 
@@ -452,7 +452,7 @@ Il DDL precedente alla revisione D-105 è stato eseguito mediante Python `sqlite
 
 **Verifica consolidata D-105 — SQLite 3.46.1: 34 controlli superati.** DDL completo eseguito nuovamente su database temporaneo file-backed, WAL e foreign key abilitate. Controlli mirati: bootstrap senza proposalId e unicità, tipi task/soglia chain, FK ambiente/API, pubblicazioni e hash, stati SMTP, due notifiche distinte, rollback task, numero tabelle e integrità. Fixture sintetiche. Non sono stati rieseguiti integralmente i 31 controlli storici.
 
-Non sono stati eseguiti test FastAPI, Hardhat, EIP-712, notifiche reali, prove concorrenti di più processi o benchmark end-to-end. Il diagramma ER è fornito come sorgente PlantUML, non renderizzato in questa sessione. Le proprietà che richiedono l'implementazione dei Repository e dei servizi non sono dimostrate dai test SQL. Il DDL è da installare e verificare nella futura implementazione, non è stato applicato al database di progetto.
+Non sono stati eseguiti test FastAPI, Hardhat, EIP-712, notifiche reali, prove concorrenti di più processi o benchmark end-to-end. Il diagramma ER è fornito come sorgente PlantUML, renderizzato in formati PDF e SVG. Le proprietà che richiedono l'implementazione dei Repository e dei servizi non sono dimostrate dai test SQL. Il DDL è da installare e verificare nella futura implementazione, non è stato applicato al database di progetto.
 
 ## 22. Limiti, assunzioni e decisioni rinviate
 

@@ -1,0 +1,127 @@
+@startuml
+
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam componentStyle rectangle
+skinparam componentBorderColor #475569
+skinparam componentBackgroundColor #FFFFFF
+skinparam componentFontColor #1E293B
+
+skinparam nodeBorderColor #475569
+skinparam nodeBackgroundColor #FFFFFF
+
+skinparam packageBorderColor #94A3B8
+skinparam packageFontColor #1E293B
+
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowThickness 1.5
+
+skinparam nodesep 40
+skinparam ranksep 55
+skinparam linetype polyline
+
+title CONTRACTCHAIN\nBLUE-GREEN DEPLOYMENT
+
+node "order-service\nDocker Container" as OrderContainer {
+    component "Order Service\n(API Consumer)" as Order
+}
+
+actor "API Provider" as Provider
+
+package "ORGANIZATION A - PROVIDER" {
+
+    node "nginx\nDocker Container" as Proxy {
+        component "Nginx\nReverse Proxy" as Nginx
+    }
+
+    component "Docker Compose" as Compose
+
+    node "payment-v1\nBLUE ENVIRONMENT" as Blue #DBEAFE {
+
+        component "FastAPI v1" as AppV1
+
+        component "Embedded\nDeployment Gate" as GateV1
+
+        AppV1 -down-> GateV1 : lifespan
+    }
+
+    node "payment-v2\nGREEN ENVIRONMENT" as Green #DCFCE7 {
+
+        component "FastAPI v2" as AppV2
+
+        component "Embedded\nDeployment Gate" as GateV2
+
+        AppV2 -down-> GateV2 : lifespan
+    }
+}
+
+node "Hardhat\nBlockchain Environment" as Blockchain #F0FDF4 {
+
+    component "APIGovernance" as Governance
+
+}
+
+' Consumer traffic
+
+Order -down-> Nginx : HTTP
+
+Nginx -[#2563EB]-> AppV1 : Active route
+
+Nginx -[#16A34A,dashed]-> AppV2 : Conditional route
+
+' Manual deployment management
+
+Provider .down.> Compose : start Green
+
+Provider ..> Nginx : manual switch / rollback
+
+Compose .down.> Green : isolated startup
+
+' Startup authorization
+
+GateV1 -down-> Governance : Read-only RPC
+
+GateV2 -down-> Governance : Read-only RPC
+
+' Layout constraints
+
+OrderContainer -[hidden]right-> Provider
+
+Proxy -[hidden]right-> Compose
+
+Blue -[hidden]right-> Green
+
+legend bottom
+
+    |= Scenario |= Blue v1 |= Green v2 |
+    | Initial deployment | /payments | No traffic |
+    | Failed startup | /payments | No traffic |
+    | Compatible switch | /v1/payments | /payments |
+    | Breaking coexistence | /payments | /v2/payments |
+    | Default rollback | /payments | Configured routes |
+
+    Green receives traffic only after successful
+    authorization, readiness and smoke tests.
+
+    Routing changes require compatible or migrated consumers.
+
+    Blue remains available for rollback.
+    No automatic switching or failover.
+    On-chain governance remains unchanged.
+
+endlegend
+
+@enduml

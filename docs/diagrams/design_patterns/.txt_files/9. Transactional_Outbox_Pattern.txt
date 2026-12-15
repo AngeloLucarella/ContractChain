@@ -1,0 +1,124 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam sequenceArrowThickness 1.5
+skinparam sequenceParticipantBorderColor #475569
+skinparam sequenceParticipantBackgroundColor #FFFFFF
+skinparam sequenceParticipantFontColor #1E293B
+skinparam sequenceLifeLineBorderColor #64748B
+skinparam sequenceArrowColor #475569
+skinparam sequenceArrowFontColor #334155
+
+skinparam sequenceGroupBorderColor #475569
+skinparam sequenceGroupHeaderFontColor #1E293B
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam responseMessageBelowArrow true
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam BoxPadding 10
+
+hide footbox
+
+title CONTRACTCHAIN\nTRANSACTIONAL OUTBOX PATTERN
+
+box "OFF-CHAIN BACKEND" #F1F5F9
+    participant "Event Listener\n& Handlers" as Producer
+    database "SQLite\n(Outbox Storage)" as DB
+    participant "Notification\nWorker" as Worker
+    participant "Git\nPublisher" as Publisher
+    participant "Notification\nService" as Notifier
+end box
+
+box "EXTERNAL SYSTEMS" #FFF7ED
+    participant GitHub
+    participant "SMTP\nServer" as SMTP
+end box
+
+== Phase 1 - Transactional Task Registration ==
+
+Producer -> DB : BEGIN IMMEDIATE
+
+Producer -> DB : Persist events and projections\nInsert Outbox tasks\nUpdate checkpoint
+
+alt Local operations successful
+    Producer -> DB : COMMIT
+else Local processing failure
+    Producer -> DB : ROLLBACK
+end
+
+note over Producer, DB
+    Events, projections, Outbox tasks
+    and checkpoint are persisted atomically.
+end note
+
+== Phase 2 - Asynchronous Task Processing ==
+
+Worker -> DB : Retrieve due work
+
+DB --> Worker : Pending tasks and notifications
+
+Worker -> Worker : Verify on-chain state,\nchain time and prerequisites
+
+note over DB, Worker
+    Obsolete notifications are cancelled.
+    Unmet prerequisites postpone execution.
+end note
+
+Worker -> DB : Atomic claim: PROCESSING\nCommit before external I/O
+
+alt Git publication task
+
+    Worker -> Publisher : Execute Git workflow
+
+    Publisher -> GitHub : Reconcile remote state\nExecute required operations\nVerify postconditions
+
+    GitHub --> Publisher : Remote outcome
+
+    Publisher --> Worker : Verified result or error
+
+    Worker -> DB : Persist Git result\nand task status
+
+else Notification materialization task
+
+    Worker -> DB : Create individual notifications\nComplete Outbox task atomically
+
+else Individual notification ready
+
+    Worker -> Notifier : Prepare and send email
+
+    Notifier -> SMTP : Send notification
+
+    SMTP --> Notifier : Acceptance or error
+
+    Notifier --> Worker : SMTP result
+
+    Worker -> DB : Persist notification status
+
+end
+
+note over DB, Worker
+    Temporary failures: limited retry and backoff.
+    No write transaction during external I/O.
+end note
+
+note over Publisher, SMTP
+    Git uncertain outcome: reconcile remote state.
+    SMTP uncertain outcome: FAILED,
+    SMTP_OUTCOME_UNKNOWN, no automatic resend.
+    Same policy applies after crash recovery.
+end note
+@enduml

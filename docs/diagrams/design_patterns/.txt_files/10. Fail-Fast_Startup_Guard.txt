@@ -1,0 +1,114 @@
+@startuml
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam sequenceArrowThickness 1.5
+skinparam sequenceParticipantBorderColor #475569
+skinparam sequenceParticipantBackgroundColor #FFFFFF
+skinparam sequenceParticipantFontColor #1E293B
+skinparam sequenceLifeLineBorderColor #64748B
+skinparam sequenceArrowColor #475569
+skinparam sequenceArrowFontColor #334155
+
+skinparam sequenceGroupBorderColor #475569
+skinparam sequenceGroupHeaderFontColor #1E293B
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam responseMessageBelowArrow true
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam BoxPadding 10
+
+hide footbox
+
+title CONTRACTCHAIN\nFAIL-FAST / STARTUP GUARD
+
+box "PROVIDER MICROSERVICE" #F1F5F9
+    participant Uvicorn
+    participant "FastAPI\nApplication" as App
+    participant "Embedded\nDeployment Gate" as Gate
+    participant "Shared OpenAPI\nLibrary" as Library
+    participant "Blockchain\nAdapter" as Adapter
+end box
+
+box "BLOCKCHAIN" #F0FDF4
+    participant "EVM RPC /\nAPIGovernance" as Governance
+end box
+
+== Application Startup ==
+
+Uvicorn -> App : Start lifespan
+App -> App : ready = false
+App -> Gate : verify(app)
+
+== Release Verification ==
+
+note over Gate, Adapter
+    Stop verification at the first error or timeout.
+    Execute each subsequent check only if valid.
+end note
+
+Gate -> Gate : Validate configuration\nDerive apiId
+
+Gate -> App : Clear schema cache\nGenerate app.openapi()
+App --> Gate : Runtime OpenAPI specification
+
+Gate -> Library : Validate, canonicalize\nand compute SHA-256
+Library --> Gate : runtimeHash
+
+Gate -> Adapter : Verify context and release
+
+Adapter -> Governance : Verify deployment context
+Governance --> Adapter : Context data
+
+Adapter -> Governance : isReleaseAuthorized\n(apiId, version, runtimeHash)
+Governance --> Adapter : Boolean result
+
+Adapter -> Governance : Recheck observed block hash
+Governance --> Adapter : Block hash
+
+Adapter --> Gate : Verified result or error
+
+== Startup Decision ==
+
+alt All checks passed, authorized and within timeout #F0FDF4
+
+    Gate --> App : Release authorized
+    App -> App : Complete initialization\nready = true
+    App --> Uvicorn : Startup complete
+    Uvicorn -> Uvicorn : Serve requests
+
+else Authorization denied, error or timeout #FEF2F2
+
+    Gate --> App : DeploymentGateError
+    App -> App : Cleanup\nready = false
+    App --> Uvicorn : Startup failed
+    Uvicorn -> Uvicorn : Exit code != 0
+
+end
+
+note over Gate, Adapter
+    RPC timeout: 5 s
+    Verification budget: 20 s
+    No automatic retries, cached authorization or bypass.
+end note
+
+note over App, Gate
+    Verification at every startup.
+    No periodic runtime checks.
+end note
+
+@enduml

@@ -1,5 +1,5 @@
 @startuml
-title ContractChain — Database ER Schema
+
 left to right direction
 skinparam linetype ortho
 skinparam shadowing false
@@ -25,6 +25,9 @@ skinparam ArrowFontColor #334155
 skinparam nodesep 80
 skinparam ranksep 100
 hide circle
+
+title CONTRACTCHAIN — DATABASE ER SCHEMA
+
 package "Configurazione" {
  entity "schema_migrations" as MIG {
   * version : INTEGER <<PK>>
@@ -218,19 +221,19 @@ AN ||--o| ATT : 1:0..1
 API ||--o{ CD
 API ||--o{ PROP
 API ||--o{ REL
-PROP o|--o| REL : approva
+PROP |o--o| REL : approva
 PROP ||--o{ OBJ
 PROP ||--o| LINK
 ATT ||--o| LINK
-PREP o|--o| IDEM
-AN o|--o| IDEM
-ATT o|--o| IDEM
+PREP |o--o| IDEM
+AN |o--o| IDEM
+ATT |o--o| IDEM
 EVT ||--o{ TASK
 API ||--o{ TASK
 API ||--o{ GIT
-PROP o|--o{ TASK
-PROP o|--o| GIT
-AN o|--o{ GIT
+PROP |o--o{ TASK
+PROP |o--o| GIT
+AN |o--o{ GIT
 PROP ||--o{ NOTIF
 DEP ||--o| CP
 DEP ||--o{ ART

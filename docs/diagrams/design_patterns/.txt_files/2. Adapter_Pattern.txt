@@ -1,0 +1,85 @@
+@startuml
+
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor white
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #475569
+skinparam classBackgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam ArrowThickness 1.5
+
+skinparam nodesep 60
+skinparam ranksep 60
+
+title CONTRACTCHAIN - ADAPTER PATTERN
+
+class "Application Layer" as Client <<Client>>
+
+interface "Blockchain Access Interface" as Target <<Target>>
+
+class "Blockchain Adapter" as Adapter <<Adapter>>
+
+class "web3.py" as Web3 <<Adaptee>>
+
+class APIGovernance <<Smart Contract>> {
+    + getCompatibilityPolicy()
+    + getBaseline(apiId)
+    + getProposal(proposalId)
+}
+
+class ConsumerDependencyRegistry <<Smart Contract>> {
+    + getConsumers(apiId)
+    + isConsumer(apiId, consumer)
+}
+
+Client --> Target : requests blockchain data
+
+Target <|.. Adapter
+
+Adapter --> Web3 : adapts requests and results
+
+Web3 ..> APIGovernance : read-only contract calls
+Web3 ..> ConsumerDependencyRegistry : read-only contract calls
+
+note right of Target
+    Application-oriented access to:
+    - Compatibility policy
+    - Current baseline
+    - Governance proposals
+    - Consumer dependencies
+end note
+
+note right of Adapter
+    Adapts application requests to
+    web3.py operations and returns
+    application-oriented results.
+
+    Handles:
+    - contract access orchestration
+    - result adaptation
+    - RPC error propagation
+end note
+
+note right of Web3
+    Communication through
+    HTTP JSON-RPC
+end note
+
+note bottom of APIGovernance
+    Authoritative governance state
+end note
+
+note bottom of ConsumerDependencyRegistry
+    Current consumer dependencies
+end note
+
+@enduml

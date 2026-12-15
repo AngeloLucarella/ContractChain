@@ -1,0 +1,151 @@
+@startuml
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam sequenceArrowThickness 1.5
+skinparam sequenceParticipantBorderColor #475569
+skinparam sequenceParticipantBackgroundColor #FFFFFF
+skinparam sequenceParticipantFontColor #1E293B
+skinparam sequenceLifeLineBorderColor #64748B
+skinparam sequenceArrowColor #475569
+skinparam sequenceArrowFontColor #334155
+
+skinparam sequenceGroupBorderColor #475569
+skinparam sequenceGroupHeaderFontColor #1E293B
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam responseMessageBelowArrow true
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam BoxPadding 10
+
+hide footbox
+
+title CONTRACTCHAIN\nNON-CUSTODIAL CLIENT-SIDE SIGNING
+
+actor "Organization" as Organization
+
+box "CLIENT ENVIRONMENT" #F1F5F9
+    participant "React Frontend\n(wagmi / viem)" as Frontend
+    participant "Ethereum Wallet\n(MetaMask)" as Wallet
+end box
+
+box "OFF-CHAIN BACKEND" #FFF7ED
+    participant "ContractChain\nREST API" as Backend
+    participant "Notary Engine" as Notary
+end box
+
+box "BLOCKCHAIN" #F0FDF4
+    participant "Ethereum\nNode / EVM" as EVM
+    participant APIGovernance as Governance
+end box
+
+== REST Authentication ==
+
+Organization -> Frontend : Provide API Key
+
+Frontend -> Backend : GET /api/v1/auth/me\nBearer API Key
+
+Backend -> Backend : Validate active credential\nResolve Ethereum address
+
+Backend --> Frontend : REST identity or error
+
+Frontend -> Wallet : Connect and read account
+
+Wallet --> Frontend : Wallet address
+
+Frontend -> Frontend : Compare identities
+
+break Authentication failed or identity mismatch
+    Frontend --> Organization : Disable identity-bound actions
+end
+
+note over Frontend, Backend
+    Address comparison is a UX check,
+    not cryptographic proof of wallet ownership.
+end note
+
+== Proposal Preparation ==
+
+Organization -> Frontend : Submit candidate specification
+
+Frontend -> Backend : Authenticated analysis request
+
+Backend -> Backend : Execute compatibility analysis
+
+Backend -> Notary : Request technical attestation
+
+Notary -> Notary : Sign EIP-712 attestation
+
+Notary --> Backend : Attestation and signature
+
+Backend -> Backend : Persist analysis and attestation
+
+Backend --> Frontend : Attestation, domain and signature
+
+note over Backend, Notary
+    Attestation delivered only after
+    successful analysis, signing and persistence.
+end note
+
+== Non-Custodial Transaction Signing ==
+
+Frontend -> Wallet : Request createProposal\n(attestation, signature)
+
+Wallet -> Organization : Request confirmation
+
+break Organization rejects transaction
+    Wallet --> Frontend : Operation cancelled
+end
+
+Organization --> Wallet : Confirm transaction
+
+Wallet -> Wallet : Sign Ethereum transaction
+
+note over Wallet
+    Organization private key
+    remains inside the wallet.
+end note
+
+Wallet -> EVM : Broadcast signed transaction
+
+EVM -> EVM : Validate transaction\nDetermine sender
+
+EVM --> Wallet : Transaction hash
+
+Wallet --> Frontend : Transaction hash
+
+== On-Chain Execution ==
+
+EVM -> Governance : Execute createProposal\nwith msg.sender
+
+Governance -> Governance : Verify Provider identity,\nnotary signature and admission
+
+Governance --> EVM : Successful execution or revert
+
+Frontend -> EVM : Retrieve transaction receipt
+
+EVM --> Frontend : Transaction status and logs
+
+Frontend --> Organization : Display outcome
+
+note over Notary, Governance
+    Notary signature: authenticates technical data.
+    Wallet signature: authenticates transaction sender.
+    Contract checks determine authorization.
+end note
+
+@enduml

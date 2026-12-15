@@ -1,0 +1,88 @@
+@startuml
+
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #475569
+skinparam classBackgroundColor #FFFFFF
+skinparam classFontColor #1E293B
+skinparam classAttributeFontColor #1E293B
+skinparam classStereotypeFontColor #475569
+
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowThickness 1.5
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam nodesep 45
+skinparam ranksep 45
+
+hide circle
+hide empty members
+
+title CONTRACTCHAIN - STRATEGY PATTERN
+
+class "Application Layer" as Client <<Client>>
+
+class CompatibilityChecker <<Context>> {
+    - strategy : CompatibilityStrategy
+}
+
+abstract class CompatibilityStrategy <<Abstract Strategy>>
+
+class BackwardCompatibilityStrategy <<Concrete Strategy>>
+
+class StrictCompatibilityStrategy <<Concrete Strategy>>
+
+Client ..> CompatibilityChecker : injects strategy
+
+Client ..> CompatibilityStrategy : selects authorized strategy
+
+CompatibilityChecker --> CompatibilityStrategy : delegates evaluation
+
+CompatibilityStrategy <|-- BackwardCompatibilityStrategy
+
+CompatibilityStrategy <|-- StrictCompatibilityStrategy
+
+note right of Client
+    Authorized on-chain policy:
+    - strategyId
+    - policyVersion
+end note
+
+note left of CompatibilityChecker
+    Shared comparison support:
+    - Structural Comparator
+    - Reference Resolver
+    - Compatibility Rules
+end note
+
+note bottom of BackwardCompatibilityStrategy
+    Review required for:
+    - BREAKING
+    - UNKNOWN
+end note
+
+note bottom of StrictCompatibilityStrategy
+    Review required for:
+    - Structural NON_BREAKING
+    - BREAKING
+    - UNKNOWN
+end note
+
+@enduml

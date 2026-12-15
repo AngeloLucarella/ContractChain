@@ -1,0 +1,103 @@
+@startuml
+
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam componentStyle rectangle
+skinparam componentBorderColor #475569
+skinparam componentBackgroundColor #FFFFFF
+skinparam componentFontColor #1E293B
+
+skinparam databaseBackgroundColor #F1F5F9
+skinparam databaseBorderColor #475569
+skinparam databaseFontColor #1E293B
+
+skinparam ArrowColor #475569
+skinparam ArrowThickness 1.5
+
+skinparam nodesep 40
+skinparam ranksep 65
+skinparam linetype polyline
+
+title CONTRACTCHAIN\nOFF-CHAIN STORAGE & HASH ANCHORING
+
+component "API Provider\nFrontend / Wallet\n\nREST analysis request\nSigned proposal transaction" as Frontend #FFFFFF
+
+component "Application Layer\n\nAnalysis coordination\nReport canonicalization and hashing\nArtifact persistence" as App #F1F5F9
+
+component "Shared OpenAPI Library\n\nValidation\nCanonicalization\nSHA-256" as Shared #FFF7ED
+
+component "Embedded Deployment Gate\n\nRuntime hash verification\nisReleaseAuthorized\n(apiId, version, runtimeHash)" as Gate #FFFFFF
+
+component "APIGovernance\n\nbaselineHash\nopenApiHash\nreportHash\nAuthorized releases" as Governance #DCFCE7
+
+component "Notary Engine\n\nSigned EIP-712\nattestation" as Notary #F1F5F9
+
+database "SQLite\n\nArtifact metadata\nAnalysis references\nAttestation references" as DB #F1F5F9
+
+folder "Filesystem\n\nImmutable canonical OpenAPI\nImmutable canonical Reports\n\nContent-addressed by:\nDeployment + Type + SHA-256" as FS #F1F5F9
+
+component "Git Publisher\n\nIntegrity verification\nSpecification publication" as Publisher #F1F5F9
+
+component "Consortium Git Repository\n\nReadable OpenAPI JSON" as Git #FFFFFF
+
+' Main workflow
+
+Frontend -down-> App
+
+Frontend -down-> Governance
+
+App -[dashed]right-> Shared
+
+App -down-> Notary
+
+App -down-> DB
+
+App -down-> FS
+
+' Deployment verification
+
+Gate -[dashed]left-> Shared
+
+Gate -[dashed]right-> Governance
+
+' Git publication
+
+Publisher -[dashed]up-> FS
+
+Publisher -[dashed]up-> Shared
+
+Publisher -[dashed]up-> Governance
+
+Publisher -down-> Git
+
+' Layout constraints
+
+DB -[hidden]right-> Notary
+
+Notary -[hidden]right-> FS
+
+FS -[hidden]down-> Publisher
+
+legend bottom
+    |<#F1F5F9>   | Off-chain backend |
+    |<#DCFCE7>   | On-chain governance |
+    |<#FFF7ED>   | Shared library |
+    |<#FFFFFF>   | Client, collaboration and deployment |
+
+    Solid arrows: operational interactions
+    Dashed arrows: component dependencies
+endlegend
+
+@enduml

@@ -65,7 +65,7 @@ package "OFF-CHAIN ANALYZER & NOTARY SERVICE (FastAPI)" as BackendCluster {
     component "Oracle / Notary Engine\n(SHA-256 & Notary Key)" as OracleEngine
     component "Blockchain Event Listener\nweb3.py · dispatcher / handlers" as Listener
     component "Consortium Git & Notifier\nNotification Worker" as GitNotifier
-    component "REST API\n(API Key Authentication)" as RestAPI
+
 
     ContractMgr -right-> CompChecker : Compare v1 / v2
     CompChecker -right-> OracleEngine : Compatibility Report
@@ -154,11 +154,9 @@ BackendCluster -[hidden]down-> OffChainStorage
 ExternalServices -[hidden]down-> BlockchainCluster
 BlockchainCluster -[hidden]down-> RuntimeOrgA
 
-WebClientA -[#0284C7]down-> RestAPI : upload / analysis
-RestAPI -[#0284C7]up-> WebClientA : analysis + attestation
-WebClientB -[#0284C7]down-> RestAPI : governance queries / report
-
-RestAPI --> ContractMgr : Application Workflow
+WebClientA -[#0284C7]down-> ContractMgr : upload v2 (REST)
+OracleEngine -[#0284C7]up-> WebClientA : signed attestation
+WebClientB -[#0284C7]down-> ContractMgr : read report
 
 WebClientA -[#7C3AED]down-> GovernanceSC : createProposal(attestation, signature)
 WebClientB -[#7C3AED]down-> GovernanceSC : submitObjection(proposalId)\nfinalizeProposal(proposalId) [permissionless]

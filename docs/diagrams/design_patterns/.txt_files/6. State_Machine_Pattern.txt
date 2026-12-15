@@ -1,0 +1,120 @@
+@startuml
+
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam stateBorderColor #475569
+skinparam stateBackgroundColor #FFFFFF
+skinparam stateFontColor #1E293B
+skinparam stateFontStyle bold
+
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowThickness 1.5
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam linetype polyline
+
+title CONTRACTCHAIN - STATE MACHINE PATTERN
+
+state Admission <<choice>>
+
+state "Pending" as Pending #FEF3C7
+
+state "Approved" as Approved #DCFCE7
+
+state "Rejected" as Rejected #FEE2E2
+
+state Decision <<choice>>
+
+[*] --> Admission
+
+note right of Admission
+    Successful createProposal admission.
+
+    Invalid requests revert without
+    registering a proposal.
+end note
+
+Admission -down-> Pending : [hasBreaking]\n/ initialize objection window
+
+Admission -left-> Approved : [!hasBreaking]\n/ Fast-Track Approval
+
+Pending : submitObjection(proposalId)
+Pending : [valid objection before deadline]
+Pending : / record objection and increment count
+
+Pending -down-> Decision : finalizeProposal(proposalId)\n[valid finalization]
+
+Decision -left-> Approved : [N == 0 || O < threshold]
+
+Decision -down-> Rejected : [N > 0 && O >= threshold]
+
+note left of Approved
+    Terminal and irreversible.
+
+    Effects of approval:
+    - Authorize candidate release
+    - Update current baseline
+
+    Previous authorizations
+    remain valid.
+end note
+
+note right of Pending
+    Fixed at admission:
+    - Consumer snapshot
+    - Objection threshold
+    - Deadline
+
+    One Pending proposal per API.
+end note
+
+note right of Rejected
+    Terminal and irreversible.
+
+    No new release authorization.
+
+    Baseline and previous
+    authorizations are preserved.
+end note
+
+legend bottom
+    N = eligibleConsumerCount
+    O = objectionCount
+
+    threshold = floor(N / 2) + 1, for N > 0
+    threshold = 0, for N = 0
+
+    Admission registers the proposal and consumes the nonce.
+
+    Valid objection:
+    Eligible consumer, no previous objection,
+    block.timestamp < deadline.
+
+    Valid finalization:
+    block.timestamp >= deadline,
+    coherent Pending slot and baseline.
+
+    Finalization is permissionless and releases the Pending slot.
+    Reaching the threshold or deadline does not change the state.
+    Invalid operations revert.
+endlegend
+
+@enduml

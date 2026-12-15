@@ -1,0 +1,131 @@
+@startuml
+allowmixing
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #475569
+skinparam classBackgroundColor #FFFFFF
+skinparam classFontColor #1E293B
+skinparam classAttributeFontColor #1E293B
+skinparam classStereotypeFontColor #475569
+
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowThickness 1.5
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam linetype polyline
+
+hide circle
+hide empty members
+
+title CONTRACTCHAIN\nON-CHAIN REGISTRY PATTERN
+
+actor "Consortium Administrator" as Admin
+
+class "ConsumerDependencyRegistry" as Registry <<Registry>> #EFF6FF {
+    - consumersByApi : mapping(bytes32 => AddressSet)
+    --
+    + bindGovernance(governanceAddress : address)
+    + registerConsumer(apiId : bytes32, consumer : address)
+    + removeConsumer(apiId : bytes32, consumer : address)
+    + isConsumer(apiId : bytes32, consumer : address) : bool
+    + getConsumerCount(apiId : bytes32) : uint256
+}
+
+interface "IAPIGovernance" as IG <<Governance Interface>> {
+    + getRegistryAddress() : address
+    + apiExists(apiId : bytes32) : bool
+    + getApiProvider(apiId : bytes32) : address
+}
+
+interface "IConsumerDependencyRegistry" as IR <<Registry Interface>> {
+    + getGovernanceAddress() : address
+    + getConsumers(apiId : bytes32) : address[]
+}
+
+class "APIGovernance" as Governance <<Registry Client>> #F0FDF4 {
+    - apis : mapping(bytes32 => Api)
+    - proposalConsumers : mapping(uint256 => address[])
+    - snapshotEligibility : mapping(uint256 => mapping(address => bool))
+    --
+    + createProposal(attestation : Attestation, signature : bytes) : uint256
+    + getProposalConsumers(proposalId : uint256) : address[]
+    + isEligibleConsumer(proposalId : uint256, consumer : address) : bool
+}
+
+class "EnumerableSet.AddressSet" as AddressSet <<struct>> {
+}
+
+' Administrative operations
+
+Admin .down.> Registry : binding and management
+
+' Registry data structure
+
+Registry .right.> AddressSet
+
+' Reciprocal contract dependencies
+
+Registry .down.> IG
+
+Registry .down.|> IR
+
+IG <|.down. Governance
+
+IR <.down. Governance
+
+' Layout constraint
+
+IG -[hidden]right-> IR
+
+note left of Registry
+    Current consumer dependencies.
+    One-Time Binding.
+    Administrative writes only.
+    Permissionless reads.
+
+    Events:
+    - GovernanceBound
+    - ConsumerRegistered
+    - ConsumerRemoved
+end note
+
+note bottom of Governance
+    Authoritative API identity.
+
+    Immutable consumer snapshots
+    for Pending proposals.
+
+    Registry updates do not alter
+    existing proposal snapshots.
+end note
+
+legend bottom
+    Both smart contracts inherit OpenZeppelin AccessControl.
+
+    AddressSet is an abbreviation of EnumerableSet.AddressSet.
+    Insertion, removal and membership: O(1).
+    Enumeration and snapshot creation: O(N).
+
+    Operations declared in the interfaces
+    are implemented by the corresponding contracts.
+endlegend
+@enduml

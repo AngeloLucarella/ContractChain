@@ -1,0 +1,131 @@
+@startuml
+
+allowmixing
+top to bottom direction
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #475569
+skinparam classBackgroundColor #FFFFFF
+skinparam classFontColor #1E293B
+skinparam classAttributeFontColor #1E293B
+skinparam classStereotypeFontColor #475569
+
+skinparam databaseBackgroundColor #FFFFFF
+skinparam databaseBorderColor #475569
+skinparam databaseFontColor #1E293B
+
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowThickness 1.5
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam nodesep 35
+skinparam ranksep 45
+
+hide circle
+hide empty members
+
+title CONTRACTCHAIN - REPOSITORY PATTERN
+
+class "Application Layer" as Client <<Client>>
+
+interface IAnalysisRepository <<Abstraction>>
+
+interface IAttestationRepository <<Abstraction>>
+
+interface IArtifactRepository <<Abstraction>>
+
+interface IIdempotencyRepository <<Abstraction>>
+
+class AnalysisRepository <<Concrete Repository>>
+
+class AttestationRepository <<Concrete Repository>>
+
+class ArtifactRepository <<Concrete Repository>>
+
+class IdempotencyRepository <<Concrete Repository>>
+
+class "sqlite3" as Driver <<Python Module>>
+
+database "SQLite" as DB <<Data Source>>
+
+Client ..> IAnalysisRepository
+Client ..> IAttestationRepository
+Client ..> IArtifactRepository
+Client ..> IIdempotencyRepository
+
+IAnalysisRepository <|.. AnalysisRepository
+IAttestationRepository <|.. AttestationRepository
+IArtifactRepository <|.. ArtifactRepository
+IIdempotencyRepository <|.. IdempotencyRepository
+
+AnalysisRepository ..> Driver
+AttestationRepository ..> Driver
+ArtifactRepository ..> Driver
+IdempotencyRepository ..> Driver
+
+Driver --> DB : reads / writes
+
+note top of Client
+    Transaction coordination:
+    - Shared connection
+    - Commit on success
+    - Rollback on failure
+
+    Canonical artifacts are stored
+    before the final SQL transaction.
+end note
+
+note bottom of AnalysisRepository
+    Table: analyses
+end note
+
+note bottom of AttestationRepository
+    Table: attestations
+end note
+
+note bottom of ArtifactRepository
+    Table: artifacts
+    Metadata and references only.
+    Canonical bytes remain
+    in the filesystem.
+end note
+
+note bottom of IdempotencyRepository
+    Table: idempotency_requests
+end note
+
+note right of Driver
+    Standard Python module.
+
+    Repositories execute
+    parameterized SQL using
+    the shared connection.
+
+    No independent commits.
+end note
+
+note bottom of DB
+    Structured off-chain data.
+
+    Blockchain remains the
+    authoritative source
+    for governance decisions.
+end note
+
+@enduml

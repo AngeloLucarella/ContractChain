@@ -1,0 +1,100 @@
+@startuml
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam sequenceArrowThickness 1.5
+skinparam sequenceParticipantBorderColor #475569
+skinparam sequenceParticipantBackgroundColor #FFFFFF
+skinparam sequenceParticipantFontColor #1E293B
+skinparam sequenceLifeLineBorderColor #64748B
+skinparam sequenceArrowColor #475569
+skinparam sequenceArrowFontColor #334155
+
+skinparam sequenceGroupBorderColor #475569
+skinparam sequenceGroupHeaderFontColor #1E293B
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam responseMessageBelowArrow true
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam BoxPadding 15
+
+hide footbox
+
+title CONTRACTCHAIN - BLOCKCHAIN ORACLE PATTERN
+
+actor "API Provider" as Provider
+participant "Frontend / Wallet" as Frontend
+
+box "OFF-CHAIN BACKEND" #F1F5F9
+    participant "Application\nLayer" as App
+    participant "Compatibility\nChecker" as Checker
+    participant "Notary Engine\n(Trusted Oracle)" as Notary
+    database "SQLite +\nFilesystem" as Storage
+end box
+
+box "ON-CHAIN" #F0FDF4
+    participant "APIGovernance" as Governance
+end box
+
+Provider -> Frontend : Upload candidate OpenAPI
+Frontend -> App : Request compatibility analysis
+
+App -> Governance : Read current baseline\nand authorized policy
+Governance --> App : Baseline and policy data
+
+App -> Storage : Retrieve baseline artifact
+Storage --> App : Baseline artifact
+
+App -> Checker : Execute compatibility analysis
+Checker --> App : Compatibility Report + hasBreaking
+
+alt Technical workflow successful
+    App -> Notary : Request technical attestation
+    Notary -> Notary : Build and sign EIP-712 attestation
+    Notary --> App : Attestation + signature
+
+    App -> Storage : Persist artifacts, analysis\nand attestation
+    Storage --> App : Persistence successful
+
+    App --> Frontend : Return attestation
+    note over Frontend
+        The wallet signs the
+        createProposal transaction.
+    end note
+
+    Frontend -> Governance : createProposal(attestation, signature)
+
+    Governance -> Governance : Verify notary signature,\nprovider, nonce, expiration,\nbaseline and policy
+
+    alt hasBreaking == false
+        Governance -> Governance : Register proposal\nFast-Track Approval
+    else hasBreaking == true
+        Governance -> Governance : Register proposal\nOpen Objection Window
+    end
+
+    Frontend --> Provider : Proposal submitted
+else Technical workflow failed
+    App --> Frontend : Error response\nNo usable attestation
+end
+
+note over Notary, Governance
+    The notary attests the technical result.
+    The smart contract remains responsible
+    for governance decisions.
+end note
+
+@enduml

@@ -1,0 +1,117 @@
+@startuml
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam sequenceArrowThickness 1.5
+skinparam sequenceParticipantBorderColor #475569
+skinparam sequenceParticipantBackgroundColor #FFFFFF
+skinparam sequenceParticipantFontColor #1E293B
+skinparam sequenceLifeLineBorderColor #64748B
+skinparam sequenceArrowColor #475569
+skinparam sequenceArrowFontColor #334155
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+skinparam responseMessageBelowArrow true
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam BoxPadding 10
+
+hide footbox
+
+title CONTRACTCHAIN\nEVENT DISPATCHER PATTERN
+
+box "BLOCKCHAIN" #F0FDF4
+    participant "Blockchain RPC\nGovernance and Registry" as Blockchain
+end box
+
+box "OFF-CHAIN BACKEND" #F1F5F9
+    participant "Blockchain\nEvent Listener" as Listener
+    participant "Event\nDispatcher" as Dispatcher
+    participant "Event\nHandlers" as Handlers
+    database SQLite as DB
+end box
+
+== Batch Acquisition ==
+
+note over Blockchain, Listener
+    Periodic HTTP JSON-RPC polling
+end note
+
+Listener -> DB : Read checkpoint
+DB --> Listener : Block number and hash
+
+Listener -> Blockchain : Verify context and checkpoint\nRetrieve logs and required data
+Blockchain --> Listener : Logs and immutable data
+
+Listener -> Listener : Validate, decode\nand order events
+
+break Invalid batch
+    Listener -> Listener : Abort processing
+end
+
+== Event Dispatching ==
+
+Listener -> DB : BEGIN IMMEDIATE\nRecheck checkpoint and context
+
+Listener -> DB : Identify previously processed logs
+DB --> Listener : Deduplication information
+
+loop Each new event in order, while batch is valid
+
+    Listener -> DB : Register event
+
+    Listener -> Dispatcher : Dispatch decoded event
+
+    Dispatcher -> Dispatcher : Select handler by\nemitter and event type
+
+    opt Domain handler required
+        Dispatcher -> Handlers : Invoke selected handler
+
+        Handlers -> DB : Update projections\nand Outbox tasks
+
+        Handlers --> Dispatcher : Processing result
+    end
+
+    Dispatcher --> Listener : Processing result
+
+end
+
+== Transaction Completion ==
+
+alt Batch successfully processed
+
+    Listener -> DB : Update checkpoint
+    Listener -> DB : COMMIT
+
+else Processing or persistence failure
+
+    Listener -> DB : ROLLBACK
+
+end
+
+note over Dispatcher, DB
+    Duplicate events do not reapply effects.
+    Recognized standard events may require no handler.
+    Unknown application events abort the batch.
+    Any transaction failure preserves the previous checkpoint.
+end note
+
+note over Handlers, DB
+    External GitHub and SMTP operations
+    are delegated to the Notification Worker.
+end note
+
+@enduml

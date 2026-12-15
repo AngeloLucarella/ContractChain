@@ -1,0 +1,94 @@
+@startuml
+
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam defaultFontColor #1E293B
+
+skinparam titleFontSize 22
+skinparam titleFontStyle bold
+skinparam titleFontColor #1E293B
+
+skinparam activityBorderColor #475569
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityFontColor #1E293B
+skinparam activityDiamondBorderColor #475569
+skinparam activityDiamondBackgroundColor #F1F5F9
+
+skinparam ArrowColor #475569
+skinparam ArrowThickness 1.5
+
+skinparam noteBackgroundColor #F1F5F9
+skinparam noteBorderColor #94A3B8
+skinparam noteFontColor #1E293B
+
+title CONTRACTCHAIN\nOPTIMISTIC GOVERNANCE
+
+start
+
+:Analyze candidate against current baseline\nusing authorized compatibility policy;
+
+if (Analysis failed?) then (Yes)
+    :Abort technical workflow;<<#FEE2E2>>
+    stop
+endif
+
+:Generate signed EIP-712 attestation;
+
+:Provider submits createProposal\nthrough organization wallet;
+
+if (Admission invalid?) then (Yes)
+    :Revert transaction;<<#FEE2E2>>
+    stop
+endif
+
+:Register proposal and consume nonce;
+
+if (hasBreaking == false?) then (Yes)
+    :Fast-Track Approval\nAuthorize release\nUpdate baseline\nCommit admission;<<#DCFCE7>>
+    stop
+endif
+
+:Initialize Pending proposal\nCapture immutable consumer snapshot\nSet N = eligibleConsumerCount\nSet objectionCount = 0;<<#FEF3C7>>
+
+:Set rejection threshold\nN = 0 : threshold = 0\nN > 0 : threshold = floor(N / 2) + 1;
+
+:Set deadline\ncreatedAt + windowDuration\nCommit admission;
+
+:Collect optional objections\nOne per eligible Consumer\nOnly before blockchain deadline;
+
+note right
+    Git publication and notifications
+    are asynchronous and do not
+    determine the governance outcome.
+end note
+
+:Wait for a valid finalizeProposal\ntransaction from any account\nat or after deadline;
+
+note right
+    No automatic finalization.
+    No participation quorum.
+    No affirmative votes.
+
+    Proposal remains Pending
+    until successful finalization.
+end note
+
+if (N > 0 AND objectionCount >= threshold?) then (Yes)
+
+    :Rejected\nPreserve baseline and\nprevious authorizations;<<#FEE2E2>>
+
+else (No)
+
+    :Approved\nAuthorize candidate release\nUpdate current baseline;<<#DCFCE7>>
+
+endif
+
+:Release Pending slot\nRecord finalization and emit events\nCommit finalization;
+
+stop
+
+@enduml

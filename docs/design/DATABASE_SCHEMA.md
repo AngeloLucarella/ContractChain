@@ -271,15 +271,15 @@ end
 sequenceDiagram
     participant L as Event Listener
     participant B as Blockchain RPC
-    participant DB as SQLite
+    participant DB@{"type": "database", "alias": "SQLite"}
 
     L->>DB: Legge checkpoint
     L->>B: Verifica ambiente, hash e recupera intervallo
     B-->>L: Log, header e dati immutabili
     L->>L: Decodifica, valida e ordina
-    L->>DB: BEGIN IMMEDIATE; ricontrollo checkpoint
-    L->>DB: INSERT log nuovi; applica proiezioni
-    L->>DB: Associa attestazioni; INSERT attività outbox
+    L->>DB: BEGIN IMMEDIATE#59; ricontrollo checkpoint
+    L->>DB: INSERT log nuovi#59; applica proiezioni
+    L->>DB: Associa attestazioni#59; INSERT attività outbox
     L->>DB: UPDATE checkpoint (ultimo blocco e hash)
 
     alt Tutti gli effetti locali coerenti

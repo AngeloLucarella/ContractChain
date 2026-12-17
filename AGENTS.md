@@ -76,8 +76,8 @@ ContractChain is a blockchain-based API compatibility and governance system for 
 ### Supporting Specifications
 
 - docs/design/DATABASE_SCHEMA.sql
-- docs/diagrams/ContractChain_HLA.puml
-- docs/diagrams/DATABASE_SCHEMA_ER.puml
+- docs/diagrams/high_level_architecture/ContractChain_HLA.txt
+- docs/diagrams/database_schema/DATABASE_SCHEMA_ER.txt
 
 ### Project Management
 

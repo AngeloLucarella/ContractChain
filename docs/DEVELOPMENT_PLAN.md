@@ -2,26 +2,17 @@
 
 The original development timeline is documented in the [Development Plan Gantt Diagram](diagrams/Development_Plan_Gantt.svg).
 
-The initial schedule was revised following the refinement and
-consolidation of the Architectural Design and Interface Design phases.
+The initial schedule was revised following the refinement and consolidation of the Architectural Design and Interface Design phases.
 
-The following implementation roadmap defines the development tasks,
-their dependencies, the implementation milestones and the criteria
-for their completion.
+The following implementation roadmap defines the development tasks, their dependencies, the implementation milestones and the criteria for their completion.
 
 The actual project progress is documented in [PROGRESS.md](PROGRESS.md).
 
 ## Implementation Roadmap & Component Dependencies Map
 
-La roadmap identifica i componenti da implementare e le relative
-specifiche progettuali di riferimento. L'ordine dei task tiene conto
-delle dipendenze implementative, consentendo lo sviluppo parallelo
-dei componenti indipendenti.
+La roadmap identifica i componenti da implementare e le relative specifiche progettuali di riferimento. L'ordine dei task tiene conto delle dipendenze implementative, consentendo lo sviluppo parallelo dei componenti indipendenti.
 
-La mappa seguente rappresenta le dipendenze tra i task. Le frecce
-continue indicano le principali dipendenze implementative, mentre
-quelle tratteggiate identificano dipendenze di integrazione.
-Il diagramma non rappresenta le comunicazioni runtime tra componenti.
+La mappa seguente rappresenta le dipendenze tra i task. Le frecce continue indicano le principali dipendenze implementative, mentre quelle tratteggiate identificano dipendenze di integrazione. Il diagramma non rappresenta le comunicazioni runtime tra componenti.
 
 | Task | Componente | Attività principale | Specifiche di riferimento
 |---|---|---|---|
@@ -39,6 +30,8 @@ Il diagramma non rappresenta le comunicazioni runtime tra componenti.
 | I-12 | Deployment Gate | Verifica delle autorizzazioni e controllo dello startup | [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md) [CANONICALIZATION.md](design/CANONICALIZATION.md) [API_IDENTITY.md](design/API_IDENTITY.md) - D-107–D-115, D-120 Calcolo dell'hash runtime e derivazione di apiId |
 | I-13 | Demo Services \& Infrastructure | Order Service, Payment Service, Docker Compose e Nginx | [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md) - D-116–D-121 |
 | I-14 | Integration \& Testing | Test end-to-end, scenari dimostrativi e misurazione degli NFR | [REQUIREMENTS.md](REQUIREMENTS.md) e specifiche di Interface Design - NFR-01–NFR-09 |
+
+ 
 
 I riferimenti alle decisioni sono orientativi e non esclusivi: uno stesso task può concorrere all'implementazione di più decisioni.
 

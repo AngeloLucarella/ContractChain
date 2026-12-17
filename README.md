@@ -23,6 +23,7 @@ The current repository contains the project specifications and the initial devel
 - [High-Level Architecture](docs/diagrams/high_level_architecture/ContractChain_HLA.pdf)
 - [Design Patterns Diagrams](docs/diagrams/design_patterns/)
 - [Project Progress](docs/PROGRESS.md)
+- [Development Plan](docs/DEVELOPMENT_PLAN.md): da visionare per lo sviluppo dei componenti
 
 ## Development Environment
 

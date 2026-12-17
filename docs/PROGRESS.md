@@ -1,5 +1,59 @@
 # Stato di avanzamento di ContractChain
 
+## 17 dicembre 2026
+
+### Implementation — I-01: Shared OpenAPI Package
+
+È stata completata l'implementazione dello Shared OpenAPI Package, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-07–D-13 definite in [CANONICALIZATION.md](design/CANONICALIZATION.md).
+
+Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, costituisce l'implementazione condivisa destinata al Backend e all'Embedded Deployment Gate.
+
+| Subtask | Attività completata | Test |
+|---|---|---|
+| I-01.1 | Secure JSON/YAML Parser | 50 |
+| I-01.2 | Offline OpenAPI Validator | 70 |
+| I-01.3 | Deterministic JSON Canonicalizer | 35 |
+| I-01.4 | SHA-256 Artifact Hashing | 16 |
+| I-01.5 | Package Interface & Packaging | 2 |
+| I-01.6 | Integration & Golden Tests | 16 |
+| **Totale** | | **189** |
+
+**Componenti implementati**
+
+- `parser.py`: parsing sicuro JSON/YAML, rilevamento dei duplicati, controllo della precisione numerica, delle strutture cicliche e dell'espansione degli alias.
+- `validator.py`: validazione OpenAPI 3.1.x offline, controllo delle restrizioni ContractChain e risoluzione dei JSON Pointer interni.
+- `canonicalizer.py`: serializzazione JSON deterministica in UTF-8 senza alterazione del documento originale.
+- `hashing.py`: calcolo SHA-256 e conversione tra digest binario e rappresentazione esadecimale.
+- `__init__.py`: definizione dell'interfaccia pubblica del package.
+- `pyproject.toml`: configurazione del packaging e delle dipendenze condivise.
+
+**Verifiche eseguite**
+
+- Test unitari e di integrazione dei componenti.
+- Golden tests con byte canonici e digest SHA-256 predeterminati.
+- Equivalenza tra documenti YAML, JSON e dizionari Python.
+- Verifica della riproducibilità in ambiente Windows e Docker Linux.
+- Verifica del rifiuto degli input invalidi e dei riferimenti esterni.
+- Code review tra i membri del team.
+
+**Scelte implementative**
+
+- Versione iniziale del package: `0.1.0`.
+- Packaging mediante setuptools.
+- Versione Python di riferimento: 3.13.x.
+- Dipendenze applicative coerenti con `backend/requirements.txt`.
+- Importazione uniforme attraverso `contractchain_openapi`.
+- Profondità massima delle strutture: 100 livelli.
+- Numero massimo di nodi: 250.000.
+- Controllo conservativo delle chiavi relative ai riferimenti nell'intero documento.
+- Distinzione tra errori di validazione ed errori tecnici del validatore.
+
+**Limiti**
+
+La canonicalizzazione non implementa integralmente RFC 8785 e non garantisce equivalenza semantica tra specifiche OpenAPI. Il controllo dei riferimenti può rifiutare chiavi riservate presenti in dati esemplificativi. I limiti strutturali introdotti riducono il rischio di esaurimento delle risorse, senza garantire una protezione assoluta.
+
+I test del Compatibility Report utilizzano artefatti sintetici. L'integrazione con il modello definitivo del report e con il Deployment Gate sarà verificata rispettivamente durante I-02 e I-12.
+
 ## 10 dicembre 2026
 
 ### Interface Design — Deployment Gate

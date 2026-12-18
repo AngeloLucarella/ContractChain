@@ -33,7 +33,8 @@ Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, se
 - `rules/operations.py`: regole relative a path e operazioni HTTP.
 - `rules/parameters.py`: regole relative ai parametri effettivi.
 - `rules/request_body.py`: regole relative agli schemi e ai media type delle richieste.
-- `rules/responses.py`: regole relative agli status code, agli schemi e ai media type delle risposte.
+- `rules/response.py`: regole relative agli status code, agli schemi e ai media type delle risposte.
+- `rules/response_keys.py`: riconoscimento delle chiavi valide del Responses Object, condiviso dalle Response Rules e dalle Metadata Rules.
 - `rules/metadata.py`: riconoscimento conservativo dei metadati ammessi.
 - `rules/residual.py`: classificazione delle differenze residue come `UNKNOWN`.
 - `rules/catalog.py`: coordinamento delle 20 breaking rules, delle 12 non-breaking rules e delle evidenze residue.
@@ -117,7 +118,6 @@ I risultati costituiscono una validazione prestazionale preliminare del Checker 
 
 **Attività successive**
 
-- Completare la code review e il merge di I-02 nel branch `main`.
 - Integrare il Compatibility Checker con il Notary Engine durante I-05.
 - Integrare la persistenza degli artefatti canonici durante I-06.
 - Integrare la lettura della politica autorizzata mediante Blockchain Adapter durante I-07.

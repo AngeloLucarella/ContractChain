@@ -1202,4 +1202,199 @@ def test_stored_report_integrity(tmp_path):
     assert hashlib.sha256(
         stored
     ).digest() == artifact.report_hash
-    
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_response_extension_description_requires_review(strict):
+
+    old = spec()
+
+    get_operation(old)["responses"]["x-custom"] = {
+        "description": "Original extension",
+    }
+
+    new = copy.deepcopy(old)
+
+    get_operation(new)["responses"]["x-custom"][
+        "description"
+    ] = "Modified extension"
+
+    report, _ = analyze(old, new, strict)
+
+    assert report.summary.totalChanges == 1
+    assert report.summary.nonBreakingChanges == 0
+    assert report.summary.unknownChanges == 1
+
+    assert report.changes[0].ruleId == "UNKNOWN"
+
+    assert report.analysis.hasBreaking is True
+
+
+def test_response_extension_not_treated_as_response():
+
+    old = spec()
+
+    get_operation(old)["responses"]["x-custom"] = {
+        "content": {
+            "application/json": {
+                "schema": obj({"id": STRING}),
+            },
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    get_operation(new)["responses"]["x-custom"][
+        "content"
+    ]["application/json"]["schema"]["properties"]["id"] = INTEGER
+
+    report, _ = analyze(old, new)
+
+    assert {
+        c.ruleId for c in report.changes
+    } == {"UNKNOWN"}
+
+
+def test_response_extension_media_removal_not_bc20():
+
+    old = spec()
+
+    get_operation(old)["responses"]["x-custom"] = {
+        "content": {
+            "application/json": {
+                "schema": STRING,
+            },
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    del get_operation(new)["responses"]["x-custom"][
+        "content"
+    ]["application/json"]
+
+    report, _ = analyze(old, new)
+
+    assert {
+        c.ruleId for c in report.changes
+    } == {"UNKNOWN"}
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_shared_schema_metadata_only(strict):
+
+    reference = {
+        "$ref": "#/components/schemas/Order",
+    }
+
+    old = spec(
+        request=body(reference),
+        response_schema=reference,
+    )
+
+    old["components"] = {
+        "schemas": {
+            "Order": {
+                **obj({"id": STRING}),
+                "description": "Original description",
+            },
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    new["components"]["schemas"]["Order"][
+        "description"
+    ] = "Updated description"
+
+    report, _ = analyze(old, new, strict)
+
+    assert report.summary.totalChanges == 1
+    assert report.summary.nonBreakingChanges == 1
+    assert report.summary.unknownChanges == 0
+
+    assert report.changes[0].ruleId == "NBC-11"
+
+    assert report.analysis.hasBreaking is False
+    assert report.analysis.status == "COMPATIBLE"
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_shared_schema_metadata_with_structural_change(strict):
+
+    reference = {
+        "$ref": "#/components/schemas/Order",
+    }
+
+    old = spec(
+        request=body(reference),
+        response_schema=reference,
+    )
+
+    old["components"] = {
+        "schemas": {
+            "Order": {
+                **obj({"qty": INTEGER}),
+                "description": "Original description",
+            },
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    schema = new["components"]["schemas"]["Order"]
+
+    schema["description"] = "Updated description"
+    schema["properties"]["qty"] = NUMBER
+
+    report, _ = analyze(old, new, strict)
+
+    rules = {
+        c.ruleId for c in report.changes
+    }
+
+    assert "NBC-11" in rules
+    assert "BC-17" in rules
+    assert "UNKNOWN" in rules
+
+    assert report.analysis.hasBreaking is True
+
+    assert not any(
+        c.classification == "UNKNOWN"
+        and c.location.endswith("/description")
+        for c in report.changes
+    )
+
+
+def test_recursive_schema_metadata_only():
+
+    old = spec(request=body({
+        "$ref": "#/components/schemas/Node",
+    }))
+
+    old["components"] = {
+        "schemas": {
+            "Node": {
+                "type": "object",
+                "description": "Original node",
+                "properties": {
+                    "child": {
+                        "$ref": "#/components/schemas/Node",
+                    },
+                },
+            },
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    new["components"]["schemas"]["Node"][
+        "description"
+    ] = "Updated node"
+
+    report, _ = analyze(old, new)
+
+    assert report.summary.totalChanges == 1
+
+    assert report.changes[0].ruleId == "NBC-11"
+
+    assert report.analysis.hasBreaking is False

@@ -9,7 +9,7 @@ from ..comparator import (
     _diff,
     pointer_child,
 )
-
+from .response_keys import is_response_key
 
 @dataclass(frozen=True, slots=True)
 class MetadataRuleResult:
@@ -126,7 +126,11 @@ def _operation_metadata(tokens: list[str]) -> bool:
     if tokens and tokens[0] == "requestBody":
         return _body_metadata(tokens[1:])
 
-    if len(tokens) >= 3 and tokens[0] == "responses":
+    if (
+        len(tokens) >= 3
+        and tokens[0] == "responses"
+        and is_response_key(tokens[1])
+    ):
         return _body_metadata(tokens[2:])
 
     return False

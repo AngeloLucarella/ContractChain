@@ -23,17 +23,17 @@ Tutte le 600 analisi cronometrate sono state completate con successo senza error
 
 Ogni analisi misurata è stata completata entro 2 s.
 
-Tutte e sei le configurazioni hanno prodotto riepiloghi dei report deterministici, anche a seguito di esecuzioni ripetute.
+Tutte e sei le configurazioni hanno prodotto digest SHA-256 deterministici dell'intero Compatibility Report canonico, anche a seguito di esecuzioni ripetute.
 
 Il numero di modifiche rilevate ha corrisposto al carico di lavoro previsto: 11, 26 e 51 modifiche, rispettivamente per specifiche contenenti 10, 25 e 50 operazioni.
 
 ## 4. Analysis
 
-La peggiore latenza osservata è stata pari a 258,53 ms, valore corrispondente a circa il 12,93% dell'obiettivo di latenza a livello applicativo, fissato a due secondi.
+Il massimo 95° percentile della latenza (P95) osservato nelle sei configurazioni è stato pari a 258,53 ms, corrispondente a circa il 12,93% dell'obiettivo di latenza applicativo di due secondi.
 
-La latenza massima riscontrata in un singolo caso è stata di 360,66 ms.
+La latenza individuale massima osservata è stata pari a 360,66 ms.
 
-La latenza media è aumentata in modo approssimativamente lineare al variare dei carichi di lavoro testati, mentre le allocazioni di memoria Python rilevate hanno mostrato un incremento più marcato.
+La latenza media presenta una crescita approssimativamente lineare, leggermente superiore alla proporzionalità, nelle tre dimensioni di workload considerate. Le misurazioni non sono sufficienti per stabilire formalmente la complessità asintotica dell'algoritmo.
 
 Entrambe le strategie di compatibilità hanno soddisfatto l'obiettivo di prestazione preliminare nelle condizioni di test adottate.
 

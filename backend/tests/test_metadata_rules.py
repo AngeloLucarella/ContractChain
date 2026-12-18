@@ -143,3 +143,34 @@ def test_already_covered_metadata_not_repeated():
     )
 
     assert not result.changes
+
+@pytest.mark.parametrize("key", [
+    "200",
+    "404",
+    "2XX",
+    "5XX",
+    "default",
+])
+def test_valid_response_metadata_key(key):
+
+    location = (
+        f"/paths/~1orders/get/responses/{key}/description"
+    )
+
+    assert is_recognized_metadata(location)
+
+
+@pytest.mark.parametrize("key", [
+    "x-custom",
+    "x-response",
+    "description",
+    "999",
+    "2xx",
+])
+def test_invalid_response_metadata_key(key):
+
+    location = (
+        f"/paths/~1orders/get/responses/{key}/description"
+    )
+
+    assert not is_recognized_metadata(location)

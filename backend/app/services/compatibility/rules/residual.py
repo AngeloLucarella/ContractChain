@@ -6,7 +6,7 @@ from ..comparator import (
     ComparisonResult,
     pointer_child,
 )
-
+from .metadata import is_recognized_metadata
 
 def _contains(parent: str, child: str) -> bool:
     return (
@@ -67,9 +67,62 @@ def _references(document: dict) -> tuple[tuple[str, str], ...]:
 
     return tuple(references)
 
+def _metadata_reference_safe(
+    location: str,
+    references: list[tuple[str, str]],
+) -> bool:
 
-def evaluate_residual_rules(result: ComparisonResult, *, baseline: dict, candidate: dict, covered_locations: frozenset[str]) -> tuple[TechnicalChange, ...]:
+    if not is_recognized_metadata(location):
+        return False
 
+    pending = [(location, True)]
+    visited = set()
+
+    while pending:
+
+        current, initial = pending.pop()
+
+        if (current, initial) in visited:
+            continue
+
+        visited.add((current, initial))
+
+        for source, target in references:
+
+            if not _related(target, current):
+                continue
+
+            if initial and target == current:
+                return False
+
+            if not _contains(target, current):
+                return False
+
+            source_object = source.rsplit("/", 1)[0]
+
+            if not is_recognized_metadata(
+                pointer_child(target, "description")
+            ):
+                return False
+
+            if not is_recognized_metadata(
+                pointer_child(source_object, "description")
+            ):
+                return False
+
+            pending.append((source_object, False))
+
+    return True
+
+def evaluate_residual_rules(
+    result: ComparisonResult,
+    *,
+    baseline: dict,
+    candidate: dict,
+    covered_locations: frozenset[str],
+    metadata_locations: frozenset[str] = frozenset(),
+) -> tuple[TechnicalChange, ...]:
+    
     changes = []
 
     references = sorted(
@@ -88,8 +141,19 @@ def evaluate_residual_rules(result: ComparisonResult, *, baseline: dict, candida
             for _, target in references
         )
 
-        if already_covered and not indirect_effect:
-            continue
+        if already_covered:
+
+            if not indirect_effect:
+                continue
+
+            if (
+                change.location in metadata_locations
+                and _metadata_reference_safe(
+                    change.location,
+                    references,
+                )
+            ):
+                continue
 
         values = {}
 

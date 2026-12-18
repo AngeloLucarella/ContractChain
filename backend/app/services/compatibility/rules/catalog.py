@@ -57,6 +57,7 @@ def evaluate_catalog(result: ComparisonResult, *, baseline: dict, candidate: dic
         baseline=baseline,
         candidate=candidate,
         covered_locations=frozenset(covered),
+        metadata_locations=metadata_rules.covered_locations,
     ))
 
     unique = {}

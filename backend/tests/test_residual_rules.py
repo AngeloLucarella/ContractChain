@@ -274,3 +274,68 @@ def test_catalog_no_mutation():
     catalog(old, new)
 
     assert (old, new) == saved
+
+def test_metadata_reference_from_unknown_context():
+
+    old = {
+        "components": {
+            "schemas": {
+                "Order": {
+                    "type": "object",
+                    "description": "Original",
+                },
+            },
+        },
+        "x-custom": {
+            "$ref": "#/components/schemas/Order",
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    new["components"]["schemas"]["Order"][
+        "description"
+    ] = "Updated"
+
+    changes = catalog(old, new)
+
+    assert {
+        c.ruleId for c in changes
+    } == {
+        "NBC-11",
+        "UNKNOWN",
+    }
+
+
+def test_direct_reference_to_metadata_value():
+
+    old = {
+        "components": {
+            "schemas": {
+                "Order": {
+                    "type": "object",
+                    "description": "Original",
+                },
+            },
+        },
+        "x-custom": {
+            "$ref": (
+                "#/components/schemas/Order/description"
+            ),
+        },
+    }
+
+    new = copy.deepcopy(old)
+
+    new["components"]["schemas"]["Order"][
+        "description"
+    ] = "Updated"
+
+    changes = catalog(old, new)
+
+    assert {
+        c.ruleId for c in changes
+    } == {
+        "NBC-11",
+        "UNKNOWN",
+    }

@@ -16,6 +16,7 @@ from .request_body import (
     _inhabited,
     _accepts_additional,
 )
+from .response_keys import is_response_key
 
 
 @dataclass(frozen=True, slots=True)
@@ -352,6 +353,9 @@ def evaluate_response_rules(result: ComparisonResult, *, baseline: dict, candida
 
         for code in sorted(old_codes | new_codes):
 
+            if not is_response_key(code):
+                continue
+            
             a = old_responses.child(code)
 
             b = (

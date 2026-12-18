@@ -57,3 +57,7 @@ htmlcov/
 
 # Local release configurations
 /deployment/*.env
+
+# Shared packaging
+shared/build/
+shared/contractchain_openapi.egg-info/

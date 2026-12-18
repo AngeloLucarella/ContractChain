@@ -1,5 +1,131 @@
 # Stato di avanzamento di ContractChain
 
+## 18 dicembre 2026
+
+### Implementation — I-02: Compatibility Checker
+
+È stata completata l'implementazione e la validazione funzionale locale del Compatibility Checker, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-14–D-23 definite in [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md).
+
+Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, separando la classificazione tecnica delle modifiche dalla politica di governance applicata mediante lo Strategy Pattern.
+
+| Subtask | Attività completata | Stato |
+|---|---|---|
+| I-02.1 | Compatibility Report — Pydantic Models | Completato |
+| I-02.2 | Abstract Compatibility Strategy | Completato |
+| I-02.3 | Reference Resolver | Completato |
+| I-02.4 | Structural Comparator | Completato |
+| I-02.5 | Path & Operation Compatibility Rules | Completato |
+| I-02.6 | Parameter Compatibility Rules | Completato |
+| I-02.7 | Request Body Compatibility Rules | Completato |
+| I-02.8 | Response Compatibility Rules | Completato |
+| I-02.9 | Metadata & UNKNOWN Changes | Completato |
+| I-02.10 | BackwardCompatibilityStrategy | Completato |
+| I-02.11 | StrictCompatibilityStrategy | Completato |
+| I-02.12 | CompatibilityChecker Context & Dependency Injection | Completato |
+| I-02.13 | Deterministic Compatibility Report & Hash | Completato |
+| I-02.14 | Testing & Performance Benchmark | Completato |
+
+**Componenti implementati**
+
+- `schemas/compatibility.py`: modelli Pydantic per identità, evidenze tecniche, classificazioni, riepilogo ed esito del Compatibility Report.
+- `reference_resolver.py`: risoluzione dei riferimenti interni mediante JSON Pointer, gestione dei riferimenti ricorsivi e conservazione degli artefatti originali.
+- `comparator.py`: confronto strutturale delle specifiche, associazione delle operazioni e composizione dei parametri effettivi.
+- `rules/operations.py`: regole relative a path e operazioni HTTP.
+- `rules/parameters.py`: regole relative ai parametri effettivi.
+- `rules/request_body.py`: regole relative agli schemi e ai media type delle richieste.
+- `rules/responses.py`: regole relative agli status code, agli schemi e ai media type delle risposte.
+- `rules/metadata.py`: riconoscimento conservativo dei metadati ammessi.
+- `rules/residual.py`: classificazione delle differenze residue come `UNKNOWN`.
+- `rules/catalog.py`: coordinamento delle 20 breaking rules, delle 12 non-breaking rules e delle evidenze residue.
+- `strategies/base.py`: interfaccia astratta delle strategie.
+- `strategies/backward.py`: implementazione della politica Backward.
+- `strategies/strict.py`: implementazione della politica Strict.
+- `policy.py`: selezione esplicita dell'implementazione associata alla coppia `strategyId` e `policyVersion`, senza fallback.
+- `checker.py`: Context dello Strategy Pattern e coordinamento della pipeline mediante Dependency Injection.
+- `report.py`: generazione deterministica del report, serializzazione canonica e calcolo SHA-256.
+
+**Verifiche eseguite**
+
+- Test unitari dei modelli, del Reference Resolver, dello Structural Comparator e delle singole famiglie di regole.
+- Verifica delle 20 breaking rules e delle 12 non-breaking rules con entrambe le strategie.
+- Verifica dei limiti di applicabilità delle 32 regole.
+- Test di integrazione con lo Shared OpenAPI Package.
+- Verifica della conservazione delle classificazioni tecniche indipendentemente dalla politica applicata.
+- Verifica della gestione delle differenze `UNKNOWN` e della propagazione degli errori tecnici.
+- Verifica della selezione delle politiche supportate e del rifiuto delle revisioni non riconosciute.
+- Golden tests, verifica della serializzazione deterministica e riproducibilità del `reportHash`.
+- Verifica dell'immutabilità dell'artefatto canonico e della distinzione tra campi assenti e valori JSON `null`.
+- Superamento dei 114 test end-to-end.
+- Superamento del regression testing complessivo nell'ambiente locale di sviluppo.
+
+Durante la validazione è stata individuata e corretta un'anomalia relativa alle modifiche descrittive negli array dei parametri. Il componente Metadata Rules riconosce ora tali modifiche come NBC-11 quando tutte le differenze interne riguardano metadati ammessi, evitando una classificazione `UNKNOWN` non necessaria.
+
+**Performance Benchmark**
+
+È stato eseguito il benchmark preliminare previsto da D-23 in ambiente Windows 11, Python 3.13.7 e processore Intel64 Family 6 Model 186.
+
+Sono state utilizzate specifiche contenenti 10, 25 e 50 operazioni, entrambe le strategie, cinque worker concorrenti e 100 analisi per configurazione, precedute da cinque esecuzioni di warm-up.
+
+| Strategia | Operazioni | Mean (ms) | Median (ms) | P95 (ms) | Max (ms) | Throughput (analisi/s) | Peak Memory (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Backward | 10 | 18.41 | 4.55 | 94.02 | 132.55 | 220.30 | 0.527 |
+| Strict | 10 | 20.39 | 14.18 | 62.14 | 114.32 | 216.96 | 0.724 |
+| Backward | 25 | 48.54 | 43.70 | 119.05 | 170.10 | 89.64 | 1.381 |
+| Strict | 25 | 49.60 | 36.90 | 137.30 | 186.02 | 89.54 | 1.981 |
+| Backward | 50 | 108.49 | 86.03 | 258.53 | 360.66 | 44.03 | 4.777 |
+| Strict | 50 | 119.74 | 112.16 | 210.80 | 287.19 | 39.78 | 5.379 |
+
+**Risultati complessivi**
+
+- 600 analisi misurate e completate correttamente.
+- Nessun errore di esecuzione.
+- 100% delle analisi completate entro due secondi.
+- P95 massimo osservato: 258,53 ms.
+- Latenza individuale massima: 360,66 ms.
+- Picco massimo delle allocazioni Python tracciate: 5,379 MiB.
+- Determinismo del report verificato in tutte e sei le configurazioni.
+- Corrispondenza tra numero atteso e numero rilevato delle modifiche.
+
+L'obiettivo prestazionale preliminare del Compatibility Checker è stato soddisfatto in tutte le configurazioni sperimentali.
+
+**Scelte implementative**
+
+- Separazione tra classificazione tecnica e decisione della politica.
+- Catalogo condiviso dalle strategie Backward e Strict.
+- Dependency Injection mediante costruttore.
+- Supporto iniziale delle coppie Backward/1 e Strict/2.
+- Interruzione dell'analisi in presenza di errori tecnici, senza fallback.
+- Gestione conservativa delle differenze residue.
+- Whitelist contestuale dei metadati riconosciuti.
+- Costruzione centralizzata del Compatibility Report.
+- Ordinamento dei rilievi per posizione JSON Pointer, identificatore della regola e byte canonici dell'intero rilievo.
+- Calcolo di `reportHash` mediante SHA-256, esterno al contenuto del report.
+- Conservazione dei byte canonici e del digest mediante un contenitore immutabile.
+- Nessuna nuova dipendenza esterna o modifica all'architettura approvata.
+
+**Limiti**
+
+Il Compatibility Checker realizza un'analisi statica delle specifiche OpenAPI e non costituisce una prova generale di compatibilità semantica o comportamentale dei microservizi.
+
+Le modifiche relative a costrutti complessi di JSON Schema, vincoli non supportati e alcuni effetti indiretti dei riferimenti condivisi possono produrre evidenze `UNKNOWN`. L'approccio conservativo può comportare l'apertura di finestre di opposizione anche in presenza di modifiche effettivamente retrocompatibili.
+
+Il benchmark comprende il confronto strutturale, la risoluzione dei riferimenti, la classificazione tecnica, l'applicazione della politica, la generazione del report e il calcolo degli hash. Sono esclusi upload, parsing, validazione OpenAPI iniziale, comunicazione RPC, trasporto REST, notarizzazione e persistenza.
+
+La memoria misurata mediante `tracemalloc` rappresenta le allocazioni Python tracciate e non l'intera memoria residente del processo.
+
+I risultati costituiscono una validazione prestazionale preliminare del Checker e non una verifica definitiva di NFR-06.
+
+**Attività successive**
+
+- Completare la code review e il merge di I-02 nel branch `main`.
+- Integrare il Compatibility Checker con il Notary Engine durante I-05.
+- Integrare la persistenza degli artefatti canonici durante I-06.
+- Integrare la lettura della politica autorizzata mediante Blockchain Adapter durante I-07.
+- Completare il workflow REST di analisi, notarizzazione e persistenza durante I-08.
+- Eseguire i benchmark end-to-end delle REST API e del recupero degli artefatti durante I-14.14.
+
+**Prossima attività — I-05: Notary Engine.** Implementare la costruzione, la codifica EIP-712, la firma e la verifica delle attestazioni secondo le decisioni D-36–D-45 definite in [ATTESTATION.md](design/ATTESTATION.md).
+
 ## 17 dicembre 2026
 
 ### Implementation — I-01: Shared OpenAPI Package

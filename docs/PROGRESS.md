@@ -2,11 +2,34 @@
 
 ## 18 dicembre 2026
 
+### Implementation — I-03: Consumer Dependency Registry
+
+È stata completata l'implementazione e la validazione locale del Consumer Dependency Registry (inclusa la macro-attività **I-03.9 — Testing del Consumer Dependency Registry**), secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-24, D-25, D-46, D-47 e D-50 definite in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md)[cite: 3].
+
+**Componenti implementati**
+
+- `blockchain/contracts/ConsumerDependencyRegistry.sol`: registro delle dipendenze Consumer per API con `AccessControl`, one-time binding verificato tramite `staticcall` verso `APIGovernance` e gestione insiemistica tramite `EnumerableSet`.
+- `blockchain/contracts/interfaces/IAPIGovernance.sol` e `IConsumerDependencyRegistry.sol`: interfacce Solidity di integrazione.
+- `blockchain/contracts/mocks/MockAPIGovernance.sol` (e relativi mock di supporto): simulazione isolata per i test del Registry.
+- `blockchain/test/ConsumerDependencyRegistry.ts`: suite di test Hardhat 3 / viem / `node:test` organizzata in 7 categorie (`T-01`–`T-53`).
+
+**Verifiche eseguite**
+
+- Installazione dipendenze in `blockchain/`: `npm ci --allow-git=all` (con redirect HTTPS `insteadOf` per `forge-std` su npm 12.2.3 / Node.js 26.10.0) — completata.
+- Compilazione: `npx hardhat compile --force` — superata (con `APIGovernance.sol` temporaneamente isolato fuori da `contracts/` per non bloccare la compilazione di `I-03` a causa di `Stack too deep`).
+- Controllo tipi TypeScript: `npx tsc --noEmit` — superato (0 errori).
+- Test mirati Registry (`I-03.9`): `npx hardhat test test/ConsumerDependencyRegistry.ts` — **53/53 passing** (`T-01`–`T-53`).
+- Regression testing complessivo: `npx hardhat test` — **58/58 passing** (3 Solidity, 55 Node/viem).
+
+**Note e attività successive**
+
+- L'isolamento temporaneo di `APIGovernance.sol` è limitato alla fase di verifica di `I-03`; il contratto di governance (`I-04`) resta da riallineare sul compilatore (`viaIR` / refactoring helper per `createProposal`) e da coprire con la propria suite di test.
+
 ### Implementation — I-02: Compatibility Checker
 
-È stata completata l'implementazione e la validazione funzionale locale del Compatibility Checker, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-14–D-23 definite in [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md).
+È stata completata l'implementazione e la validazione funzionale locale del Compatibility Checker, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-14–D-23 definite in [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md)[cite: 3].
 
-Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, separando la classificazione tecnica delle modifiche dalla politica di governance applicata mediante lo Strategy Pattern.
+Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, separando la classificazione tecnica delle modifiche dalla politica di governance applicata mediante lo Strategy Pattern[cite: 3].
 
 | Subtask | Attività completata | Stato |
 |---|---|---|
@@ -23,7 +46,7 @@ Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, se
 | I-02.11 | StrictCompatibilityStrategy | Completato |
 | I-02.12 | CompatibilityChecker Context & Dependency Injection | Completato |
 | I-02.13 | Deterministic Compatibility Report & Hash | Completato |
-| I-02.14 | Testing & Performance Benchmark | Completato |
+| I-02.14 | Testing & Performance Benchmark | Completato[cite: 3] |
 
 **Componenti implementati**
 
@@ -43,7 +66,7 @@ Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, se
 - `strategies/strict.py`: implementazione della politica Strict.
 - `policy.py`: selezione esplicita dell'implementazione associata alla coppia `strategyId` e `policyVersion`, senza fallback.
 - `checker.py`: Context dello Strategy Pattern e coordinamento della pipeline mediante Dependency Injection.
-- `report.py`: generazione deterministica del report, serializzazione canonica e calcolo SHA-256.
+- `report.py`: generazione deterministica del report, serializzazione canonica e calcolo SHA-256[cite: 3].
 
 **Verifiche eseguite**
 
@@ -57,15 +80,15 @@ Il componente realizza il confronto statico tra due specifiche OpenAPI 3.1.x, se
 - Golden tests, verifica della serializzazione deterministica e riproducibilità del `reportHash`.
 - Verifica dell'immutabilità dell'artefatto canonico e della distinzione tra campi assenti e valori JSON `null`.
 - Superamento dei 114 test end-to-end.
-- Superamento del regression testing complessivo nell'ambiente locale di sviluppo.
+- Superamento del regression testing complessivo nell'ambiente locale di sviluppo[cite: 3].
 
-Durante la validazione è stata individuata e corretta un'anomalia relativa alle modifiche descrittive negli array dei parametri. Il componente Metadata Rules riconosce ora tali modifiche come NBC-11 quando tutte le differenze interne riguardano metadati ammessi, evitando una classificazione `UNKNOWN` non necessaria.
+Durante la validazione è stata individuata e corretta un'anomalia relativa alle modifiche descrittive negli array dei parametri. Il componente Metadata Rules riconosce ora tali modifiche come NBC-11 quando tutte le differenze interne riguardano metadati ammessi, evitando una classificazione `UNKNOWN` non necessaria[cite: 3].
 
 **Performance Benchmark**
 
-È stato eseguito il benchmark preliminare previsto da D-23 in ambiente Windows 11, Python 3.13.7 e processore Intel64 Family 6 Model 186.
+È stato eseguito il benchmark preliminare previsto da D-23 in ambiente Windows 11, Python 3.13.7 e processore Intel64 Family 6 Model 186[cite: 3].
 
-Sono state utilizzate specifiche contenenti 10, 25 e 50 operazioni, entrambe le strategie, cinque worker concorrenti e 100 analisi per configurazione, precedute da cinque esecuzioni di warm-up.
+Sono state utilizzate specifiche contenenti 10, 25 e 50 operazioni, entrambe le strategie, cinque worker concorrenti e 100 analisi per configurazione, precedute da cinque esecuzioni di warm-up[cite: 3].
 
 | Strategia | Operazioni | Mean (ms) | Median (ms) | P95 (ms) | Max (ms) | Throughput (analisi/s) | Peak Memory (MiB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -74,7 +97,7 @@ Sono state utilizzate specifiche contenenti 10, 25 e 50 operazioni, entrambe le 
 | Backward | 25 | 48.54 | 43.70 | 119.05 | 170.10 | 89.64 | 1.381 |
 | Strict | 25 | 49.60 | 36.90 | 137.30 | 186.02 | 89.54 | 1.981 |
 | Backward | 50 | 108.49 | 86.03 | 258.53 | 360.66 | 44.03 | 4.777 |
-| Strict | 50 | 119.74 | 112.16 | 210.80 | 287.19 | 39.78 | 5.379 |
+| Strict | 50 | 119.74 | 112.16 | 210.80 | 287.19 | 39.78 | 5.379[cite: 3] |
 
 **Risultati complessivi**
 
@@ -85,9 +108,9 @@ Sono state utilizzate specifiche contenenti 10, 25 e 50 operazioni, entrambe le 
 - Latenza individuale massima: 360,66 ms.
 - Picco massimo delle allocazioni Python tracciate: 5,379 MiB.
 - Determinismo del report verificato in tutte e sei le configurazioni.
-- Corrispondenza tra numero atteso e numero rilevato delle modifiche.
+- Corrispondenza tra numero atteso e numero rilevato delle modifiche[cite: 3].
 
-L'obiettivo prestazionale preliminare del Compatibility Checker è stato soddisfatto in tutte le configurazioni sperimentali.
+L'obiettivo prestazionale preliminare del Compatibility Checker è stato soddisfatto in tutte le configurazioni sperimentali[cite: 3].
 
 **Scelte implementative**
 
@@ -102,19 +125,19 @@ L'obiettivo prestazionale preliminare del Compatibility Checker è stato soddisf
 - Ordinamento dei rilievi per posizione JSON Pointer, identificatore della regola e byte canonici dell'intero rilievo.
 - Calcolo di `reportHash` mediante SHA-256, esterno al contenuto del report.
 - Conservazione dei byte canonici e del digest mediante un contenitore immutabile.
-- Nessuna nuova dipendenza esterna o modifica all'architettura approvata.
+- Nessuna nuova dipendenza esterna o modifica all'architettura approvata[cite: 3].
 
 **Limiti**
 
-Il Compatibility Checker realizza un'analisi statica delle specifiche OpenAPI e non costituisce una prova generale di compatibilità semantica o comportamentale dei microservizi.
+Il Compatibility Checker realizza un'analisi statica delle specifiche OpenAPI e non costituisce una prova generale di compatibilità semantica o comportamentale dei microservizi[cite: 3].
 
-Le modifiche relative a costrutti complessi di JSON Schema, vincoli non supportati e alcuni effetti indiretti dei riferimenti condivisi possono produrre evidenze `UNKNOWN`. L'approccio conservativo può comportare l'apertura di finestre di opposizione anche in presenza di modifiche effettivamente retrocompatibili.
+Le modifiche relative a costrutti complessi di JSON Schema, vincoli non supportati e alcuni effetti indiretti dei riferimenti condivisi possono produrre evidenze `UNKNOWN`. L'approccio conservativo può comportare l'apertura di finestre di opposizione anche in presenza di modifiche effettivamente retrocompatibili[cite: 3].
 
-Il benchmark comprende il confronto strutturale, la risoluzione dei riferimenti, la classificazione tecnica, l'applicazione della politica, la generazione del report e il calcolo degli hash. Sono esclusi upload, parsing, validazione OpenAPI iniziale, comunicazione RPC, trasporto REST, notarizzazione e persistenza.
+Il benchmark comprende il confronto strutturale, la risoluzione dei riferimenti, la classificazione tecnica, l'applicazione della politica, la generazione del report e il calcolo degli hash. Sono esclusi upload, parsing, validazione OpenAPI iniziale, comunicazione RPC, trasporto REST, notarizzazione e persistenza[cite: 3].
 
-La memoria misurata mediante `tracemalloc` rappresenta le allocazioni Python tracciate e non l'intera memoria residente del processo.
+La memoria misurata mediante `tracemalloc` rappresenta le allocazioni Python tracciate e non l'intera memoria residente del processo[cite: 3].
 
-I risultati costituiscono una validazione prestazionale preliminare del Checker e non una verifica definitiva di NFR-06.
+I risultati costituiscono una validazione prestazionale preliminare del Checker e non una verifica definitiva di NFR-06[cite: 3].
 
 **Attività successive**
 
@@ -122,17 +145,17 @@ I risultati costituiscono una validazione prestazionale preliminare del Checker 
 - Integrare la persistenza degli artefatti canonici durante I-06.
 - Integrare la lettura della politica autorizzata mediante Blockchain Adapter durante I-07.
 - Completare il workflow REST di analisi, notarizzazione e persistenza durante I-08.
-- Eseguire i benchmark end-to-end delle REST API e del recupero degli artefatti durante I-14.14.
+- Eseguire i benchmark end-to-end delle REST API e del recupero degli artefatti durante I-14.14[cite: 3].
 
-**Prossima attività — I-05: Notary Engine.** Implementare la costruzione, la codifica EIP-712, la firma e la verifica delle attestazioni secondo le decisioni D-36–D-45 definite in [ATTESTATION.md](design/ATTESTATION.md).
+**Prossima attività — I-05: Notary Engine.** Implementare la costruzione, la codifica EIP-712, la firma e la verifica delle attestazioni secondo le decisioni D-36–D-45 definite in [ATTESTATION.md](design/ATTESTATION.md)[cite: 3].
 
 ## 17 dicembre 2026
 
 ### Implementation — I-01: Shared OpenAPI Package
 
-È stata completata l'implementazione dello Shared OpenAPI Package, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-07–D-13 definite in [CANONICALIZATION.md](design/CANONICALIZATION.md).
+È stata completata l'implementazione dello Shared OpenAPI Package, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-07–D-13 definite in [CANONICALIZATION.md](design/CANONICALIZATION.md)[cite: 3].
 
-Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, costituisce l'implementazione condivisa destinata al Backend e all'Embedded Deployment Gate.
+Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, costituisce l'implementazione condivisa destinata al Backend e all'Embedded Deployment Gate[cite: 3].
 
 | Subtask | Attività completata | Test |
 |---|---|---|
@@ -142,7 +165,7 @@ Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, 
 | I-01.4 | SHA-256 Artifact Hashing | 16 |
 | I-01.5 | Package Interface & Packaging | 2 |
 | I-01.6 | Integration & Golden Tests | 16 |
-| **Totale** | | **189** |
+| **Totale** | | **189**[cite: 3] |
 
 **Componenti implementati**
 
@@ -151,7 +174,7 @@ Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, 
 - `canonicalizer.py`: serializzazione JSON deterministica in UTF-8 senza alterazione del documento originale.
 - `hashing.py`: calcolo SHA-256 e conversione tra digest binario e rappresentazione esadecimale.
 - `__init__.py`: definizione dell'interfaccia pubblica del package.
-- `pyproject.toml`: configurazione del packaging e delle dipendenze condivise.
+- `pyproject.toml`: configurazione del packaging e delle dipendenze condivise[cite: 3].
 
 **Verifiche eseguite**
 
@@ -160,7 +183,7 @@ Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, 
 - Equivalenza tra documenti YAML, JSON e dizionari Python.
 - Verifica della riproducibilità in ambiente Windows e Docker Linux.
 - Verifica del rifiuto degli input invalidi e dei riferimenti esterni.
-- Code review tra i membri del team.
+- Code review tra i membri del team[cite: 3].
 
 **Scelte implementative**
 
@@ -172,19 +195,19 @@ Il package `contractchain_openapi`, indipendente da FastAPI e dalla blockchain, 
 - Profondità massima delle strutture: 100 livelli.
 - Numero massimo di nodi: 250.000.
 - Controllo conservativo delle chiavi relative ai riferimenti nell'intero documento.
-- Distinzione tra errori di validazione ed errori tecnici del validatore.
+- Distinzione tra errori di validazione ed errori tecnici del validatore[cite: 3].
 
 **Limiti**
 
-La canonicalizzazione non implementa integralmente RFC 8785 e non garantisce equivalenza semantica tra specifiche OpenAPI. Il controllo dei riferimenti può rifiutare chiavi riservate presenti in dati esemplificativi. I limiti strutturali introdotti riducono il rischio di esaurimento delle risorse, senza garantire una protezione assoluta.
+La canonicalizzazione non implementa integralmente RFC 8785 e non garantisce equivalenza semantica tra specifiche OpenAPI. Il controllo dei riferimenti può rifiutare chiavi riservate presenti in dati esemplificativi. I limiti strutturali introdotti riducono il rischio di esaurimento delle risorse, senza garantire una protezione assoluta[cite: 3].
 
-I test del Compatibility Report utilizzano artefatti sintetici. L'integrazione con il modello definitivo del report e con il Deployment Gate sarà verificata rispettivamente durante I-02 e I-12.
+I test del Compatibility Report utilizzano artefatti sintetici. L'integrazione con il modello definitivo del report e con il Deployment Gate sarà verificata rispettivamente durante I-02 e I-12[cite: 3].
 
 ## 10 dicembre 2026
 
 ### Interface Design — Deployment Gate
 
-Il team ha completato la revisione e approvato [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md), formalizzando le decisioni D-107–D-121 e i relativi allineamenti.
+Il team ha completato la revisione e approvato [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md), formalizzando le decisioni D-107–D-121 e i relativi allineamenti[cite: 3].
 
 | Decisione | Regola |
 |---|---|
@@ -202,11 +225,11 @@ Il team ha completato la revisione e approvato [DEPLOYMENT_GATE.md](design/DEPLO
 | D-118 – Nginx Reverse Proxy & Traffic Management | Switch dopo Gate/readiness/smoke test, routing per versione per migrazioni. |
 | D-119 – Rollback Management | Ripristino del routing o nuovo startup autorizzato; baseline invariata. |
 | D-120 – Security & Observability | Consorzio cooperativo, governance indipendente, logging locale. |
-| D-121 – Testing & Demonstration Scenario | Demo Order/Payment, NFR-01, NFR-05 e NFR-09, benchmark startup. |
+| D-121 – Testing & Demonstration Scenario | Demo Order/Payment, NFR-01, NFR-05 e NFR-09, benchmark startup[cite: 3]. |
 
-**Allineamenti.** Nginx aggiunto allo stack, Blue-Green come approccio complementare, HLA aggiornato nel sorgente, verifica della continuità precisata senza alterare gli NFR. Nessun cambiamento a Solidity ABI, EIP-712, schema SQLite (21 tabelle), catalogo REST o politiche di governance.
+**Allineamenti.** Nginx aggiunto allo stack, Blue-Green come approccio complementare, HLA aggiornato nel sorgente, verifica della continuità precisata senza alterare gli NFR. Nessun cambiamento a Solidity ABI, EIP-712, schema SQLite (21 tabelle), catalogo REST o politiche di governance[cite: 3].
 
-**Limiti.** Il Gate verifica il contratto OpenAPI generato all'avvio nell'infrastruttura cooperativa concordata, non certifica l'intero codice eseguibile. La continuità dipende anche da Docker/Nginx; approvazione non significa retrocompatibilità. Il proxy non decide la governance. La configurazione e il nodo RPC sono fidati; la demo Hardhat non costituisce una rete distribuita reale.
+**Limiti.** Il Gate verifica il contratto OpenAPI generato all'avvio nell'infrastruttura cooperativa concordata, non certifica l'intero codice eseguibile. La continuità dipende anche da Docker/Nginx; approvazione non significa retrocompatibilità. Il proxy non decide la governance. La configurazione e il nodo RPC sono fidati; la demo Hardhat non costituisce una rete distribuita reale[cite: 3].
 
 **Attività implementative successive**
 
@@ -214,11 +237,11 @@ Il team ha completato la revisione e approvato [DEPLOYMENT_GATE.md](design/DEPLO
 - Generare ABI/manifest dal deployment, implementare persistenza, REST, frontend e gestione delle credenziali.
 - Implementare listener, Outbox, Git Publisher e Notification Service; predisporre repository e contatti dimostrativi.
 - Implementare Embedded Gate, Dockerfile, Compose, immagini Payment v1/v2, Order e Nginx OSS con versione fissata; renderizzare e verificare l'HLA.
-- Eseguire golden tests di canonicalizzazione, interoperabilità EIP-712, test Solidity/Python/REST, scenari Git/SMTP e test end-to-end Docker/Nginx; misurare gli NFR e il gas. Le verifiche isolate dei frammenti documentali non costituiscono test applicativi del sistema.
+- Eseguire golden tests di canonicalizzazione, interoperabilità EIP-712, test Solidity/Python/REST, scenari Git/SMTP e test end-to-end Docker/Nginx; misurare gli NFR e il gas. Le verifiche isolate dei frammenti documentali non costituiscono test applicativi del sistema[cite: 3].
 
 ### Interface Design — Git Notifier
 
-Il team ha completato la revisione e approvato [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md), le decisioni D-92–D-106 e gli allineamenti documentali, incluso lo schema consolidato D-105.
+Il team ha completato la revisione e approvato [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md), le decisioni D-92–D-106 e gli allineamenti documentali, incluso lo schema consolidato D-105[cite: 3].
 
 | Decisione | Regola |
 |---|---|
@@ -236,20 +259,20 @@ Il team ha completato la revisione e approvato [GIT_NOTIFIER.md](design/GIT_NOTI
 | D-103 – Retry & Failure Management | Backoff, retry limitati e recovery amministrativo Git. |
 | D-104 – External Operation Idempotency | Riconciliazione Git; SMTP best effort senza reinvio automatico di esiti incerti. |
 | D-105 – Persistence & REST Status Mapping | DDL/ER consolidati, 21 tabelle; cancelled e byType nelle viste REST. |
-| D-106 – Security, Testing & Limitations | Verifiche previste e assunzioni operative esplicite. |
+| D-106 – Security, Testing & Limitations | Verifiche previste e assunzioni operative esplicite[cite: 3]. |
 
-Il DDL consolidato è stato eseguito isolatamente su SQLite 3.46.1 con 34 controlli mirati superati. Non sono stati rieseguiti integralmente i 31 controlli precedenti; nessun test applicativo, rendering PlantUML, richiesta GitHub operativa, invio SMTP reale o benchmark è stato eseguito.
+Il DDL consolidato è stato eseguito isolatamente su SQLite 3.46.1 con 34 controlli mirati superati. Non sono stati rieseguiti integralmente i 31 controlli precedenti; nessun test applicativo, rendering PlantUML, richiesta GitHub operativa, invio SMTP reale o benchmark è stato eseguito[cite: 3].
 
-**Limiti.** GitHub è una proiezione eventualmente consistente, dipende dai permessi e dalla disponibilità del servizio; la pubblicazione non condiziona il Gate. Le email possono essere perse o avere esito incerto; la consegna non è garantita. Il reminder usa tempo blockchain (30 s demo / 30 min scenario operativo), non richiede un voto favorevole e non modifica la deadline o il principio di silenzio-assenso. Una decisione già registrata non viene annullata da anomalie off-chain.
+**Limiti.** GitHub è una proiezione eventualmente consistente, dipende dai permessi e dalla disponibilità del servizio; la pubblicazione non condiziona il Gate. Le email possono essere perse o avere esito incerto; la consegna non è garantita. Il reminder usa tempo blockchain (30 s demo / 30 min scenario operativo), non richiede un voto favorevole e non modifica la deadline o il principio di silenzio-assenso. Una decisione già registrata non viene annullata da anomalie off-chain[cite: 3].
 
 **Attività rinviate**
 
 - Definire verifica runtime, Fail-Closed, rollback e orchestrazione Docker in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
-- Configurare repository, permessi, credenziale GitHub, contatti e SMTP; implementare migrazioni e servizi, test end-to-end, verifiche temporali Hardhat e benchmark.
+- Configurare repository, permessi, credenziale GitHub, contatti e SMTP; implementare migrazioni e servizi, test end-to-end, verifiche temporali Hardhat e benchmark[cite: 3].
 
 ### Interface Design — Database Schema
 
-Il team ha completato la revisione e approvato [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md), comprese le decisioni D-77–D-91 e gli allineamenti documentali.
+Il team ha completato la revisione e approvato [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md), comprese le decisioni D-77–D-91 e gli allineamenti documentali[cite: 3].
 
 | Decisione | Regola approvata |
 |---|---|
@@ -267,22 +290,22 @@ Il team ha completato la revisione e approvato [DATABASE_SCHEMA.md](design/DATAB
 | D-88 – Events & Checkpoint Persistence | Persistenza atomica dei log, proiezioni, attività e checkpoint. |
 | D-89 – REST Idempotency Persistence | Riserva univoca, fingerprint, token di tentativo e risultato atomico. |
 | D-90 – Transactional Outbox Persistence | Attività persistenti, pubblicazioni Git e notifiche individuali. |
-| D-91 – Integrity, Recovery & Testing | Vincoli, indici, retention, backup e verifiche. |
+| D-91 – Integrity, Recovery & Testing | Vincoli, indici, retention, backup e verifiche[cite: 3]. |
 
-Il DDL iniziale comprende 21 tabelle, incluse 20 applicative e una tecnica per le migrazioni. È stato verificato isolatamente su SQLite 3.46.1 con 31 controlli superati, inclusi vincoli, tipi, deduplicazione, integrità e rollback. Non è ancora stato applicato al database di progetto; non sono stati eseguiti test applicativi, crittografici, concorrenti multi-processo o benchmark. Il diagramma ER è definito in PlantUML; il rendering resta da verificare.
+Il DDL iniziale comprende 21 tabelle, incluse 20 applicative e una tecnica per le migrazioni. È stato verificato isolatamente su SQLite 3.46.1 con 31 controlli superati, inclusi vincoli, tipi, deduplicazione, integrità e rollback. Non è ancora stato applicato al database di progetto; non sono stati eseguiti test applicativi, crittografici, concorrenti multi-processo o benchmark. Il diagramma ER è definito in PlantUML; il rendering resta da verificare[cite: 3].
 
-**Limiti e assunzioni.** SQLite ha un solo writer, il filesystem non partecipa alla transazione SQL e l'indice può essere arretrato. Il contesto di deployment richiede verifica e gestione amministrativa dei reset. Le API Key non provano il possesso del wallet. La deduplicazione delle attività locali non garantisce Exactly-Once degli effetti GitHub/SMTP.
+**Limiti e assunzioni.** SQLite ha un solo writer, il filesystem non partecipa alla transazione SQL e l'indice può essere arretrato. Il contesto di deployment richiede verifica e gestione amministrativa dei reset. Le API Key non provano il possesso del wallet. La deduplicazione delle attività locali non garantisce Exactly-Once degli effetti GitHub/SMTP[cite: 3].
 
 **Attività rinviate**
 
 - Completare il workflow Git/PR, contatti, stati delle attività, retry, riconciliazione e mapping REST in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md), con eventuale affinamento del DDL D-90.
 - Definire verifica runtime, Fail-Closed, rollback e orchestrazione in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
-- Implementare migrazioni, Repository e gestione degli artefatti; eseguire test di concorrenza, integrazione, interoperabilità, recovery e benchmark.
+- Implementare migrazioni, Repository e gestione degli artefatti; eseguire test di concorrenza, integrazione, interoperabilità, recovery e benchmark[cite: 3].
 
 ## 9 dicembre 2026
 
 ### Interface Design — REST API
-Il team ha completato la revisione e approvato [REST_API.md](design/REST_API.md), formalizzando le decisioni D-62–D-76.
+Il team ha completato la revisione e approvato [REST_API.md](design/REST_API.md), formalizzando le decisioni D-62–D-76[cite: 3].
 
 | Decisione | Regola approvata |
 |---|---|
@@ -300,11 +323,11 @@ Il team ha completato la revisione e approvato [REST_API.md](design/REST_API.md)
 | D-73 – Error Handling | Errori applicativi strutturati e codici HTTP coerenti. |
 | D-74 – Idempotency & Concurrency | Idempotency-Key per le richieste di creazione e gestione delle analisi concorrenti. |
 | D-75 – API Security & Input Limits | Validazione, protezione delle credenziali e limiti configurabili. |
-| D-76 – API Documentation & Testing | Documentazione OpenAPI, test pytest e benchmark end-to-end. |
+| D-76 – API Documentation & Testing | Documentazione OpenAPI, test pytest e benchmark end-to-end[cite: 3]. |
 
-**Limiti e assunzioni di fiducia.** Il consorzio è responsabile del provisioning delle API Key e della loro associazione agli indirizzi Ethereum delle organizzazioni. L'autenticazione REST non dimostra il possesso del wallet e non consente di firmare transazioni blockchain. La compromissione di una API Key può consentire accessi indebiti alle funzionalità off-chain fino alla revoca della credenziale.
+**Limiti e assunzioni di fiducia.** Il consorzio è responsabile del provisioning delle API Key e della loro associazione agli indirizzi Ethereum delle organizzazioni. L'autenticazione REST non dimostra il possesso del wallet e non consente di firmare transazioni blockchain. La compromissione di una API Key può consentire accessi indebiti alle funzionalità off-chain fino alla revoca della credenziale[cite: 3].
 
-L'indice SQLite può risultare temporaneamente arretrato rispetto alla blockchain. La correlazione delle proposte avviene mediante digest delle attestazioni e non mediante identificatori dichiarati arbitrariamente dal frontend.
+L'indice SQLite può risultare temporaneamente arretrato rispetto alla blockchain. La correlazione delle proposte avviene mediante digest delle attestazioni e non mediante identificatori dichiarati arbitrariamente dal frontend[cite: 3].
 
 **Attività rinviate**
 
@@ -312,12 +335,12 @@ L'indice SQLite può risultare temporaneamente arretrato rispetto alla blockchai
 - Definire la persistenza delle credenziali REST, delle richieste idempotenti, delle analisi, delle attestazioni e delle correlazioni con le proposte.
 - Definire pubblicazione Git, Pull Request, notifiche e politiche di retry in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
 - Definire la configurazione del Deployment Gate e il processo di rilascio in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
-- Eseguire i test applicativi, i test di interoperabilità e i benchmark durante l'implementazione.
+- Eseguire i test applicativi, i test di interoperabilità e i benchmark durante l'implementazione[cite: 3].
 
-Non sono stati eseguiti test applicativi durante questa fase documentale.
+Non sono stati eseguiti test applicativi durante questa fase documentale[cite: 3].
 
 ### Interface Design — SMART CONTRACT INTERFACES
-Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md), [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), [ATTESTATION.md](design/ATTESTATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md) e [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md). E' stato aggiornato [ContractChain_HLA.svg](diagrams/high_level_architecture/ContractChain_HLA.svg).
+Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md), [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), [ATTESTATION.md](design/ATTESTATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md) e [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md). E' stato aggiornato [ContractChain_HLA.svg](diagrams/high_level_architecture/ContractChain_HLA.svg)[cite: 3].
 
 | Decisione | Regola |
 | --- | --- |
@@ -336,22 +359,22 @@ Il team ha approvato definitivamente [SMART_CONTRACT_INTERFACES.md](design/SMART
 | D-58 – Read & Query Interfaces | Getter puntuali e predicati, storico indicizzato dai log. |
 | D-59 – Smart Contract Events & Custom Errors | Eventi ordinati, custom errors e azioni degli handler. |
 | D-60 – Blockchain Event Processing | Polling, checkpoint verificato e attività di notifica persistenti. |
-| D-61 – Storage, Gas & Testing | Costi, invarianti e verifiche previste per contratti e backend. |
+| D-61 – Storage, Gas & Testing | Costi, invarianti e verifiche previste per contratti e backend[cite: 3]. |
 
-**Limiti e verifiche.** Bootstrap, dipendenze, politica e chiavi notarili dipendono dall’amministrazione del consorzio. La correttezza dell’analisi dipende dal backend e dal Trusted Notary. La copia dello snapshot ha costo lineare rispetto ai Consumer e il limite pratico richiede misure del gas. La finalizzazione richiede una transazione permissionless. Le release precedentemente approvate conservano l’autorizzazione. Il polling può ritardare le notifiche; un arresto dopo l’accettazione SMTP può duplicare un invio. Reset e hash del checkpoint incoerenti richiedono sospensione e riallineamento controllato.
+**Limiti e verifiche.** Bootstrap, dipendenze, politica e chiavi notarili dipendono dall’amministrazione del consorzio. La correttezza dell’analisi dipende dal backend e dal Trusted Notary. La copia dello snapshot ha costo lineare rispetto ai Consumer e il limite pratico richiede misure del gas. La finalizzazione richiede una transazione permissionless. Le release precedentemente approvate conservano l’autorizzazione. Il polling può ritardare le notifiche; un arresto dopo l’accettazione SMTP può duplicare un invio. Reset e hash del checkpoint incoerenti richiedono sospensione e riallineamento controllato[cite: 3].
 
 **Attività rinviate**
 - Definire endpoint, paginazione e modelli Pydantic in [REST_API.md](design/REST_API.md), indicato come prossimo documento da progettare.
 - Definire tabelle, indici e persistenza di eventi, attestazioni e attività in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md).
 - Definire contatti, pubblicazione Git e Pull Request, correlazione degli artefatti, retry e coordinamento dei worker in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
 - Definire configurazione del Gate, rollback e orchestrazione Docker in [DEPLOYMENT_GATE.md](design/DEPLOYMENT_GATE.md).
-- Durante l’implementazione, compilare le interfacce, generare le ABI, verificare interoperabilità e recupero dopo errori e misurare prestazioni e consumo del gas.
+- Durante l’implementazione, compilare le interfacce, generare le ABI, verificare interoperabilità e recupero dopo errori e misurare prestazioni e consumo del gas[cite: 3].
 
 ## 7 dicembre 2026
 
 ### Interface Design — Attestation
 
-Il team ha approvato definitivamente [ATTESTATION.md](design/ATTESTATION.md), incluse le tre precisazioni sugli invarianti, sui limiti delle chiavi notarili e sulla verifica storica del report. Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md).
+Il team ha approvato definitivamente [ATTESTATION.md](design/ATTESTATION.md), incluse le tre precisazioni sugli invarianti, sui limiti delle chiavi notarili e sulla verifica storica del report. Sono approvati anche gli aggiornamenti di allineamento a [API_IDENTITY.md](design/API_IDENTITY.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md)[cite: 3].
 
 | Decisione | Regola approvata |
 |---|---|
@@ -364,22 +387,22 @@ Il team ha approvato definitivamente [ATTESTATION.md](design/ATTESTATION.md), in
 | D-42 – Notary Identity & Key Rotation | Un Trusted Notary logico, al massimo una chiave attiva e fino a due chiavi di riserva. Rotazione e revoca sono amministrative. |
 | D-43 – Attestation Generation Workflow | Solo il risultato conclusivo della pipeline autorizzata può essere firmato e consegnato dopo la persistenza. |
 | D-44 – On-Chain Attestation Verification | Il contratto verifica firma, firmatario attivo e condizioni di ammissione nella transazione del Provider. |
-| D-45 – Attestation Persistence & Auditability | Artefatti e attestazioni complete off-chain. Digest, firmatario recuperato e dati di governance on-chain. |
+| D-45 – Attestation Persistence & Auditability | Artefatti e attestazioni complete off-chain. Digest, firmatario recuperato e dati di governance on-chain[cite: 3]. |
 
-**Limiti e assunzioni di fiducia.** La verifica on-chain della firma garantisce autenticità e integrità delle dichiarazioni firmate. L’effettiva esecuzione e la correttezza dell’analisi dipendono dal backend e dal Trusted Notary. Il consorzio è responsabile della custodia delle riserve e della rotazione delle chiavi, che richiede un intervento amministrativo. La revoca di emergenza può sospendere le nuove ammissioni. Le proposte già ammesse proseguono e le release già autorizzate conservano la propria autorizzazione.
+**Limiti e assunzioni di fiducia.** La verifica on-chain della firma garantisce autenticità e integrità delle dichiarazioni firmate. L’effettiva esecuzione e la correttezza dell’analisi dipendono dal backend e dal Trusted Notary. Il consorzio è responsabile della custodia delle riserve e della rotazione delle chiavi, che richiede un intervento amministrativo. La revoca di emergenza può sospendere le nuove ammissioni. Le proposte già ammesse proseguono e le release già autorizzate conservano la propria autorizzazione[cite: 3].
 
-Un reset completo di Hardhat può ricreare lo stesso dominio EIP-712 con lo stato dei nonce azzerato. Il nuovo ambiente richiede l’invalidazione degli artefatti locali precedenti e chiavi notarili dedicate. L’audit storico dipende dalla disponibilità degli artefatti off-chain e dei dati storici della blockchain. Per verificare `reportHash` si applica SHA-256 ai byte canonici originariamente conservati.
+Un reset completo di Hardhat può ricreare lo stesso dominio EIP-712 con lo stato dei nonce azzerato. Il nuovo ambiente richiede l’invalidazione degli artefatti locali precedenti e chiavi notarili dedicate. L’audit storico dipende dalla disponibilità degli artefatti off-chain e dei dati storici della blockchain. Per verificare `reportHash` si applica SHA-256 ai byte canonici originariamente conservati[cite: 3].
 
 **Attività rinviate**
 
 - Definire strutture Solidity, funzioni ABI, eventi e interazioni tra smart contract in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Dopo l’approvazione delle interfacce, aggiornare il diagramma HLA.
 - Definire i modelli REST e Pydantic in [REST_API.md](design/REST_API.md) e lo schema di persistenza delle attestazioni in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md).
 - Durante l’implementazione, generare il Golden Test Vector EIP-712 e verificarne l’interoperabilità tra Python e Solidity. Il vettore non è ancora stato verificato.
-- Eseguire i test applicativi e crittografici, i benchmark prestazionali e le misure di consumo del gas. In questa fase documentale non sono stati eseguiti test applicativi.
+- Eseguire i test applicativi e crittografici, i benchmark prestazionali e le misure di consumo del gas. In questa fase documentale non sono stati eseguiti test applicativi[cite: 3].
 
 ### Interface Design — Governance Rules
 
-Il team ha completato la revisione e approvato [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), comprese le precisazioni sulla D-34. Sono completati **4 documenti su 10 (40%)**: API Identity, Canonicalization, Compatibility Checker e Governance Rules. Le decisioni implementative approvate coprono **D-01–D-35**. Il prossimo documento è [ATTESTATION.md](design/ATTESTATION.md).
+Il team ha completato la revisione e approvato [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md), comprese le precisazioni sulla D-34. Sono completati **4 documenti su 10 (40%)**: API Identity, Canonicalization, Compatibility Checker e Governance Rules. Le decisioni implementative approvate coprono **D-01–D-35**. Il prossimo documento è [ATTESTATION.md](design/ATTESTATION.md)[cite: 3].
 
 | Decisione approvata | Regola |
 |---|---|
@@ -394,24 +417,24 @@ Il team ha completato la revisione e approvato [GOVERNANCE_RULES.md](design/GOVE
 | D-32 – Proposal Finalization | A partire dalla deadline qualsiasi account può finalizzare con una transazione. Fino alla sua esecuzione la proposta resta `Pending`. |
 | D-33 – Zero-Consumer Scenario | Con zero Consumer e flag falso si applica il Fast-Track. Con flag vero la proposta attende la finestra ordinaria con snapshot vuoto e viene approvata alla finalizzazione. |
 | D-34 – Compatibility Policy Authorization | Il consorzio autorizza e versiona on-chain una politica globale, inizialmente Backward/1. Il backend legge strategia e versione insieme o dallo stesso stato della blockchain e usa l’implementazione delle regole della revisione autorizzata. Se la revisione manca, interrompe il flusso senza fallback né attestazione utilizzabile. All’ammissione il contratto rifiuta attestazioni obsolete. Le proposte già ammesse conservano la politica originaria. |
-| D-35 – Previous Release Authorization | La Current Baseline è l’ultima versione approvata per API e guida le analisi successive. Le Authorized Releases conservano tutte le triple approvate `(apiId, version, openApiHash)`, anche per il rollback. |
+| D-35 – Previous Release Authorization | La Current Baseline è l’ultima versione approvata per API e guida le analisi successive. Le Authorized Releases conservano tutte le triple approvate `(apiId, version, openApiHash)`, anche per il rollback[cite: 3]. |
 
-Il team ha approvato gli aggiornamenti a [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md), [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [REQUIREMENTS.md](REQUIREMENTS.md), [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md), [API_IDENTITY.md](design/API_IDENTITY.md), [CANONICALIZATION.md](design/CANONICALIZATION.md) e [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md).
+Il team ha approvato gli aggiornamenti a [ARCHITECTURE.md](ARCHITECTURE.md), [PATTERNS.md](PATTERNS.md), [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [REQUIREMENTS.md](REQUIREMENTS.md), [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md), [API_IDENTITY.md](design/API_IDENTITY.md), [CANONICALIZATION.md](design/CANONICALIZATION.md) e [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md)[cite: 3].
 
-**Limiti e fiducia.** Il bootstrap e le adesioni prima dello snapshot dipendono dall’amministrazione del consorzio. La firma permette di verificare la provenienza dell’attestazione e la politica dichiarata. La corretta esecuzione delle regole dipende dal backend e dal Trusted Notary. Il silenzio di un Consumer non prova una revisione umana. Con pochi Consumer il potere di opposizione è concentrato, mentre al crescere dell’elettorato aumenta il costo della copia on-chain. La finalizzazione richiede che qualcuno invii una transazione. Una release obsoleta o vulnerabile può restare autorizzata. La continuità del servizio dipende anche dal deployment Docker.
+**Limiti e fiducia.** Il bootstrap e le adesioni prima dello snapshot dipendono dall’amministrazione del consorzio. La firma permette di verificare la provenienza dell’attestazione e la politica dichiarata. La corretta esecuzione delle regole dipende dal backend e dal Trusted Notary. Il silenzio di un Consumer non prova una revisione umana. Con pochi Consumer il potere di opposizione è concentrato, mentre al crescere dell’elettorato aumenta il costo della copia on-chain. La finalizzazione richiede che qualcuno invii una transazione. Una release obsoleta o vulnerabile può restare autorizzata. La continuità del servizio dipende anche dal deployment Docker[cite: 3].
 
 **Attività rinviate**
 
 - Definire in [ATTESTATION.md](design/ATTESTATION.md) il formato, la codifica crittografica firmata e la replay protection dell’attestazione notarile.
 - Definire firme ABI, strutture dati ed eventi in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md). Aggiornare in seguito il diagramma HLA, inclusa l’etichetta preliminare `castVote()`.
 - Specificare come il [Notifier](design/GIT_NOTIFIER.md) recupera lo snapshot e come il [Deployment Gate](design/DEPLOYMENT_GATE.md) verifica la release, gestisce il rollback e si integra nel deployment.
-- Eseguire i test applicativi e i benchmark del consumo di gas delle operazioni di scrittura, misurando in particolare il costo dello snapshot al variare del numero di Consumer.
+- Eseguire i test applicativi e i benchmark del consumo di gas delle operazioni di scrittura, misurando in particolare il costo dello snapshot al variare del numero di Consumer[cite: 3].
 
 ## 5 dicembre 2026
 
 ### Interface Design — Compatibility Checker
 
-Il team ha completato la progettazione del Compatibility Checker e ha approvato le decisioni D-14–D-23. Ha approvato anche l’allineamento di `design/CANONICALIZATION.md`, `ARCHITECTURE.md`, `PATTERNS.md`, `PROJECT_CONTEXT.md` e `TECHNOLOGY_STACK.md`. [Documento approvato](design/COMPATIBILITY_CHECKER.md)
+Il team ha completato la progettazione del Compatibility Checker e ha approvato le decisioni D-14–D-23. Ha approvato anche l’allineamento di `design/CANONICALIZATION.md`, `ARCHITECTURE.md`, `PATTERNS.md`, `PROJECT_CONTEXT.md` e `TECHNOLOGY_STACK.md`. [Documento approvato](design/COMPATIBILITY_CHECKER.md)[cite: 3]
 
 | Decisione | Regola approvata |
 |---|---|
@@ -424,19 +447,19 @@ Il team ha completato la progettazione del Compatibility Checker e ha approvato 
 | D-20 – Compatibility Report | Il report JSON è deterministico, versionato e immutabile. Distingue la classificazione tecnica di ogni modifica dalla decisione di revisione presa dalla strategia. |
 | D-21 – Significato operativo di `hasBreaking` | Ad analisi conclusa, il flag è `true` se almeno una modifica ha `requiresReview=true`, anche con zero rotture accertate. L’esito è `REQUIRES_REVIEW` e si apre l’Objection Window. Con `false` l’esito è `COMPATIBLE` e la proposta può accedere al Fast-Track, subordinato ai controlli on-chain. Un’analisi fallita non produce un flag utilizzabile. |
 | D-22 – Interfaccia e struttura interna | Nel backend il Context riceve la strategia tramite dependency injection. Il confronto usa comparator, resolver, catalogo di regole e modelli Pydantic. |
-| D-23 – Test e benchmark | Sono previsti test pytest per regole, strategie e integrazione, benchmark del Checker e misure end-to-end. La verifica delle prestazioni resta da eseguire durante l’implementazione. |
+| D-23 – Test e benchmark | Sono previsti test pytest per regole, strategie e integrazione, benchmark del Checker e misure end-to-end. La verifica delle prestazioni resta da eseguire durante l’implementazione[cite: 3]. |
 
-**Limiti.** Il Checker valuta le specifiche OpenAPI. Il comportamento a runtime e le aspettative non dichiarate dei Consumer restano fuori perimetro. Una proposta con rilievi `UNKNOWN` può essere approvata per silenzio-assenso secondo le regole on-chain. Il report conserva l’incertezza tecnica anche dopo l’approvazione.
+**Limiti.** Il Checker valuta le specifiche OpenAPI. Il comportamento a runtime e le aspettative non dichiarate dei Consumer restano fuori perimetro. Una proposta con rilievi `UNKNOWN` può essere approvata per silenzio-assenso secondo le regole on-chain. Il report conserva l’incertezza tecnica anche dopo l’approvazione[cite: 3].
 
-**Decisioni rinviate.** Restano da definire configurazione e autorizzazione della politica, firme Python, dettagli della serializzazione versionata del report (incluso l’ordinamento a parità di posizione) e perimetro esatto dei metadati ammessi. I documenti dedicati preciseranno le regole temporali e decisionali dell’opposizione, la struttura firmata dell’attestazione e le interfacce di persistenza e REST.
+**Decisioni rinviate.** Restano da definire configurazione e autorizzazione della politica, firme Python, dettagli della serializzazione versionata del report (incluso l’ordinamento a parità di posizione) e perimetro esatto dei metadati ammessi. I documenti dedicati preciseranno le regole temporali e decisionali dell’opposizione, la struttura firmata dell’attestazione e le interfacce di persistenza e REST[cite: 3].
 
-**Prossima attività — Governance Rules.** Definire le regole di opposizione e finalizzazione delle proposte in [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md).
+**Prossima attività — Governance Rules.** Definire le regole di opposizione e finalizzazione delle proposte in [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md)[cite: 3].
 
 ## 4 dicembre 2026
 
 ### Interface Design — OpenAPI Canonicalization
 
-La progettazione di **OpenAPI Canonicalization** è completata. Il team ha revisionato e approvato il documento che definisce come backend e Deployment Gate ottengono gli stessi byte canonici e la stessa impronta per una specifica. [Documento approvato](design/CANONICALIZATION.md)
+La progettazione di **OpenAPI Canonicalization** è completata. Il team ha revisionato e approvato il documento che definisce come backend e Deployment Gate ottengono gli stessi byte canonici e la stessa impronta per una specifica. [Documento approvato](design/CANONICALIZATION.md)[cite: 3]
 
 | Decisione | Regola approvata |
 |---|---|
@@ -446,27 +469,27 @@ La progettazione di **OpenAPI Canonicalization** è completata. Il team ha revis
 | D-10 – Reference Management | Le specifiche sono autocontenute. I riferimenti interni tramite JSON Pointer vengono verificati e conservati senza espansione. L’hash comprende anche `components`. I riferimenti esterni sono esclusi. |
 | D-11 – Document Validation | Sono previsti tre livelli di controllo: parsing, conformità OpenAPI e restrizioni ContractChain. Per la validazione offline è concordata la futura dipendenza `openapi-spec-validator`. Input invalidi, casi non supportati ed errori interrompono il flusso prima di un’attestazione utilizzabile. |
 | D-12 – Artifact Hashing | `openApiHash` e `reportHash` sono SHA-256 dei byte canonici dei rispettivi artefatti. Il report conservato è immutabile. Keccak-256 resta dedicato ad `apiId`. |
-| D-13 – Shared Canonicalization Library | È prevista l’introduzione del package Python `shared/contractchain_openapi/`, indipendente da FastAPI e dalla blockchain. Backend e Deployment Gate useranno la stessa versione per canonicalizzazione e hashing. |
+| D-13 – Shared Canonicalization Library | È prevista l’introduzione del package Python `shared/contractchain_openapi/`, indipendente da FastAPI e dalla blockchain. Backend e Deployment Gate useranno la stessa versione per canonicalizzazione e hashing[cite: 3]. |
 
 **Verifiche da svolgere durante l’implementazione**
 
 - **Strutture YAML cicliche.** Verificare che i cicli introdotti da alias YAML siano rilevati e rifiutati prima della serializzazione JSON. Verificare separatamente gli schemi con un `$ref` interno ricorsivo, che deve essere conservato senza espansione.
 - **Precisione numerica.** Verificare i casi limite del parsing e della serializzazione per individuare perdite di precisione. Includere il caso di `1` e `1.0`, che possono avere byte canonici distinti.
-- **Riproducibilità delle dipendenze.** Verificare che le dipendenze del package siano riproducibili negli ambienti del backend e del Gate. Eseguire gli stessi golden tests su Windows e in Docker Linux e confrontare byte e digest con i valori attesi.
+- **Riproducibilità delle dipendenze.** Verificare che le dipendenze del package siano riproducibili negli ambienti del backend e del Gate. Eseguire gli stessi golden tests su Windows e in Docker Linux e confrontare byte e digest con i valori attesi[cite: 3].
 
-**Decisioni rinviate.** La struttura del Compatibility Report, le strategie di confronto, le breaking changes e i casi non analizzabili saranno definiti nel documento del Compatibility Checker. Campi e codifica firmata dell’attestazione spettano al [documento sull’attestazione](design/ATTESTATION.md). Restano per la fase implementativa il packaging, la distribuzione nei container, le interfacce Python e la configurazione di PyYAML e del validatore offline.
+**Decisioni rinviate.** La struttura del Compatibility Report, le strategie di confronto, le breaking changes e i casi non analizzabili saranno definiti nel documento del Compatibility Checker. Campi e codifica firmata dell’attestazione spettano al [documento sull’attestazione](design/ATTESTATION.md). Restano per la fase implementativa il packaging, la distribuzione nei container, le interfacce Python e la configurazione di PyYAML e del validatore offline[cite: 3].
 
-**Prossima attività — Compatibility Checker.** Definire le strategie di confronto, i criteri di classificazione degli esiti e la struttura del report. [Documento di progettazione](design/COMPATIBILITY_CHECKER.md)
+**Prossima attività — Compatibility Checker.** Definire le strategie di confronto, i criteri di classificazione degli esiti e la struttura del report. [Documento di progettazione](design/COMPATIBILITY_CHECKER.md)[cite: 3]
 
 ## 3 dicembre 2026
 
-Il prototipo dispone della configurazione iniziale di frontend, backend, blockchain e SMTP di test. Nel codice esaminato il percorso dall’upload di una specifica all’autorizzazione del rilascio è ancora da implementare. La configurazione esaminata corrisponde alla revisione `a3ed85b` di `main`.
+Il prototipo dispone della configurazione iniziale di frontend, backend, blockchain e SMTP di test. Nel codice esaminato il percorso dall’upload di una specifica all’autorizzazione del rilascio è ancora da implementare. La configurazione esaminata corrisponde alla revisione `a3ed85b` di `main`[cite: 3].
 
-La raccolta delle informazioni sull’ambiente di sviluppo è completata.
+La raccolta delle informazioni sull’ambiente di sviluppo è completata[cite: 3].
 
 ### Interface Design
 
-Il team ha completato la revisione e approvato **API Identity & Versioning**. [Documento approvato](design/API_IDENTITY.md)
+Il team ha completato la revisione e approvato **API Identity & Versioning**. [Documento approvato](design/API_IDENTITY.md)[cite: 3]
 
 | Decisione | Regola approvata |
 |---|---|
@@ -475,20 +498,20 @@ Il team ha completato la revisione e approvato **API Identity & Versioning**. [D
 | D-03 – API Versioning | La numerazione parte da 1. La candidata è l’ultima versione approvata più uno. Ogni tentativo ha un `proposalId` distinto e resta nello storico anche in caso di rigetto, che lascia invariata la versione approvata. |
 | D-04 – Initial Baseline Registration | L’amministratore autorizzato supervisiona il bootstrap manuale. Dopo validazione, canonicalizzazione e SHA-256 della specifica, la funzione provvisoriamente denominata `registerBaseline` registra la versione 1 una sola volta per API, con tracciabilità on-chain. |
 | D-05 – Baseline Selection | Il Compatibility Checker usa l’ultima versione approvata on-chain. Il Governance Smart Contract verifica che versione e hash della baseline analizzata siano ancora correnti. Una nuova approvazione aggiorna la baseline indipendentemente dal deployment. |
-| D-06 – Concurrent Proposals | È ammessa al massimo una proposta `Pending` per API. API diverse possono procedere in parallelo. Dopo l’approvazione o il rigetto si può presentare un nuovo tentativo. Una baseline superata comporta il rifiuto anche in fast-track. |
+| D-06 – Concurrent Proposals | È ammessa al massimo una proposta `Pending` per API. API diverse possono procedere in parallelo. Dopo l’approvazione o il rigetto si può presentare un nuovo tentativo. Una baseline superata comporta il rifiuto anche in fast-track[cite: 3]. |
 
 **Questioni rinviate ai successivi documenti di progettazione**
 
 - Regola esatta di normalizzazione di `apiName`, compreso il trattamento di maiuscole, spazi e Unicode.
 - Regole per ottenere i byte canonici della specifica OpenAPI e codifica dell’attestazione firmata che collega analisi, baseline e candidata.
 - Generazione e tipo di `proposalId`, firme ABI ed eventi, endpoint REST e schema SQLite.
-- Politica di revoca delle autorizzazioni al rilascio delle versioni precedenti.
+- Politica di revoca delle autorizzazioni al rilascio delle versioni precedenti[cite: 3].
 
-**Attività prevista al 3 dicembre — OpenAPI Canonicalization.** Definire come ottenere dalla specifica OpenAPI i byte canonici su cui calcolare SHA-256. [Documento di progettazione](design/CANONICALIZATION.md)
+**Attività prevista al 3 dicembre — OpenAPI Canonicalization.** Definire come ottenere dalla specifica OpenAPI i byte canonici su cui calcolare SHA-256. [Documento di progettazione](design/CANONICALIZATION.md)[cite: 3]
 
 ### Versioni osservate
 
-Le versioni rilevate dallo sviluppatore su Windows sono il riferimento per configurare i PC del team. La colonna Codex Cloud riporta i risultati della precedente verifica.
+Le versioni rilevate dallo sviluppatore su Windows sono il riferimento per configurare i PC del team. La colonna Codex Cloud riporta i risultati della precedente verifica[cite: 3].
 
 | Strumento | Ambiente locale Windows | Codex Cloud |
 |---|---|---|
@@ -497,9 +520,9 @@ Le versioni rilevate dallo sviluppatore su Windows sono il riferimento per confi
 | Python | 3.13.7 | 3.12.14 |
 | Docker | 29.9.3 (build 5457199) | Versione non rilevata |
 | Docker Compose | 5.7.1 | Versione non rilevata |
-| Mailpit | 1.34.0 (compilato con Go 1.27.4 per `linux/amd64`, eseguito in container) | Nessun container o immagine Mailpit rilevato |
+| Mailpit | 1.34.0 (compilato con Go 1.27.4 per `linux/amd64`, eseguito in container) | Nessun container o immagine Mailpit rilevato[cite: 3] |
 
-Docker Hub pubblica il tag `axllent/mailpit:v1.34.0` configurato in `compose.yaml`. Il manifest comprende la piattaforma `linux/amd64`. [Tag su Docker Hub](https://hub.docker.com/v2/repositories/axllent/mailpit/tags/v1.34.0)
+Docker Hub pubblica il tag `axllent/mailpit:v1.34.0` configurato in `compose.yaml`. Il manifest comprende la piattaforma `linux/amd64`. [Tag su Docker Hub](https://hub.docker.com/v2/repositories/axllent/mailpit/tags/v1.34.0)[cite: 3]
 
 ### Configurazione e implementazione
 
@@ -508,10 +531,10 @@ Docker Hub pubblica il tag `axllent/mailpit:v1.34.0` configurato in `compose.yam
 | Frontend | React, TypeScript, Vite, wagmi, viem e TanStack React Query nei file npm. | È presente la pagina di esempio. Restano da realizzare collegamento al wallet, upload, consultazione dei report, proposta e voto. |
 | Backend | Dipendenze Python dichiarate e directory per API, schemi, servizi, infrastruttura, artefatti e test. | Le directory contengono segnaposto. Mancano entry point FastAPI, persistenza, API Contract Manager, Compatibility Checker, Notary Engine e integrazione Git e notifiche. |
 | Blockchain | Hardhat 3, Solidity, OpenZeppelin, toolbox viem e Ignition configurati. | Contratto, deploy e test riguardano il solo esempio Counter. Consumer Dependency Registry e Governance Smart Contract sono da implementare. |
-| Infrastruttura e rilascio | Compose definisce Mailpit per le prove SMTP locali. | Mancano i servizi dimostrativi, il Deployment Gate e l’integrazione end-to-end. |
+| Infrastruttura e rilascio | Compose definisce Mailpit per le prove SMTP locali. | Mancano i servizi dimostrativi, il Deployment Gate e l’integrazione end-to-end[cite: 3]. |
 
-La guida riporta risultati di test per il template blockchain. La verifica di consolidamento è stata documentale, senza esecuzione di build, test applicativi o benchmark.
+La guida riporta risultati di test per il template blockchain. La verifica di consolidamento è stata documentale, senza esecuzione di build, test applicativi o benchmark[cite: 3].
 
 ### Documentazione
 
-La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni.
+La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni[cite: 3].

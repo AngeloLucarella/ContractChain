@@ -2,6 +2,123 @@
 
 ## 18 dicembre 2026
 
+### Implementation — I-05: Notary Engine
+
+È stata completata l'implementazione del Notary Engine, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-36–D-45 definite in [ATTESTATION.md](design/ATTESTATION.md).
+
+Il componente realizza il Blockchain Oracle Pattern — Inbound Attestation-Based, trasformando il risultato conclusivo del Compatibility Checker in un'attestazione notarile firmata e verificabile dal Governance Smart Contract mediante EIP-712 ed ECDSA.
+
+| Subtask | Attività implementata | Stato |
+|---|---|---|
+| I-05.1 | Typed Attestation Model | Implementato |
+| I-05.2 | EIP-712 Domain & Typed Data | Implementato |
+| I-05.3–I-05.4 | Cryptographic Nonce & Blockchain-Based Expiration | Implementato |
+| I-05.5–I-05.6 | Secure Key Management & Active Notary Verification | Implementato |
+| I-05.7–I-05.9 | Signing, Digest, Signer Recovery & Error Handling | Implementato |
+| I-05.10 | Golden Test Vector & Python–Solidity Interoperability | Solidity validato |
+
+**Componenti implementati**
+
+- `schemas/attestation.py`: modello Pydantic immutabile dei dodici campi firmati, validazione rigorosa dei tipi Solidity e verifica della sequenza delle versioni applicative.
+- `services/notary/eip712.py`: definizione del dominio EIP-712, dei tipi canonici e costruzione deterministica del messaggio tipizzato.
+- `services/notary/issuance.py`: generazione crittografica del nonce di 32 byte e calcolo di expiresAt mediante timestamp blockchain e TTL configurabile.
+- `services/notary/engine.py`: caricamento della chiave notarile operativa, derivazione dell'indirizzo Ethereum, verifica dell'Active Notary, validazione del Compatibility Report, costruzione dell'attestazione, firma ECDSA, calcolo del digest e recupero del firmatario.
+- `services/notary/__init__.py`: definizione dell'interfaccia pubblica del package.
+- `test-vectors/attestation_eip712.json`: Golden Test Vector condiviso tra Python e Solidity.
+- `blockchain/contracts/AttestationInterop.t.sol`: Verification Harness e test Solidity di interoperabilità mediante OpenZeppelin.
+
+**Integrazione con il Compatibility Checker**
+
+Il Notary Engine costruisce l'attestazione a partire dal ReportArtifact prodotto durante I-02, verificando la validità del modello, la rappresentazione canonica del report e la corrispondenza del digest SHA-256.
+
+Le informazioni relative all'identità dell'API, alle versioni applicative, agli hash degli artefatti, alla strategia, alla revisione della politica e al flag hasBreaking derivano dal medesimo Compatibility Report.
+
+Sono supportate le coppie BackwardCompatibilityStrategy/1 e StrictCompatibilityStrategy/2, senza fallback verso politiche differenti.
+
+Il nonce e la scadenza sono generati internamente e non possono essere scelti dal Provider.
+
+**Scelte implementative**
+
+- Modelli Pydantic immutabili con validazione rigorosa e rivalidazione prima della costruzione del messaggio.
+- Rappresentazione interna dei bytes32 mediante bytes e degli uint256 mediante interi Python esatti.
+- Separazione tra modello interno dell'attestazione e futura rappresentazione REST.
+- Dominio EIP-712 con name ContractChain, version 1, chainId e verifyingContract.
+- Generazione del nonce mediante secrets.token_bytes(32).
+- TTL predefinito pari a 3600 secondi, configurabile mediante ATTESTATION_TTL_SECONDS.
+- Calcolo della scadenza esclusivamente a partire dal timestamp blockchain fornito dal workflow autorizzato.
+- Caricamento della sola chiave notarile operativa mediante NOTARY_PRIVATE_KEY.
+- Dependency Injection per la lettura dell'Active Notary, senza dipendenza diretta da Web3 nel Notary Engine.
+- Verifica dell'Active Notary durante la validazione di startup e prima di ogni firma.
+- Rifiuto delle firme in presenza di revoca, disallineamento della chiave o errore di comunicazione blockchain.
+- Firma EIP-712 mediante eth-account e calcolo del digest mediante Keccak-256.
+- Verifica della rappresentazione Ethereum della firma, del vincolo low-s e del firmatario recuperato.
+- Distinzione tra hash SHA-256 degli artefatti e digest EIP-712 dell'attestazione.
+- Gestione fail-closed degli errori, senza fallback o restituzione di risultati parziali.
+- Accorpamento delle funzionalità affini per ridurre la frammentazione dei moduli e delle suite di testing.
+- Nessuna nuova dipendenza esterna o modifica all'architettura approvata.
+
+**Testing**
+
+Sono state predisposte quattro suite Python:
+
+| File | Responsabilità |
+|---|---|
+| `test_attestation_models.py` | Validazione del modello tipizzato |
+| `test_eip712.py` | Dominio, definizioni canoniche e costruzione del messaggio |
+| `test_notary_issuance.py` | Nonce crittografico e scadenza blockchain |
+| `test_notary_engine.py` | Gestione delle chiavi, firma, digest, recupero, errori e Golden Test Vector |
+
+**Risultati delle verifiche Solidity**
+
+| Verifica | Risultato |
+|---|---|
+| Compilazione Solidity 0.8.34 | PASS |
+| TypeScript Type Checking | PASS |
+| Attestation Type Hash | PASS |
+| Domain Type Hash | PASS |
+| Struct Hash | PASS |
+| Domain Separator | PASS |
+| EIP-712 Digest | PASS |
+| Signature Recovery | PASS |
+| Integrità dei dodici campi | PASS |
+| Domain Separation | PASS |
+| Invalid Signature Length | PASS |
+| Invalid Recovery Identifier | PASS |
+| High-s Signature Rejection | PASS |
+| Test Solidity complessivi di interoperabilità | 14/14 PASS |
+
+Il Verification Harness ha ricostruito correttamente il digest EIP-712 atteso e recuperato il firmatario associato alla firma contenuta nel Golden Test Vector.
+
+La compilazione iniziale ha evidenziato un conflitto tra il nome di una variabile e la funzione built-in invalid di Yul. L'anomalia è stata corretta rinominando la variabile malformedSignature nel test relativo alla malleabilità ECDSA.
+
+L'installazione delle dipendenze blockchain ha richiesto l'opzione npm ci --allow-git=root per consentire il recupero della dipendenza forge-std già dichiarata nel progetto. Non sono stati effettuati aggiornamenti forzati delle dipendenze.
+
+I risultati delle suite Python e delle regressioni complessive devono ancora essere registrati.
+
+**Limiti**
+
+Il Notary Engine verifica la consistenza del Compatibility Report, ma non costituisce una prova autonoma della correttezza semantica dell'analisi o della sua provenienza dal workflow autorizzato.
+
+La verifica dell'Active Notary è effettuata mediante un'interfaccia iniettata. L'integrazione con il Blockchain Adapter effettivo e la verifica della rete e del contratto destinatario saranno completate durante I-07 e I-08.
+
+La generazione crittografica del nonce non garantisce matematicamente l'assenza di collisioni. L'unicità definitiva sarà assicurata mediante il vincolo UNIQUE(deployment_id, nonce) previsto dallo schema SQLite.
+
+La consegna dell'attestazione al frontend richiederà il completamento della transazione atomica di persistenza dell'analisi, dell'attestazione e del risultato idempotente.
+
+Il Golden Test Vector è stato validato mediante un contratto Solidity isolato. I risultati non costituiscono una verifica completa delle condizioni di ammissione di APIGovernance.
+
+Le misurazioni prestazionali della notarizzazione e del consumo di gas rimangono da eseguire.
+
+**Attività successive**
+
+- Confermare i risultati delle suite Python e del regression testing complessivo.
+- Completare la peer review e l'integrazione del feature branch.
+- Esaminare separatamente le 17 vulnerabilità segnalate da npm audit, evitando aggiornamenti incompatibili delle dipendenze.
+- Implementare la persistenza delle analisi e delle attestazioni durante I-06.
+- Integrare le letture blockchain durante I-07.
+- Completare il workflow autorizzato di analisi, notarizzazione e persistenza durante I-08.
+- Verificare l'interoperabilità con APIGovernance definitivo e completare la validazione prestazionale durante I-14.
+
 ### Implementation — I-02: Compatibility Checker
 
 È stata completata l'implementazione e la validazione funzionale locale del Compatibility Checker, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-14–D-23 definite in [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md).

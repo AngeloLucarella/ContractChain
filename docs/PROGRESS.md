@@ -1,5 +1,22 @@
 # Stato di avanzamento di ContractChain
 
+## 19 dicembre 2026
+
+### Implementation — I-06 Blocco D (I-06.9, I-06.10, I-06.12)
+
+Repository di persistenza implementati su main, in forma accorpata e senza modificare lo schema SQL approvato:
+
+- `repositories/governance.py`: proiezioni API/consumer/proposte/release/opposizioni; ricerca e correlazione verificata delle attestazioni; vista API con proposta Pending e checkpoint.
+- `repositories/events.py`: log blockchain, deduplicazione con controllo del payload, ordinamento numerico, checkpoint e batch applicativo transazionale tramite callback locale.
+- `repositories/outbox.py`: task Outbox, stati di pubblicazione Git, notifiche individuali, acquisizione atomica, scadenze reminder basate sul tempo blockchain, retry e recovery esplicito.
+- `test_persistence_outbox.py`: test SQLite con schema reale per proiezioni, replay eventi, checkpoint, rollback, outbox, claim concorrenti, pubblicazione baseline, notifiche e recovery.
+- Esportazione delle classi dal package `persistence`.
+
+**Verifica ancora necessaria:** i test pytest non sono stati eseguiti in questo ambiente; la repository è accessibile tramite GitHub ma non è disponibile un runner Python collegato. Prima di considerare il blocco D validato eseguire i test di persistenza e l'intera regressione backend, risolvendo eventuali errori.
+
+**Confini:** i repository non implementano il polling RPC, il dispatcher di eventi o le chiamate GitHub/SMTP, previsti rispettivamente in I-09/I-10. Il coordinamento end-to-end delle transazioni e il backup/recovery complessivo sono previsti nel blocco E.
+
+
 ## 18 dicembre 2026
 
 ### Implementation — I-05: Notary Engine

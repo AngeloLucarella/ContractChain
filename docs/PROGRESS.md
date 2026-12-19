@@ -2,6 +2,99 @@
 
 ## 19 dicembre 2026
 
+### Implementation — I-08: REST API (Blocchi A–E)
+
+È stata predisposta l'implementazione del livello REST di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-62–D-76 definite in [REST_API.md](design/REST_API.md).
+
+Il componente espone mediante FastAPI le funzionalità di preparazione delle baseline, analisi di compatibilità, notarizzazione, recupero degli artefatti e consultazione della governance blockchain. L'implementazione segue una Layered Architecture, mantenendo separati il livello HTTP, la logica applicativa, i servizi di dominio e l'infrastruttura.
+
+**Componenti applicativi predisposti**
+
+- `app/main.py`: inizializzazione FastAPI, lifecycle applicativo, configurazione CORS, middleware, exception handler, registrazione dei router e documentazione OpenAPI.
+- `app/schemas/rest.py`: modelli Pydantic delle richieste e risposte REST, identificatori Ethereum, valori uint256, paginazione, attestazioni, governance e notifiche.
+- `app/api/dependencies.py`: autenticazione mediante API Key, recupero dell'identità associata all'organizzazione, verifica del deployment context e autorizzazioni on-chain.
+- `app/api/contracts.py`: endpoint per preparazione della baseline e analisi della candidata, validazione multipart e gestione degli errori applicativi.
+- `app/services/contract_manager.py`: coordinamento dei workflow applicativi mediante Compatibility Checker, Notary Engine, Blockchain Adapter e Persistence Layer.
+- `app/api/retrieval.py`: endpoint read-only per analisi, attestazioni, report e specifiche OpenAPI, con verifica dell'integrità degli artefatti.
+- `app/api/governance.py`: consultazione delle API e delle proposte, elenchi storici, politica di compatibilità, configurazione notarile, pubblicazioni Git e notifiche.
+- `app/api/security.py`: limiti delle richieste multipart, rate limiting configurabile e controllo della concorrenza per le operazioni di creazione.
+
+**Funzionalità REST**
+
+La superficie applicativa prevista comprende 23 operazioni HTTP, organizzate nelle seguenti categorie:
+
+- Autenticazione e identificazione dell'organizzazione.
+- Preparazione della baseline iniziale.
+- Upload e analisi delle specifiche OpenAPI candidate.
+- Emissione e consegna delle attestazioni EIP-712.
+- Recupero storico delle analisi e delle attestazioni originali.
+- Recupero verificato dei report e delle specifiche canoniche.
+- Consultazione delle API, dei Consumer e delle release autorizzate.
+- Consultazione delle proposte, degli snapshot e delle opposizioni.
+- Consultazione della politica di compatibilità e delle chiavi notarili.
+- Consultazione dello stato delle pubblicazioni Git e delle notifiche SMTP.
+
+**Scelte implementative**
+
+- Utilizzo di FastAPI e Pydantic, senza introdurre nuovi framework applicativi.
+- Organizzazione secondo Layered Architecture e Dependency Injection.
+- Riutilizzo dello Shared OpenAPI Package per parsing, validazione, canonicalizzazione e SHA-256.
+- Riutilizzo del Compatibility Checker per il confronto delle specifiche e la selezione delle strategie approvate.
+- Riutilizzo del Notary Engine per l'emissione delle attestazioni EIP-712.
+- Accesso allo stato autorevole della governance mediante Blockchain Adapter.
+- Utilizzo dei repository SQLite e dell'Artifact Storage già implementati durante I-06.
+- Autenticazione REST mediante API Key Bearer, senza sessioni o gestione delle chiavi private delle organizzazioni.
+- Autorizzazione basata sull'identità autenticata e sulle verifiche on-chain dei ruoli e dei diritti di accesso.
+- Idempotenza persistente delle operazioni di creazione mediante Idempotency-Key, fingerprint e fencing token.
+- Separazione tra le operazioni HTTP di analisi e le transazioni blockchain firmate dal wallet.
+- Persistenza dei byte canonici prima della pubblicazione del risultato applicativo.
+- Recupero degli artefatti con controllo SHA-256, senza rigenerazione dei report o delle firme.
+- Separazione tra query puntuali on-chain e viste storiche eventualmente consistenti costruite dal Listener.
+- Gestione uniforme degli errori REST, con codici applicativi e requestId.
+- Limiti configurabili per file multipart, frequenza delle richieste e concorrenza.
+- Esposizione della documentazione Swagger UI, ReDoc e OpenAPI JSON.
+
+**Testing e validazione**
+
+Sono state predisposte le seguenti suite pytest:
+
+| Suite | Responsabilità |
+|---|---|
+| `test_rest_foundation.py` | Configurazione FastAPI, autenticazione, autorizzazioni e modelli condivisi |
+| `test_rest_contract_manager.py` | Baseline Preparation, workflow applicativi e idempotenza |
+| `test_rest_retrieval.py` | Recupero degli artefatti, verifica dell'integrità e autorizzazione |
+| `test_rest_governance.py` | Query on-chain, proiezioni SQLite, paginazione e sincronizzazione |
+| `test_rest_security.py` | Rate limiting, limiti delle richieste, error handling e documentazione OpenAPI |
+
+Le suite sono state predisposte durante lo sviluppo dei blocchi. I risultati delle esecuzioni REST, il numero di test superati e l'esito della regressione complessiva devono ancora essere registrati.
+
+La copertura prevista comprende autenticazione, autorizzazione, validazione degli input, idempotenza, integrità degli artefatti, consultazione della governance e conformità al catalogo delle 23 operazioni REST.
+
+**Limiti e integrazioni da completare**
+
+- Verificare l'integrazione effettiva del Blockchain Adapter di I-07 nel branch applicativo.
+- Completare la validazione della coerenza delle letture blockchain durante i workflow di analisi, evitando combinazioni di stato provenienti da blocchi differenti.
+- Verificare end-to-end la preparazione delle baseline, la generazione delle analisi e la persistenza delle attestazioni.
+- Verificare che il recupero storico restituisca gli identificativi, il dominio, il payload e la firma originari.
+- Completare la verifica di sicurezza dei multipart, della gestione degli errori e dei limiti configurabili.
+- Validare il catalogo OpenAPI generato rispetto alle 23 operazioni previste.
+- Integrare le proiezioni SQLite con il Blockchain Event Listener di I-09.
+- Integrare gli stati di pubblicazione e notificazione con Git Publisher e Notification Service di I-10.
+- Eseguire i test di interoperabilità con gli smart contract e i benchmark end-to-end previsti durante I-14.
+
+Il rate limiting predisposto è locale al processo applicativo e non rappresenta una quota distribuita tra più worker. Le consultazioni dello storico dipendono dalla disponibilità e dalla sincronizzazione delle proiezioni SQLite.
+
+La validazione funzionale completa non può essere considerata conclusa finché non saranno verificati i workflow REST reali e le integrazioni con i componenti dipendenti.
+
+**Attività successive**
+
+- Eseguire e registrare i test REST dei blocchi A–E.
+- Risolvere eventuali incongruenze individuate durante la regressione del backend.
+- Completare l'integrazione con I-07.
+- Verificare progressivamente gli endpoint dipendenti da I-09 e I-10.
+- Eseguire la validazione end-to-end e le misurazioni degli NFR durante I-14.
+
+
 ### Implementation — I-07: Blockchain Adapter
 
 È stata completata e validata localmente l'implementazione dell'adapter Python read-only verso i contratti `APIGovernance` e `ConsumerDependencyRegistry` e delle relative suite di test (unitari, edge-case e integrazione su nodo Hardhat locale), sul branch `i-07-blockchain-adapter` (allineato a `origin/i-07-blockchain-adapter` fino al commit `d4949e3`).
@@ -23,6 +116,77 @@
 
 - In locale `npm ci` in `blockchain/` ha richiesto `npm_config_allow_git=all` per risolvere la dipendenza Git `forge-std` (`EALLOWGIT`).
 - Il file generato dal deploy locale `blockchain/deployments/localhost/` è rimasto untracked e fuori dal repository.
+
+### Implementation — I-06: Persistence Layer
+
+È stata completata l'implementazione del Persistence Layer di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-77–D-91 e D-105 definite in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md) e [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
+
+Il componente realizza la persistenza dei dati applicativi off-chain mediante SQLite e filesystem, adottando il Repository Pattern, l'Off-Chain Storage & Hash Anchoring Pattern e le strutture persistenti necessarie al Transactional Outbox Pattern.
+
+L'implementazione preserva la blockchain come fonte autorevole delle decisioni di governance, utilizzando SQLite per i dati applicativi, le proiezioni ricostruibili, gli eventi e le attività asincrone.
+
+**Componenti implementati**
+
+- `persistence/database.py`: configurazione SQLite, gestione delle connessioni, WAL, foreign key, transazioni esplicite, migrazioni numerate e deployment context.
+- `persistence/migrations/001_initial_schema.sql`: migrazione iniziale contenente le 21 tabelle previste dallo schema consolidato.
+- `persistence/artifacts.py`: Artifact Storage content-addressed, persistenza dei byte canonici, deduplicazione, scrittura atomica e verifica SHA-256.
+- `persistence/repositories/identity.py`: gestione delle organizzazioni, credenziali API Key e contatti operativi.
+- `persistence/repositories/analysis.py`: persistenza delle preparazioni delle baseline, analisi, attestazioni firmate e richieste idempotenti.
+- `persistence/repositories/governance.py`: proiezioni locali delle API, dipendenze consumer, proposte, release autorizzate, opposizioni e correlazione delle attestazioni.
+- `persistence/repositories/events.py`: registrazione e deduplicazione degli eventi blockchain, ordinamento, checkpoint e supporto ai batch transazionali.
+- `persistence/repositories/outbox.py`: persistenza delle attività Outbox, pubblicazioni Git e notifiche individuali, con gestione degli stati e del recovery.
+- `persistence/recovery.py`: procedure di backup coordinato, verifica dell'integrità, ripristino e recupero conservativo delle operazioni interrotte.
+
+**Scelte implementative**
+
+- Utilizzo di `sqlite3` senza ORM, preservando lo schema fisico approvato.
+- Configurazione SQLite con WAL, foreign key abilitate e transazioni esplicite.
+- Separazione dei deployment mediante identificatori UUID e vincoli referenziali.
+- Gestione degli artefatti canonici nel filesystem e dei relativi metadati in SQLite.
+- Deduplicazione degli artefatti mediante SHA-256.
+- Persistenza atomica di analisi, attestazione e risultato idempotente.
+- Separazione tra proiezioni SQLite e stato autorevole della blockchain.
+- Deduplicazione degli eventi blockchain e persistenza dei checkpoint.
+- Supporto alla registrazione atomica di eventi, proiezioni e attività Outbox.
+- Separazione tra transazioni SQLite e operazioni esterne RPC, GitHub e SMTP.
+- Recupero conservativo delle operazioni interrotte, senza reinvio automatico delle notifiche SMTP con esito incerto.
+- Backup SQLite mediante Backup API, accompagnato da copia verificata degli artefatti canonici e manifest.
+- Riduzione della frammentazione del codice attraverso l'accorpamento delle responsabilità affini.
+
+**Testing e validazione**
+
+Sono state predisposte suite pytest per i diversi componenti del Persistence Layer:
+
+| Suite | Responsabilità |
+|---|---|
+| `test_persistence_database.py` | Configurazione SQLite, migrazioni, deployment context e vincoli |
+| `test_persistence_identity_artifacts.py` | Organizzazioni, credenziali, contatti e Artifact Storage |
+| `test_persistence_analysis.py` | Analisi, attestazioni, idempotenza e transazioni |
+| `test_persistence_outbox.py` | Governance projections, eventi, checkpoint, Outbox e concorrenza |
+| `test_persistence_recovery.py` | Backup, ripristino, integrità e recovery |
+
+I test locali del Blocco E hanno avuto esito positivo, secondo le verifiche effettuate nell'ambiente di sviluppo.
+
+La validazione comprende i meccanismi di backup e ripristino, i controlli di integrità, la gestione delle transazioni e il comportamento in presenza di errori simulati.
+
+I risultati quantitativi delle regressioni complessive e degli ulteriori scenari di recovery devono essere registrati separatamente, senza considerarli automaticamente verificati dal solo superamento dei test del Blocco E.
+
+**Limiti e integrazioni successive**
+
+Il Persistence Layer fornisce i repository e i meccanismi transazionali necessari ai componenti applicativi, ma non implementa direttamente il polling RPC, il Blockchain Event Listener, il Git Publisher o il servizio SMTP.
+
+Le proiezioni locali possono essere temporaneamente non sincronizzate con lo stato blockchain e non costituiscono una fonte autorevole per l'autorizzazione delle operazioni di governance o dei deployment.
+
+La procedura di backup richiede una condizione di quiescenza verificata esternamente. Il ripristino dei dati SQLite e degli artefatti non ripristina automaticamente lo stato blockchain né gli effetti esterni già prodotti su GitHub o SMTP.
+
+Le verifiche end-to-end, la recovery completa dei servizi e le misurazioni prestazionali rimangono previste durante I-14.
+
+**Attività successive**
+
+- Integrare il Persistence Layer con il Blockchain Adapter e le REST API.
+- Collegare il Blockchain Event Listener alle proiezioni e ai checkpoint persistenti.
+- Integrare il Git Publisher e il Notifier con il Transactional Outbox.
+- Eseguire i test end-to-end e le misurazioni degli NFR durante I-14.
 
 ### Implementation — I-04: API Governance Smart Contract
 
@@ -58,9 +222,128 @@
 
 - Il manifest `deployments/default/governance.manifest.json` si riferisce alla rete locale Hardhat (`chainId: 31337`), non a una testnet o mainnet esterna.
 - Tutti i test `I-03` e `I-04` convivono ora nell'unica esecuzione `npx hardhat test` (con un warning non bloccante sulla futura deprecazione di `hre.network.connect()`).
+
+
 ## 18 dicembre 2026
 
-### Implementation â€” I-03: Consumer Dependency Registry
+### Implementation — I-05: Notary Engine
+
+È stata completata l'implementazione del Notary Engine, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-36–D-45 definite in [ATTESTATION.md](design/ATTESTATION.md).
+
+Il componente realizza il Blockchain Oracle Pattern — Inbound Attestation-Based, trasformando il risultato conclusivo del Compatibility Checker in un'attestazione notarile firmata e verificabile dal Governance Smart Contract mediante EIP-712 ed ECDSA.
+
+| Subtask | Attività implementata | Stato |
+|---|---|---|
+| I-05.1 | Typed Attestation Model | Implementato |
+| I-05.2 | EIP-712 Domain & Typed Data | Implementato |
+| I-05.3–I-05.4 | Cryptographic Nonce & Blockchain-Based Expiration | Implementato |
+| I-05.5–I-05.6 | Secure Key Management & Active Notary Verification | Implementato |
+| I-05.7–I-05.9 | Signing, Digest, Signer Recovery & Error Handling | Implementato |
+| I-05.10 | Golden Test Vector & Python–Solidity Interoperability | Solidity validato |
+
+**Componenti implementati**
+
+- `schemas/attestation.py`: modello Pydantic immutabile dei dodici campi firmati, validazione rigorosa dei tipi Solidity e verifica della sequenza delle versioni applicative.
+- `services/notary/eip712.py`: definizione del dominio EIP-712, dei tipi canonici e costruzione deterministica del messaggio tipizzato.
+- `services/notary/issuance.py`: generazione crittografica del nonce di 32 byte e calcolo di expiresAt mediante timestamp blockchain e TTL configurabile.
+- `services/notary/engine.py`: caricamento della chiave notarile operativa, derivazione dell'indirizzo Ethereum, verifica dell'Active Notary, validazione del Compatibility Report, costruzione dell'attestazione, firma ECDSA, calcolo del digest e recupero del firmatario.
+- `services/notary/__init__.py`: definizione dell'interfaccia pubblica del package.
+- `test-vectors/attestation_eip712.json`: Golden Test Vector condiviso tra Python e Solidity.
+- `blockchain/contracts/AttestationInterop.t.sol`: Verification Harness e test Solidity di interoperabilità mediante OpenZeppelin.
+
+**Integrazione con il Compatibility Checker**
+
+Il Notary Engine costruisce l'attestazione a partire dal ReportArtifact prodotto durante I-02, verificando la validità del modello, la rappresentazione canonica del report e la corrispondenza del digest SHA-256.
+
+Le informazioni relative all'identità dell'API, alle versioni applicative, agli hash degli artefatti, alla strategia, alla revisione della politica e al flag hasBreaking derivano dal medesimo Compatibility Report.
+
+Sono supportate le coppie BackwardCompatibilityStrategy/1 e StrictCompatibilityStrategy/2, senza fallback verso politiche differenti.
+
+Il nonce e la scadenza sono generati internamente e non possono essere scelti dal Provider.
+
+**Scelte implementative**
+
+- Modelli Pydantic immutabili con validazione rigorosa e rivalidazione prima della costruzione del messaggio.
+- Rappresentazione interna dei bytes32 mediante bytes e degli uint256 mediante interi Python esatti.
+- Separazione tra modello interno dell'attestazione e futura rappresentazione REST.
+- Dominio EIP-712 con name ContractChain, version 1, chainId e verifyingContract.
+- Generazione del nonce mediante secrets.token_bytes(32).
+- TTL predefinito pari a 3600 secondi, configurabile mediante ATTESTATION_TTL_SECONDS.
+- Calcolo della scadenza esclusivamente a partire dal timestamp blockchain fornito dal workflow autorizzato.
+- Caricamento della sola chiave notarile operativa mediante NOTARY_PRIVATE_KEY.
+- Dependency Injection per la lettura dell'Active Notary, senza dipendenza diretta da Web3 nel Notary Engine.
+- Verifica dell'Active Notary durante la validazione di startup e prima di ogni firma.
+- Rifiuto delle firme in presenza di revoca, disallineamento della chiave o errore di comunicazione blockchain.
+- Firma EIP-712 mediante eth-account e calcolo del digest mediante Keccak-256.
+- Verifica della rappresentazione Ethereum della firma, del vincolo low-s e del firmatario recuperato.
+- Distinzione tra hash SHA-256 degli artefatti e digest EIP-712 dell'attestazione.
+- Gestione fail-closed degli errori, senza fallback o restituzione di risultati parziali.
+- Accorpamento delle funzionalità affini per ridurre la frammentazione dei moduli e delle suite di testing.
+- Nessuna nuova dipendenza esterna o modifica all'architettura approvata.
+
+**Testing**
+
+Sono state predisposte quattro suite Python:
+
+| File | Responsabilità |
+|---|---|
+| `test_attestation_models.py` | Validazione del modello tipizzato |
+| `test_eip712.py` | Dominio, definizioni canoniche e costruzione del messaggio |
+| `test_notary_issuance.py` | Nonce crittografico e scadenza blockchain |
+| `test_notary_engine.py` | Gestione delle chiavi, firma, digest, recupero, errori e Golden Test Vector |
+
+**Risultati delle verifiche Solidity**
+
+| Verifica | Risultato |
+|---|---|
+| Compilazione Solidity 0.8.34 | PASS |
+| TypeScript Type Checking | PASS |
+| Attestation Type Hash | PASS |
+| Domain Type Hash | PASS |
+| Struct Hash | PASS |
+| Domain Separator | PASS |
+| EIP-712 Digest | PASS |
+| Signature Recovery | PASS |
+| Integrità dei dodici campi | PASS |
+| Domain Separation | PASS |
+| Invalid Signature Length | PASS |
+| Invalid Recovery Identifier | PASS |
+| High-s Signature Rejection | PASS |
+| Test Solidity complessivi di interoperabilità | 14/14 PASS |
+
+Il Verification Harness ha ricostruito correttamente il digest EIP-712 atteso e recuperato il firmatario associato alla firma contenuta nel Golden Test Vector.
+
+La compilazione iniziale ha evidenziato un conflitto tra il nome di una variabile e la funzione built-in invalid di Yul. L'anomalia è stata corretta rinominando la variabile malformedSignature nel test relativo alla malleabilità ECDSA.
+
+L'installazione delle dipendenze blockchain ha richiesto l'opzione npm ci --allow-git=root per consentire il recupero della dipendenza forge-std già dichiarata nel progetto. Non sono stati effettuati aggiornamenti forzati delle dipendenze.
+
+I risultati delle suite Python e delle regressioni complessive devono ancora essere registrati.
+
+**Limiti**
+
+Il Notary Engine verifica la consistenza del Compatibility Report, ma non costituisce una prova autonoma della correttezza semantica dell'analisi o della sua provenienza dal workflow autorizzato.
+
+La verifica dell'Active Notary è effettuata mediante un'interfaccia iniettata. L'integrazione con il Blockchain Adapter effettivo e la verifica della rete e del contratto destinatario saranno completate durante I-07 e I-08.
+
+La generazione crittografica del nonce non garantisce matematicamente l'assenza di collisioni. L'unicità definitiva sarà assicurata mediante il vincolo UNIQUE(deployment_id, nonce) previsto dallo schema SQLite.
+
+La consegna dell'attestazione al frontend richiederà il completamento della transazione atomica di persistenza dell'analisi, dell'attestazione e del risultato idempotente.
+
+Il Golden Test Vector è stato validato mediante un contratto Solidity isolato. I risultati non costituiscono una verifica completa delle condizioni di ammissione di APIGovernance.
+
+Le misurazioni prestazionali della notarizzazione e del consumo di gas rimangono da eseguire.
+
+**Attività successive**
+
+- Confermare i risultati delle suite Python e del regression testing complessivo.
+- Completare la peer review e l'integrazione del feature branch.
+- Esaminare separatamente le 17 vulnerabilità segnalate da npm audit, evitando aggiornamenti incompatibili delle dipendenze.
+- Implementare la persistenza delle analisi e delle attestazioni durante I-06.
+- Integrare le letture blockchain durante I-07.
+- Completare il workflow autorizzato di analisi, notarizzazione e persistenza durante I-08.
+- Verificare l'interoperabilità con APIGovernance definitivo e completare la validazione prestazionale durante I-14.
+
+### Implementation — I-03: Consumer Dependency Registry
 
 Ãˆ stata completata l'implementazione e la validazione locale del Consumer Dependency Registry (inclusa la macro-attivitÃ  **I-03.9 â€” Testing del Consumer Dependency Registry**), secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-24, D-25, D-46, D-47 e D-50 definite in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md)[cite: 3].
 

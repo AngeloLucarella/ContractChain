@@ -94,6 +94,29 @@ La validazione funzionale completa non può essere considerata conclusa finché 
 - Verificare progressivamente gli endpoint dipendenti da I-09 e I-10.
 - Eseguire la validazione end-to-end e le misurazioni degli NFR durante I-14.
 
+
+### Implementation — I-07: Blockchain Adapter
+
+È stata completata e validata localmente l'implementazione dell'adapter Python read-only verso i contratti `APIGovernance` e `ConsumerDependencyRegistry` e delle relative suite di test (unitari, edge-case e integrazione su nodo Hardhat locale), sul branch `i-07-blockchain-adapter` (allineato a `origin/i-07-blockchain-adapter` fino al commit `d4949e3`).
+
+**Componenti e test implementati**
+
+- `backend/app/infrastructure/blockchain/`: adapter read-only (`BlockchainAdapter`), caricamento e validazione del manifest/ABI (`load_deployment_manifest`) e mappatura degli errori (`ManifestError`, `RpcConnectionError`, `RpcTimeoutError`).
+- `backend/tests/blockchain/test_blockchain_adapter.py`: test unitari con mock su caricamento manifest, mismatch `chain_id`, errori RPC/timeout ed enum (**4/4 passing**).
+- `backend/tests/blockchain/test_blockchain_adapter_edge_cases.py`: test di edge-case e validazione su ABI mancante, JSON corrotto, bytecode assente, intervallo log invertito, mappatura `OSError` -> `RpcConnectionError` e presenza dell'interfaccia read-only (**6/6 passing**).
+- `backend/tests/blockchain/test_blockchain_adapter_integration.py`: test di integrazione reali contro nodo Hardhat locale (`localhost`, `chainId: 31337`) per verifica contesto e blocchi, lettura di compatibility policy e notary config e recupero log (**3/3 passing**).
+
+**Verifiche eseguite**
+
+- Deploy locale su nodo Hardhat attivo: `npx hardhat run scripts/deploy-governance.ts --network localhost` in `blockchain/` (`APIGovernance`: `0xe7f1725e7734ce288f8367e1bb143e90bb3f0512`, `ConsumerDependencyRegistry`: `0x5fbdb2315678afecb367f032d93f642f64180aa3`).
+- Suite completa blockchain (`pytest backend\tests\blockchain -v --cache-clear`): **13/13 passing** in 1,49 s.
+- Commit sul branch `i-07-blockchain-adapter`: `9d2b24b` (implementazione e unit test), `11045cd` (test di integrazione Hardhat), `d4949e3` (test edge-case e validazione manifest), tutti pushati su `origin/i-07-blockchain-adapter`.
+
+**Limiti e note**
+
+- In locale `npm ci` in `blockchain/` ha richiesto `npm_config_allow_git=all` per risolvere la dipendenza Git `forge-std` (`EALLOWGIT`).
+- Il file generato dal deploy locale `blockchain/deployments/localhost/` è rimasto untracked e fuori dal repository.
+
 ### Implementation — I-06: Persistence Layer
 
 È stata completata l'implementazione del Persistence Layer di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-77–D-91 e D-105 definite in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md) e [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
@@ -856,3 +879,4 @@ La guida riporta risultati di test per il template blockchain. La verifica di co
 ### Documentazione
 
 La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni[cite: 3].
+

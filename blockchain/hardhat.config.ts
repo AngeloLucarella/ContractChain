@@ -49,4 +49,11 @@ export default defineConfig({
       accounts: [configVariable("SEPOLIA_PRIVATE_KEY")],
     },
   },
+  test: {
+  solidity: {
+    fsPermissions: {
+      readFile: ["../test-vectors/attestation_eip712.json"],
+    },
+  },
+},
 });

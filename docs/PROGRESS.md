@@ -284,6 +284,29 @@ Le misurazioni prestazionali della notarizzazione e del consumo di gas rimangono
 - Completare il workflow autorizzato di analisi, notarizzazione e persistenza durante I-08.
 - Verificare l'interoperabilità con APIGovernance definitivo e completare la validazione prestazionale durante I-14.
 
+### Implementation — I-03: Consumer Dependency Registry
+
+È stata completata l'implementazione e la validazione locale del Consumer Dependency Registry (inclusa la macro-attività **I-03.9 — Testing del Consumer Dependency Registry**), secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-24, D-25, D-46, D-47 e D-50 definite in [SMART_CONTRACT_INTERFACES.md](design/SMART_CONTRACT_INTERFACES.md) e [GOVERNANCE_RULES.md](design/GOVERNANCE_RULES.md)[cite: 3].
+
+**Componenti implementati**
+
+- `blockchain/contracts/ConsumerDependencyRegistry.sol`: registro delle dipendenze Consumer per API con `AccessControl`, one-time binding verificato tramite `staticcall` verso `APIGovernance` e gestione insiemistica tramite `EnumerableSet`.
+- `blockchain/contracts/interfaces/IAPIGovernance.sol` e `IConsumerDependencyRegistry.sol`: interfacce Solidity di integrazione.
+- `blockchain/contracts/mocks/MockAPIGovernance.sol` (e relativi mock di supporto): simulazione isolata per i test del Registry.
+- `blockchain/test/ConsumerDependencyRegistry.ts`: suite di test Hardhat 3 / viem / `node:test` organizzata in 7 categorie (`T-01`–`T-53`).
+
+**Verifiche eseguite**
+
+- Installazione dipendenze in `blockchain/`: `npm ci --allow-git=all` (con redirect HTTPS `insteadOf` per `forge-std` su npm 12.2.3 / Node.js 26.10.0) — completata.
+- Compilazione: `npx hardhat compile --force` — superata (con `APIGovernance.sol` temporaneamente isolato fuori da `contracts/` per non bloccare la compilazione di `I-03` a causa di `Stack too deep`).
+- Controllo tipi TypeScript: `npx tsc --noEmit` — superato (0 errori).
+- Test mirati Registry (`I-03.9`): `npx hardhat test test/ConsumerDependencyRegistry.ts` — **53/53 passing** (`T-01`–`T-53`).
+- Regression testing complessivo: `npx hardhat test` — **58/58 passing** (3 Solidity, 55 Node/viem).
+
+**Note e attività successive**
+
+- L'isolamento temporaneo di `APIGovernance.sol` è limitato alla fase di verifica di `I-03`; il contratto di governance (`I-04`) resta da riallineare sul compilatore (`viaIR` / refactoring helper per `createProposal`) e da coprire con la propria suite di test.
+
 ### Implementation — I-02: Compatibility Checker
 
 È stata completata l'implementazione e la validazione funzionale locale del Compatibility Checker, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-14–D-23 definite in [COMPATIBILITY_CHECKER.md](design/COMPATIBILITY_CHECKER.md).

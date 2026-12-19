@@ -210,3 +210,89 @@ def test_atomic_batch_projection_and_task(env):
     with db.connection() as con:
         assert con.execute("SELECT COUNT(*) FROM outbox_tasks").fetchone()[0] == 1
         assert BlockchainEventRepository(con).checkpoint(dep)["last_processed_block"] == "3"
+
+
+def test_publication_baseline_and_replay(env):
+    db, dep = env
+    with db.transaction() as con:
+        prepare_governance(con, dep)
+        repo = OutboxRepository(con)
+        publication, inserted = repo.create_publication(
+            deployment_id=dep, api_id=API, version=1,
+            openapi_hash=H(10), repository="consortium/contracts",
+        )
+        assert inserted
+        duplicate, inserted = repo.create_publication(
+            deployment_id=dep, api_id=API, version=1,
+            openapi_hash=H(10), repository="consortium/contracts",
+        )
+        assert not inserted and duplicate["publication_id"] == publication["publication_id"]
+        with pytest.raises(OutboxPersistenceError):
+            repo.create_publication(
+                deployment_id=dep, api_id=API, version=1,
+                openapi_hash=H(99), repository="consortium/contracts",
+            )
+        done = repo.update_publication(
+            deployment_id=dep, publication_id=publication["publication_id"],
+            status="BASELINE_PUBLISHED", commit_sha=H(50),
+        )
+        assert done["commit_sha"] == H(50)
+        with pytest.raises(OutboxPersistenceError):
+            repo.update_publication(
+                deployment_id=dep, publication_id=publication["publication_id"],
+                status="PENDING",
+            )
+
+
+def test_recovery_requires_worker_shutdown(env):
+    db, dep = env
+    with db.transaction() as con:
+        prepare_governance(con, dep)
+        event, _ = BlockchainEventRepository(con).record(deployment_id=dep, **event_row())
+        repo = OutboxRepository(con)
+        task, _ = repo.create_task(
+            deployment_id=dep, api_id=API, proposal_id=1,
+            source_event_id=event["event_id"], task_type="PUBLISH_PROPOSAL",
+        )
+        assert repo.claim_task(deployment_id=dep, task_id=task["task_id"],
+                               chain_timestamp=1000)
+        notice, _ = repo.create_notification(
+            deployment_id=dep, proposal_id=1, consumer_address=CONSUMER,
+            notification_type="REMINDER_NOTIFICATION",
+            recipient_email="consumer@example.test",
+        )
+        assert repo.claim_notification(deployment_id=dep,
+                                       notification_id=notice["notification_id"])
+        with pytest.raises(OutboxPersistenceError):
+            repo.recover_tasks(deployment_id=dep, previous_worker_stopped=False)
+        with pytest.raises(OutboxPersistenceError):
+            repo.recover_notifications(deployment_id=dep, previous_worker_stopped=False)
+        assert repo.recover_tasks(deployment_id=dep, previous_worker_stopped=True) == 1
+        assert repo.recover_notifications(deployment_id=dep, previous_worker_stopped=True) == 1
+        assert repo.get_task(dep, task["task_id"])["status"] == "FAILED"
+        assert repo.get_notification(dep, notice["notification_id"])["last_error_code"] == "SMTP_OUTCOME_UNKNOWN"
+
+
+def test_concurrent_claim_is_exclusive(env):
+    from concurrent.futures import ThreadPoolExecutor
+
+    db, dep = env
+    with db.transaction() as con:
+        prepare_governance(con, dep)
+        event, _ = BlockchainEventRepository(con).record(deployment_id=dep, **event_row())
+        task, _ = OutboxRepository(con).create_task(
+            deployment_id=dep, api_id=API, proposal_id=1,
+            source_event_id=event["event_id"], task_type="PUBLISH_PROPOSAL",
+        )
+
+    def acquire(_):
+        with db.transaction() as con:
+            return OutboxRepository(con).claim_task(
+                deployment_id=dep, task_id=task["task_id"],
+                chain_timestamp=1000,
+            ) is not None
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = list(pool.map(acquire, range(5)))
+    assert results.count(True) == 1
+    assert results.count(False) == 4

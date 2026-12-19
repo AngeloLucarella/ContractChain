@@ -86,3 +86,27 @@ __all__ = [
     "persist_baseline_result",
     "persist_analysis_result",
 ]
+
+from .repositories.governance import (
+    GovernanceRepository,
+    GovernanceProjectionError,
+)
+
+from .repositories.events import (
+    BlockchainEventRepository,
+    EventPersistenceError,
+)
+
+from .repositories.outbox import (
+    OutboxRepository,
+    OutboxPersistenceError,
+)
+
+__all__ += [
+    "GovernanceRepository",
+    "GovernanceProjectionError",
+    "BlockchainEventRepository",
+    "EventPersistenceError",
+    "OutboxRepository",
+    "OutboxPersistenceError",
+]

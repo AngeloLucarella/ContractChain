@@ -2,20 +2,86 @@
 
 ## 19 dicembre 2026
 
-### Implementation — I-06 Blocco D (I-06.9, I-06.10, I-06.12)
+### Implementation — I-06: Persistence Layer (Blocchi A–E)
 
-Repository di persistenza implementati su main, in forma accorpata e senza modificare lo schema SQL approvato:
+È stata completata l'implementazione del Persistence Layer di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-77–D-91 e D-105 definite in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md) e [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
 
-- `repositories/governance.py`: proiezioni API/consumer/proposte/release/opposizioni; ricerca e correlazione verificata delle attestazioni; vista API con proposta Pending e checkpoint.
-- `repositories/events.py`: log blockchain, deduplicazione con controllo del payload, ordinamento numerico, checkpoint e batch applicativo transazionale tramite callback locale.
-- `repositories/outbox.py`: task Outbox, stati di pubblicazione Git, notifiche individuali, acquisizione atomica, scadenze reminder basate sul tempo blockchain, retry e recovery esplicito.
-- `test_persistence_outbox.py`: test SQLite con schema reale per proiezioni, replay eventi, checkpoint, rollback, outbox, claim concorrenti, pubblicazione baseline, notifiche e recovery.
-- Esportazione delle classi dal package `persistence`.
+Il componente realizza la persistenza dei dati applicativi off-chain mediante SQLite e filesystem, adottando il Repository Pattern, l'Off-Chain Storage & Hash Anchoring Pattern e le strutture persistenti necessarie al Transactional Outbox Pattern.
 
-**Verifica ancora necessaria:** i test pytest non sono stati eseguiti in questo ambiente; la repository è accessibile tramite GitHub ma non è disponibile un runner Python collegato. Prima di considerare il blocco D validato eseguire i test di persistenza e l'intera regressione backend, risolvendo eventuali errori.
+L'implementazione preserva la blockchain come fonte autorevole delle decisioni di governance, utilizzando SQLite per i dati applicativi, le proiezioni ricostruibili, gli eventi e le attività asincrone.
 
-**Confini:** i repository non implementano il polling RPC, il dispatcher di eventi o le chiamate GitHub/SMTP, previsti rispettivamente in I-09/I-10. Il coordinamento end-to-end delle transazioni e il backup/recovery complessivo sono previsti nel blocco E.
+**Subtask implementati**
 
+| Blocco | Subtask | Attività implementata | Stato |
+|---|---|---|---|
+| A | I-06.1–I-06.3 | Database, migrazioni e deployment context | Completato |
+| B | I-06.4–I-06.6 | Organizzazioni, credenziali, contatti e Artifact Storage | Completato |
+| C | I-06.7–I-06.8, I-06.11 | Baseline preparations, analisi, attestazioni e idempotenza | Completato |
+| D | I-06.9–I-06.10, I-06.12 | Governance projections, eventi, checkpoint e Outbox | Implementato |
+| E | I-06.13–I-06.15 | Transazioni integrate, backup, recovery e validazione | Test locali superati |
+
+**Componenti implementati**
+
+- `persistence/database.py`: configurazione SQLite, gestione delle connessioni, WAL, foreign key, transazioni esplicite, migrazioni numerate e deployment context.
+- `persistence/migrations/001_initial_schema.sql`: migrazione iniziale contenente le 21 tabelle previste dallo schema consolidato.
+- `persistence/artifacts.py`: Artifact Storage content-addressed, persistenza dei byte canonici, deduplicazione, scrittura atomica e verifica SHA-256.
+- `persistence/repositories/identity.py`: gestione delle organizzazioni, credenziali API Key e contatti operativi.
+- `persistence/repositories/analysis.py`: persistenza delle preparazioni delle baseline, analisi, attestazioni firmate e richieste idempotenti.
+- `persistence/repositories/governance.py`: proiezioni locali delle API, dipendenze consumer, proposte, release autorizzate, opposizioni e correlazione delle attestazioni.
+- `persistence/repositories/events.py`: registrazione e deduplicazione degli eventi blockchain, ordinamento, checkpoint e supporto ai batch transazionali.
+- `persistence/repositories/outbox.py`: persistenza delle attività Outbox, pubblicazioni Git e notifiche individuali, con gestione degli stati e del recovery.
+- `persistence/recovery.py`: procedure di backup coordinato, verifica dell'integrità, ripristino e recupero conservativo delle operazioni interrotte.
+
+**Scelte implementative**
+
+- Utilizzo di `sqlite3` senza ORM, preservando lo schema fisico approvato.
+- Configurazione SQLite con WAL, foreign key abilitate e transazioni esplicite.
+- Separazione dei deployment mediante identificatori UUID e vincoli referenziali.
+- Gestione degli artefatti canonici nel filesystem e dei relativi metadati in SQLite.
+- Deduplicazione degli artefatti mediante SHA-256.
+- Persistenza atomica di analisi, attestazione e risultato idempotente.
+- Separazione tra proiezioni SQLite e stato autorevole della blockchain.
+- Deduplicazione degli eventi blockchain e persistenza dei checkpoint.
+- Supporto alla registrazione atomica di eventi, proiezioni e attività Outbox.
+- Separazione tra transazioni SQLite e operazioni esterne RPC, GitHub e SMTP.
+- Recupero conservativo delle operazioni interrotte, senza reinvio automatico delle notifiche SMTP con esito incerto.
+- Backup SQLite mediante Backup API, accompagnato da copia verificata degli artefatti canonici e manifest.
+- Riduzione della frammentazione del codice attraverso l'accorpamento delle responsabilità affini.
+
+**Testing e validazione**
+
+Sono state predisposte suite pytest per i diversi componenti del Persistence Layer:
+
+| Suite | Responsabilità |
+|---|---|
+| `test_persistence_database.py` | Configurazione SQLite, migrazioni, deployment context e vincoli |
+| `test_persistence_identity_artifacts.py` | Organizzazioni, credenziali, contatti e Artifact Storage |
+| `test_persistence_analysis.py` | Analisi, attestazioni, idempotenza e transazioni |
+| `test_persistence_outbox.py` | Governance projections, eventi, checkpoint, Outbox e concorrenza |
+| `test_persistence_recovery.py` | Backup, ripristino, integrità e recovery |
+
+I test locali del Blocco E hanno avuto esito positivo, secondo le verifiche effettuate nell'ambiente di sviluppo.
+
+La validazione comprende i meccanismi di backup e ripristino, i controlli di integrità, la gestione delle transazioni e il comportamento in presenza di errori simulati.
+
+I risultati quantitativi delle regressioni complessive e degli ulteriori scenari di recovery devono essere registrati separatamente, senza considerarli automaticamente verificati dal solo superamento dei test del Blocco E.
+
+**Limiti e integrazioni successive**
+
+Il Persistence Layer fornisce i repository e i meccanismi transazionali necessari ai componenti applicativi, ma non implementa direttamente il polling RPC, il Blockchain Event Listener, il Git Publisher o il servizio SMTP.
+
+Le proiezioni locali possono essere temporaneamente non sincronizzate con lo stato blockchain e non costituiscono una fonte autorevole per l'autorizzazione delle operazioni di governance o dei deployment.
+
+La procedura di backup richiede una condizione di quiescenza verificata esternamente. Il ripristino dei dati SQLite e degli artefatti non ripristina automaticamente lo stato blockchain né gli effetti esterni già prodotti su GitHub o SMTP.
+
+Le verifiche end-to-end, la recovery completa dei servizi e le misurazioni prestazionali rimangono previste durante I-14.
+
+**Attività successive**
+
+- Integrare il Persistence Layer con il Blockchain Adapter e le REST API.
+- Collegare il Blockchain Event Listener alle proiezioni e ai checkpoint persistenti.
+- Integrare il Git Publisher e il Notifier con il Transactional Outbox.
+- Eseguire i test end-to-end e le misurazioni degli NFR durante I-14.
 
 ## 18 dicembre 2026
 

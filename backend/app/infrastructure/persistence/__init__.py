@@ -47,6 +47,31 @@ from .repositories.analysis import (
     persist_analysis_result,
 )
 
+from .recovery import (
+    RecoveryError,
+    verify_live,
+    create_backup,
+    verify_backup,
+    restore_backup,
+    recover_interrupted,
+)
+
+from .repositories.governance import (
+    GovernanceRepository,
+    GovernanceProjectionError,
+)
+
+from .repositories.events import (
+    BlockchainEventRepository,
+    EventPersistenceError,
+)
+
+from .repositories.outbox import (
+    OutboxRepository,
+    OutboxPersistenceError,
+)
+
+
 __all__ = [
     "Database",
     "DeploymentRepository",
@@ -85,28 +110,16 @@ __all__ = [
     "prepare_signed_analysis",
     "persist_baseline_result",
     "persist_analysis_result",
-]
-
-from .repositories.governance import (
-    GovernanceRepository,
-    GovernanceProjectionError,
-)
-
-from .repositories.events import (
-    BlockchainEventRepository,
-    EventPersistenceError,
-)
-
-from .repositories.outbox import (
-    OutboxRepository,
-    OutboxPersistenceError,
-)
-
-__all__ += [
     "GovernanceRepository",
     "GovernanceProjectionError",
     "BlockchainEventRepository",
     "EventPersistenceError",
     "OutboxRepository",
     "OutboxPersistenceError",
+    "RecoveryError",
+    "verify_live",
+    "create_backup",
+    "verify_backup",
+    "restore_backup",
+    "recover_interrupted",
 ]

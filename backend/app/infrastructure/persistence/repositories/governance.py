@@ -1,6 +1,4 @@
-"""SQLite governance projections. Never use these rows to authorize blockchain actions."""
 import sqlite3
-
 from ..database import (
     PersistenceError, normalize_address, normalize_bytes32,
     normalize_uint256, normalize_uuid, utc_now,
@@ -12,7 +10,6 @@ class GovernanceProjectionError(PersistenceError):
     """Invalid or inconsistent local governance projection."""
 
 
-# Explicit schemas prevent accidental writes to unknown tables or columns.
 FIELDS = {
     "apis": ("deployment_id api_id provider_address api_name latest_approved_version "
              "latest_approved_hash registration_tx_hash registered_at"),
@@ -74,11 +71,6 @@ def _normalize(field, value):
 
 
 class GovernanceRepository:
-    """Insert immutable facts; update only current materialized projections.
-
-    A caller owns the transaction and must validate the complete blockchain
-    receipt before committing. These methods do not perform RPC calls.
-    """
 
     def __init__(self, connection: sqlite3.Connection):
         self.connection = connection
@@ -98,7 +90,7 @@ class GovernanceRepository:
         ).fetchone()
 
     def insert(self, table, *, deployment_id, **values):
-        """Strict insert. Duplicate or conflicting events fail closed."""
+
         if table not in FIELDS:
             raise ValueError("Unknown governance table")
         self._write(deployment_id)
@@ -154,7 +146,7 @@ class GovernanceRepository:
             raise GovernanceProjectionError("API projection not found")
 
     def update_proposal(self, *, deployment_id, proposal_id, **changes):
-        """Apply verified event fields, including final state and objection counters."""
+        
         allowed = {"state", "objection_count", "finalized_at_chain", "finalization_tx_hash"}
         if not changes or not set(changes) <= allowed:
             raise ValueError("Invalid proposal update fields")
@@ -169,7 +161,7 @@ class GovernanceRepository:
         )
 
     def correlate_attestation(self, *, deployment_id, proposal_id, attestation_id):
-        """Link only a locally verified digest/signature and identical attested fields."""
+        
         self._write(deployment_id)
         proposal = self.get("proposals", deployment_id, proposal_id=proposal_id)
         if proposal is None:
@@ -216,7 +208,7 @@ class GovernanceRepository:
             raise GovernanceProjectionError("Proposal not found")
 
     def api_overview(self, deployment_id, api_id):
-        """A consistent local view: API, pending proposal and last checkpoint."""
+        
         return self.connection.execute(
             "SELECT a.*, COALESCE(("
             " SELECT p.proposal_id FROM proposals p WHERE p.deployment_id=a.deployment_id "

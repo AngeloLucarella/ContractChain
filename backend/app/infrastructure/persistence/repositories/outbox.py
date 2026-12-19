@@ -1,7 +1,5 @@
-"""Transactional Outbox, Git publication and notification persistence (no external I/O)."""
 import sqlite3
 from uuid import uuid4
-
 from ..database import (
     PersistenceError, normalize_address, normalize_bytes32,
     normalize_uint256, normalize_uuid, utc_now,
@@ -39,12 +37,7 @@ def _check_time(value):
 
 
 class OutboxRepository:
-    """All writes require a caller-owned SQLite transaction.
-
-    A single worker is supported; PROCESSING must be recovered only after
-    the previous worker has stopped. No distributed leasing is implied.
-    """
-
+    
     def __init__(self, connection: sqlite3.Connection):
         self.connection = connection
 
@@ -118,7 +111,7 @@ class OutboxRepository:
                 or int(r["scheduled_at_chain"]) <= int(chain)][:limit]
 
     def claim_task(self, *, deployment_id, task_id, chain_timestamp, now=None):
-        """Atomic compare-and-update; use within BEGIN IMMEDIATE."""
+
         deployment_id = self._write(deployment_id)
         now = _check_time(now) or utc_now()
         row = self.get_task(deployment_id, task_id)

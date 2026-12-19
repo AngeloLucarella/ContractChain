@@ -1,4 +1,3 @@
-"""I-06 block D: SQLite integration tests with the real initial migration."""
 import sqlite3
 from uuid import uuid4
 

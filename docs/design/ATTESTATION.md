@@ -308,9 +308,52 @@ D-85 di [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) formalizza una relazione 1:1 fr
 | Rotazione e continuità | Provare rotazione autorizzata, mittente non autorizzato e destinazione non Standby. Verificare atomicità, eventi e rifiuto delle firme pendenti della vecchia chiave. Revocare l’attiva senza sostituta, rifiutare nuove attestazioni, ripristinare con una Standby e verificare riallineamento. Controllare nonce consumati, release autorizzate, finalizzazione di una proposta preesistente e audit del firmatario storico. |
 | Applicazione e persistenza | Simulare chiave locale corretta, mismatch all’avvio o dopo rotazione, rete irraggiungibile, dominio errato, fallimenti di firma e scrittura. Nessun risultato utilizzabile deve raggiungere il frontend in caso di errore. Verificare il rifiuto di dati arbitrari, il caso conclusivo con sole UNKNOWN e il blocco su errore tecnico. Cambiare baseline, politica e chiave durante il flusso. Due emissioni per lo stesso risultato conservano lo stesso report e record di attestazione separati. |
 
-**Stato del Golden Test Vector.** La versione prevista di eth-account è stata verificata sul manifest e sul relativo sorgente. In questa copia Cloud `eth_account` non è importabile e le dipendenze del progetto blockchain (Hardhat, viem, OpenZeppelin) non sono installate. Non è stato quindi prodotto un vettore crittografico verificato. La generazione e la verifica del vettore completo sono rinviate all’implementazione.
 
-Il futuro vettore comune a pytest e Hardhat conterrà una chiave privata pubblicamente nota **solo di test**, l’indirizzo notarile atteso, il dominio completo, il messaggio con i dodici campi, `typeHash`, `structHash`, `domainSeparator`, digest e firma valida di 65 byte. Fissare tutti gli input del vettore, compresi nonce, scadenza e indirizzo del contratto di test. Verificare in Python i valori intermedi e in Solidity il digest per lo stesso dominio e il recupero del firmatario atteso. Il criterio di interoperabilità è l’identità dei digest e la validità della firma. Due firme valide sullo stesso digest possono differire nei byte.
+**Stato del Golden Test Vector — 18 dicembre 2026.**
+
+Durante I-05.10 è stato predisposto il Golden Test Vector condiviso tra Python e Solidity, conservato in [attestation_eip712.json](../../test-vectors/attestation_eip712.json).
+
+Il vettore contiene una chiave privata pubblicamente nota destinata esclusivamente ai test, l'indirizzo notarile atteso, il dominio EIP-712, i dodici campi dell'attestazione, typeHash, domainTypeHash, structHash, domainSeparator, digest finale e firma ECDSA di 65 byte.
+
+| Parametro | Valore |
+|---|---|
+| Domain Name | ContractChain |
+| Domain Version | 1 |
+| Chain ID | 31337 |
+| Primary Type | Attestation |
+| Firma | ECDSA secp256k1, 65 byte |
+| Firmatario atteso | `0x7e5f4552091a69125d5dfcb7b8c2659029395bdf` |
+| Attestation Digest | `0xa7ad342556d4b21e3d4464513304049d1217909a5f009db54ee1ef58b3570cd5` |
+
+Il criterio di interoperabilità è l'identità dei digest e la validità della firma rispetto al medesimo dominio e messaggio. Due firme ECDSA valide sullo stesso digest possono differire nella rappresentazione binaria.
+
+**Implementazione dei test**
+
+- `backend/tests/test_notary_engine.py`: verifica del Golden Test Vector, della codifica EIP-712, del digest, della firma e del recupero del firmatario mediante eth-account.
+- `blockchain/contracts/AttestationInterop.t.sol`: verifica indipendente in Solidity mediante OpenZeppelin EIP712 ed ECDSA.
+- `test-vectors/attestation_eip712.json`: fixture comune ai due ambienti di testing.
+
+**Risultati della validazione Solidity**
+
+La compilazione mediante Solidity 0.8.34, il type checking TypeScript e tutti i 14 test Solidity dedicati all'interoperabilità sono stati completati con successo.
+
+Sono stati verificati:
+
+- Attestation Type Hash e Domain Type Hash.
+- Struct Hash e Domain Separator.
+- Digest EIP-712 finale.
+- Recupero del firmatario dalla firma contenuta nel Golden Test Vector.
+- Integrità di ciascuno dei dodici campi firmati.
+- Domain Separation rispetto a chain ID, indirizzo del contratto, nome e versione del protocollo.
+- Rifiuto delle firme di lunghezza errata.
+- Rifiuto dei recovery identifier non validi.
+- Protezione dalla malleabilità ECDSA mediante il vincolo low-s.
+
+Il contratto di test utilizza un Verification Harness isolato, collocato all'indirizzo prestabilito dal Golden Test Vector mediante la cheatcode vm.etch(). Questa configurazione è limitata all'ambiente di testing.
+
+La verifica Solidity conferma la compatibilità del vettore con OpenZeppelin EIP712 ed ECDSA. La conferma dei risultati della suite Python e delle regressioni complessive rimane da registrare.
+
+L'integrazione con APIGovernance definitivo, inclusi i controlli di ammissione, il consumo del nonce, la verifica della politica corrente e la gestione delle rotazioni notarili, sarà completata durante I-04 e I-14.
 
 ## 19. Benchmark previsti
 
@@ -319,7 +362,12 @@ Il futuro vettore comune a pytest e Hardhat conterrà una chiave privata pubblic
 | Off-chain | Durata della generazione completa dell’attestazione, tempo di costruzione del digest EIP-712 e tempo della firma ECDSA. |
 | On-chain | Gas per verifica dell’attestazione e per controllo/consumo del nonce, distinguibili dal costo degli altri effetti della proposta. Gas per registrare una riserva, ruotare l’attiva, ritirare una chiave, revocare d’emergenza e attivare una Standby. |
 
-Sono scenari da eseguire durante l’implementazione. Restano applicabili gli obiettivi prestazionali di [REQUIREMENTS.md](../REQUIREMENTS.md).
+L'implementazione del Notary Engine e i test di interoperabilità costituiscono la base per le successive misurazioni prestazionali.
+
+Non sono ancora disponibili risultati quantitativi relativi alla latenza della notarizzazione completa, alla generazione del digest, alla firma ECDSA o al consumo di gas del Governance Smart Contract.
+
+Le misurazioni saranno eseguite durante la validazione integrata del sistema. Restano applicabili gli obiettivi prestazionali definiti in [REQUIREMENTS.md](../REQUIREMENTS.md).
+
 
 ## 20. Implicazioni per gli altri componenti
 
@@ -336,4 +384,13 @@ Sono scenari da eseguire durante l’implementazione. Restano applicabili gli ob
 
 La firma dimostra provenienza e integrità delle dichiarazioni. La correttezza dell’analisi, l’effettiva applicazione della revisione e il rispetto del TTL configurato dipendono dal backend e dal Trusted Notary. L’amministrazione risponde della separazione degli account, della custodia offline e delle operazioni sulle chiavi. Una compromissione può avere effetti prima della revoca. L’audit dipende dalla disponibilità degli archivi e dei dati storici della rete. Il reset del dominio locale richiede le precauzioni del §6.
 
-ABI, strutture Solidity ed eventi sono descritti in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md). I modelli REST, la consegna delle attestazioni e il recupero dei dati firmati sono definiti in [REST_API.md](REST_API.md). Lo schema fisico della persistenza, i vincoli 1:1, l'unicità di nonce e digest e la correlazione con le proposte sono definiti in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Le firme Python, il vettore interoperabile verificato e le misure di prestazione spettano all’implementazione. Le decisioni sul formato EIP-712, sul contenuto firmato e sul ciclo di vita delle chiavi sono definite in questo documento.
+
+ABI, strutture Solidity ed eventi sono descritti in [SMART_CONTRACT_INTERFACES.md](SMART_CONTRACT_INTERFACES.md). I modelli REST, la consegna delle attestazioni e il recupero dei dati firmati sono definiti in [REST_API.md](REST_API.md). Lo schema fisico della persistenza, i vincoli 1:1, l'unicità di nonce e digest e la correlazione con le proposte sono definiti in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
+
+Il Notary Engine è stato implementato durante I-05 mediante modelli Pydantic immutabili, codifica EIP-712, generazione crittografica del nonce, calcolo della scadenza, gestione della chiave operativa, verifica dell'Active Notary, firma ECDSA e recupero del firmatario.
+
+Il Golden Test Vector è stato predisposto e validato mediante 14 test Solidity eseguiti su Hardhat. La conferma delle verifiche Python, l'integrazione con APIGovernance definitivo e le misurazioni prestazionali rimangono attività di validazione successive.
+
+Il componente riceve dal livello applicativo il dominio autorizzato, l'identità verificata del Provider e il timestamp blockchain. La verifica della rete e dell'istanza del contratto, la selezione della politica corrente, l'unicità persistente del nonce e la consegna dell'attestazione soltanto dopo il commit saranno garantite attraverso l'integrazione con Persistence Layer, Blockchain Adapter e Application Layer.
+
+Le decisioni sul formato EIP-712, sul contenuto firmato e sul ciclo di vita delle chiavi rimangono invariate.

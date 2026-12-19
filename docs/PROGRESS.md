@@ -597,3 +597,11 @@ La guida riporta risultati di test per il template blockchain. La verifica di co
 
 La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni[cite: 3].
 
+
+## I-09 — Blockchain Event Listener (2026-12-19)
+
+- **Branch:** `i-09-event-listener`
+- **Moduli implementati:** `event_errors.py`, `event_models.py`, `event_dispatcher.py`, `event_handlers.py`, `event_listener.py` in `backend/app/infrastructure/blockchain/`
+- **Test:** `backend/tests/blockchain/test_event_listener.py` e `backend/tests/blockchain/test_event_listener_edge_cases.py` (suite `backend/tests/blockchain` verde: 23/23 passed)
+- **Esclusioni:** artefatti untracked in `blockchain/deployments/localhost/` non inclusi
+- **Limiti / verifiche rinviate:** validazione diretta contro DDL completo `DATABASE_SCHEMA.sql` (vincoli `STRICT`/FK composte), correlazione `ProposalCreated` con attestazione assente, `ProposalFinalized` + `ReleaseAuthorized(v>1)` nello stesso receipt, ciclo `run_forever()`/`stop()` e controlli statici/export in `__init__.py`

@@ -1,0 +1,37 @@
+{
+  "task": "I-04",
+  "subtask": "I-04.19",
+  "networkName": "default",
+  "chainId": 31337,
+  "deployedAt": "2026-12-19T14:06:41.059Z",
+  "blockNumber": "3",
+  "eip712Domain": {
+    "name": "ContractChain",
+    "version": "1",
+    "chainId": 31337,
+    "verifyingContract": "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512"
+  },
+  "config": {
+    "admin": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "initialNotary": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "standbyNotaries": [],
+    "objectionWindowDurationSeconds": "3600",
+    "maxStandbyNotaries": "2",
+    "maxApiNameLength": "64"
+  },
+  "contracts": {
+    "consumerDependencyRegistry": {
+      "address": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "deployTxHash": "n/a-viem-deployContract"
+    },
+    "apiGovernance": {
+      "address": "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
+      "deployTxHash": "n/a-viem-deployContract",
+      "bindTxHash": "0xbe9105280c1e505ac830563162ac4fa5ae08f0427e8f0b38e067d69fab31de2d"
+    }
+  },
+  "abiFiles": {
+    "apiGovernance": "deployments/default/abi/APIGovernance.json",
+    "consumerDependencyRegistry": "deployments/default/abi/ConsumerDependencyRegistry.json"
+  }
+}

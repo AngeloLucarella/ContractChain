@@ -165,6 +165,42 @@ Le verifiche end-to-end, la recovery completa dei servizi e le misurazioni prest
 - Integrare il Git Publisher e il Notifier con il Transactional Outbox.
 - Eseguire i test end-to-end e le misurazioni degli NFR durante I-14.
 
+### Implementation — I-04: API Governance Smart Contract
+
+È stata completata e validata localmente l'implementazione di `APIGovernance` e delle relative suite di test, inclusi i casi limite (**E-02**), lo script di deployment con esportazione di ABI e manifest (**I-04.19**) e i benchmark del gas con verifiche di invarianza (**I-04.20**), sul branch `i-04-api-governance` (allineato fino al commit `64fa88d`).
+
+**Componenti implementati**
+
+- `blockchain/contracts/APIGovernance.sol`: contratto di governance per registrazione baseline, verifica attestazioni EIP-712, fast-track e finestra di opposizione, finalizzazione permissionless, aggiornamento versionato della politica di compatibilità e gestione/rotazione del notaio (chiave attiva e fino a due chiavi di riserva).
+- `blockchain/scripts/deploy-governance.ts`: script di deployment locale per `ConsumerDependencyRegistry` e `APIGovernance`, binding one-time ed esportazione di ABI e manifest (**I-04.19**).
+- `blockchain/deployments/default/governance.manifest.json`: manifest di deployment su rete locale Hardhat (`default`, `chainId: 31337`, blocco `3`, dominio EIP-712 `ContractChain` v`1`).
+- `blockchain/deployments/default/abi/APIGovernance.json` e `blockchain/deployments/default/abi/ConsumerDependencyRegistry.json`: ABI esportate dal deployment.
+- `blockchain/test/APIGovernance.extra.test.ts`: suite **E-02** per casi limite e invarianti (immutabilità dello snapshot, scenario zero Consumer, rifiuto di proposte duplicate, slug non validi, chiamate admin non autorizzate e riuso di chiavi notarili ritirate).
+- `blockchain/test/APIGovernance.gas-invariants.test.ts`: suite **I-04.20** per benchmark del gas sulle operazioni principali e verifica delle invarianti di ciclo di vita, aggiornamento policy e rotazione notarile.
+
+**Verifiche eseguite**
+
+- Suite di test complessiva (`npx hardhat test` in `blockchain/`): **72/72 passing** (3 test Solidity su `Counter.t.sol`, 69 test Node.js/viem comprendenti `APIGovernance`, `E-02`, `I-04.20`, `ConsumerDependencyRegistry` `T-01`–`T-53` e `Counter`).
+- Verifiche di deployment e manifest (**I-04.19**): deployment locale, binding (`bindTxHash: 0xbe9105280c1e505ac830563162ac4fa5ae08f0427e8f0b38e067d69fab31de2d`) ed esportazione ABI/manifest completati (commit `67bd1e1`).
+- Verifiche su commit `8a62976` (implementazione e test base), `8fd3d11` (**E-02**), `67bd1e1` (**I-04.19**) e `64fa88d` (**I-04.20**), tutti pushati su `origin/i-04-api-governance`.
+
+**Gas Benchmark (I-04.20)**
+
+| Operazione | Gas utilizzato |
+|---|---:|
+| `registerBaseline` | 176.415 |
+| `createProposal` (Fast-Track) | 481.575 |
+| `createProposal` (Breaking) | 678.468 |
+| `submitObjection` | 77.203 |
+| `finalizeProposal` | 129.606 |
+| `setCompatibilityPolicy` | 36.499 |
+
+**Limiti e note**
+
+- Il manifest `deployments/default/governance.manifest.json` si riferisce alla rete locale Hardhat (`chainId: 31337`), non a una testnet o mainnet esterna.
+- Tutti i test `I-03` e `I-04` convivono ora nell'unica esecuzione `npx hardhat test` (con un warning non bloccante sulla futura deprecazione di `hre.network.connect()`).
+
+
 ## 18 dicembre 2026
 
 ### Implementation — I-05: Notary Engine

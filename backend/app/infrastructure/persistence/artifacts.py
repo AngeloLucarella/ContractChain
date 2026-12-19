@@ -137,6 +137,8 @@ class ArtifactStorage:
                     "Symbolic links and junctions are forbidden"
                 )
 
+    
+
     def _resolve_path(self, artifact: StoredArtifact) -> Path:
 
         expected = artifact_relative_path(
@@ -150,13 +152,18 @@ class ArtifactStorage:
                 "Unexpected artifact path"
             )
 
-        destination = self.root / expected
+        relative = Path(expected)
+
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ArtifactIntegrityError(
+                "Invalid artifact relative path"
+            )
+
+        destination = self.root / relative
 
         self._check_path(destination)
 
-        if not destination.resolve().is_relative_to(
-            self.root.resolve()
-        ):
+        if not destination.is_relative_to(self.root):
             raise ArtifactIntegrityError(
                 "Artifact path escapes storage root"
             )

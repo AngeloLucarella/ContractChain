@@ -2,23 +2,105 @@
 
 ## 19 dicembre 2026
 
-### Implementation — I-06: Persistence Layer (Blocchi A–E)
+### Implementation — I-08: REST API (Blocchi A–E)
+
+È stata predisposta l'implementazione del livello REST di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-62–D-76 definite in [REST_API.md](design/REST_API.md).
+
+Il componente espone mediante FastAPI le funzionalità di preparazione delle baseline, analisi di compatibilità, notarizzazione, recupero degli artefatti e consultazione della governance blockchain. L'implementazione segue una Layered Architecture, mantenendo separati il livello HTTP, la logica applicativa, i servizi di dominio e l'infrastruttura.
+
+**Componenti applicativi predisposti**
+
+- `app/main.py`: inizializzazione FastAPI, lifecycle applicativo, configurazione CORS, middleware, exception handler, registrazione dei router e documentazione OpenAPI.
+- `app/schemas/rest.py`: modelli Pydantic delle richieste e risposte REST, identificatori Ethereum, valori uint256, paginazione, attestazioni, governance e notifiche.
+- `app/api/dependencies.py`: autenticazione mediante API Key, recupero dell'identità associata all'organizzazione, verifica del deployment context e autorizzazioni on-chain.
+- `app/api/contracts.py`: endpoint per preparazione della baseline e analisi della candidata, validazione multipart e gestione degli errori applicativi.
+- `app/services/contract_manager.py`: coordinamento dei workflow applicativi mediante Compatibility Checker, Notary Engine, Blockchain Adapter e Persistence Layer.
+- `app/api/retrieval.py`: endpoint read-only per analisi, attestazioni, report e specifiche OpenAPI, con verifica dell'integrità degli artefatti.
+- `app/api/governance.py`: consultazione delle API e delle proposte, elenchi storici, politica di compatibilità, configurazione notarile, pubblicazioni Git e notifiche.
+- `app/api/security.py`: limiti delle richieste multipart, rate limiting configurabile e controllo della concorrenza per le operazioni di creazione.
+
+**Funzionalità REST**
+
+La superficie applicativa prevista comprende 23 operazioni HTTP, organizzate nelle seguenti categorie:
+
+- Autenticazione e identificazione dell'organizzazione.
+- Preparazione della baseline iniziale.
+- Upload e analisi delle specifiche OpenAPI candidate.
+- Emissione e consegna delle attestazioni EIP-712.
+- Recupero storico delle analisi e delle attestazioni originali.
+- Recupero verificato dei report e delle specifiche canoniche.
+- Consultazione delle API, dei Consumer e delle release autorizzate.
+- Consultazione delle proposte, degli snapshot e delle opposizioni.
+- Consultazione della politica di compatibilità e delle chiavi notarili.
+- Consultazione dello stato delle pubblicazioni Git e delle notifiche SMTP.
+
+**Scelte implementative**
+
+- Utilizzo di FastAPI e Pydantic, senza introdurre nuovi framework applicativi.
+- Organizzazione secondo Layered Architecture e Dependency Injection.
+- Riutilizzo dello Shared OpenAPI Package per parsing, validazione, canonicalizzazione e SHA-256.
+- Riutilizzo del Compatibility Checker per il confronto delle specifiche e la selezione delle strategie approvate.
+- Riutilizzo del Notary Engine per l'emissione delle attestazioni EIP-712.
+- Accesso allo stato autorevole della governance mediante Blockchain Adapter.
+- Utilizzo dei repository SQLite e dell'Artifact Storage già implementati durante I-06.
+- Autenticazione REST mediante API Key Bearer, senza sessioni o gestione delle chiavi private delle organizzazioni.
+- Autorizzazione basata sull'identità autenticata e sulle verifiche on-chain dei ruoli e dei diritti di accesso.
+- Idempotenza persistente delle operazioni di creazione mediante Idempotency-Key, fingerprint e fencing token.
+- Separazione tra le operazioni HTTP di analisi e le transazioni blockchain firmate dal wallet.
+- Persistenza dei byte canonici prima della pubblicazione del risultato applicativo.
+- Recupero degli artefatti con controllo SHA-256, senza rigenerazione dei report o delle firme.
+- Separazione tra query puntuali on-chain e viste storiche eventualmente consistenti costruite dal Listener.
+- Gestione uniforme degli errori REST, con codici applicativi e requestId.
+- Limiti configurabili per file multipart, frequenza delle richieste e concorrenza.
+- Esposizione della documentazione Swagger UI, ReDoc e OpenAPI JSON.
+
+**Testing e validazione**
+
+Sono state predisposte le seguenti suite pytest:
+
+| Suite | Responsabilità |
+|---|---|
+| `test_rest_foundation.py` | Configurazione FastAPI, autenticazione, autorizzazioni e modelli condivisi |
+| `test_rest_contract_manager.py` | Baseline Preparation, workflow applicativi e idempotenza |
+| `test_rest_retrieval.py` | Recupero degli artefatti, verifica dell'integrità e autorizzazione |
+| `test_rest_governance.py` | Query on-chain, proiezioni SQLite, paginazione e sincronizzazione |
+| `test_rest_security.py` | Rate limiting, limiti delle richieste, error handling e documentazione OpenAPI |
+
+Le suite sono state predisposte durante lo sviluppo dei blocchi. I risultati delle esecuzioni REST, il numero di test superati e l'esito della regressione complessiva devono ancora essere registrati.
+
+La copertura prevista comprende autenticazione, autorizzazione, validazione degli input, idempotenza, integrità degli artefatti, consultazione della governance e conformità al catalogo delle 23 operazioni REST.
+
+**Limiti e integrazioni da completare**
+
+- Verificare l'integrazione effettiva del Blockchain Adapter di I-07 nel branch applicativo.
+- Completare la validazione della coerenza delle letture blockchain durante i workflow di analisi, evitando combinazioni di stato provenienti da blocchi differenti.
+- Verificare end-to-end la preparazione delle baseline, la generazione delle analisi e la persistenza delle attestazioni.
+- Verificare che il recupero storico restituisca gli identificativi, il dominio, il payload e la firma originari.
+- Completare la verifica di sicurezza dei multipart, della gestione degli errori e dei limiti configurabili.
+- Validare il catalogo OpenAPI generato rispetto alle 23 operazioni previste.
+- Integrare le proiezioni SQLite con il Blockchain Event Listener di I-09.
+- Integrare gli stati di pubblicazione e notificazione con Git Publisher e Notification Service di I-10.
+- Eseguire i test di interoperabilità con gli smart contract e i benchmark end-to-end previsti durante I-14.
+
+Il rate limiting predisposto è locale al processo applicativo e non rappresenta una quota distribuita tra più worker. Le consultazioni dello storico dipendono dalla disponibilità e dalla sincronizzazione delle proiezioni SQLite.
+
+La validazione funzionale completa non può essere considerata conclusa finché non saranno verificati i workflow REST reali e le integrazioni con i componenti dipendenti.
+
+**Attività successive**
+
+- Eseguire e registrare i test REST dei blocchi A–E.
+- Risolvere eventuali incongruenze individuate durante la regressione del backend.
+- Completare l'integrazione con I-07.
+- Verificare progressivamente gli endpoint dipendenti da I-09 e I-10.
+- Eseguire la validazione end-to-end e le misurazioni degli NFR durante I-14.
+
+### Implementation — I-06: Persistence Layer
 
 È stata completata l'implementazione del Persistence Layer di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-77–D-91 e D-105 definite in [DATABASE_SCHEMA.md](design/DATABASE_SCHEMA.md) e [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
 
 Il componente realizza la persistenza dei dati applicativi off-chain mediante SQLite e filesystem, adottando il Repository Pattern, l'Off-Chain Storage & Hash Anchoring Pattern e le strutture persistenti necessarie al Transactional Outbox Pattern.
 
 L'implementazione preserva la blockchain come fonte autorevole delle decisioni di governance, utilizzando SQLite per i dati applicativi, le proiezioni ricostruibili, gli eventi e le attività asincrone.
-
-**Subtask implementati**
-
-| Blocco | Subtask | Attività implementata | Stato |
-|---|---|---|---|
-| A | I-06.1–I-06.3 | Database, migrazioni e deployment context | Completato |
-| B | I-06.4–I-06.6 | Organizzazioni, credenziali, contatti e Artifact Storage | Completato |
-| C | I-06.7–I-06.8, I-06.11 | Baseline preparations, analisi, attestazioni e idempotenza | Completato |
-| D | I-06.9–I-06.10, I-06.12 | Governance projections, eventi, checkpoint e Outbox | Implementato |
-| E | I-06.13–I-06.15 | Transazioni integrate, backup, recovery e validazione | Test locali superati |
 
 **Componenti implementati**
 

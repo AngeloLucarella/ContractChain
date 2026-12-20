@@ -118,3 +118,46 @@ def test_bootstrap_reconciles_already_published():
     result = GitPublisher(git, FakeChain()).publish_baseline(b)
     assert result.status == 'BASELINE_PUBLISHED'
     assert git.writes == 0
+
+
+def test_github_compare_endpoint_is_allowed():
+    import httpx
+
+    from backend.app.infrastructure.github.client import (
+        GitHubClient,
+        GitHubConfig,
+    )
+
+    base = "a" * 40
+    head = "b" * 40
+
+    def handler(request):
+        assert request.url.path.endswith(
+            f"/compare/{base}...{head}"
+        )
+
+        return httpx.Response(
+            200,
+            json={
+                "files": [
+                    {"filename": "smoke-tests/test.txt"}
+                ]
+            },
+        )
+
+    with httpx.Client(
+        transport=httpx.MockTransport(handler),
+        base_url="https://api.github.com",
+    ) as http:
+        client = GitHubClient(
+            GitHubConfig(
+                owner="example",
+                repo="specs",
+                token="test-token",
+            ),
+            http=http,
+        )
+
+        changed = client.changed_paths(base, head)
+
+    assert changed == {"smoke-tests/test.txt"}

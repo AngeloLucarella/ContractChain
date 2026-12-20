@@ -67,8 +67,16 @@ class GitHubClient:
 
     def request(self, method: str, suffix: str, *, json: dict | None = None,
                 params: dict | None = None, not_found_ok: bool = False) -> dict | list | None:
-        if not suffix.startswith("/") or ".." in suffix or "?" in suffix:
+        
+        is_compare_endpoint = re.fullmatch(r"/compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}", suffix) is not None
+
+        if (
+            not suffix.startswith("/")
+            or "?" in suffix
+            or (".." in suffix and not is_compare_endpoint)
+        ):
             raise ValueError("Unsafe GitHub endpoint")
+
         try:
             response = self.http.request(
                 method, self.root + suffix, json=json, params=params,

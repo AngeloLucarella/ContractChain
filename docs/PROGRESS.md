@@ -1,5 +1,60 @@
 ﻿# Stato di avanzamento di ContractChain
 
+## 20 dicembre 2026
+
+### Implementation — I-10: Consortium Git & Notifier
+
+È stata completata l'implementazione autonoma del componente Consortium Git & Notifier sul branch `i-10-git-notifier`, secondo le decisioni architetturali D-92–D-106 definite in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
+
+**Componenti implementati**
+
+- GitHub Client per operazioni REST, commit, branch, confronto dei file e gestione delle Pull Request.
+- Git Publisher per pubblicazione delle baseline, creazione delle proposte e sincronizzazione degli esiti.
+- Notification Service per notifiche di apertura e reminder.
+- Notifier Worker per elaborazione della Transactional Outbox, dipendenze, retry e riconciliazione.
+- SMTP Client per l'invio delle notifiche individuali.
+- Integrazione con i repository SQLite esistenti.
+
+**Validazione eseguita**
+
+Sono stati verificati con esito positivo:
+
+- Test di regressione del componente I-10.
+- Test di sicurezza del Worker.
+- Test di integrazione SQLite con dipendenze controllate.
+- Test GitHub API in lettura e scrittura.
+- Test SMTP reale con Mailpit.
+- Pubblicazione GitHub della baseline v1 autorizzata on-chain.
+- Analisi di compatibilità e attestazione EIP-712 della v2.
+- Apertura della Pull Request per una proposta Pending.
+- Finalizzazione Approved e merge della PR tramite GitPublisher.
+- Finalizzazione Rejected e chiusura della PR senza merge.
+- Verifica della conservazione della baseline approvata.
+- Regressione delle dipendenze Blockchain Adapter e Persistence Layer.
+
+La validazione è stata effettuata utilizzando Hardhat locale, la repository privata ContractChain-API-Specs e Mailpit.
+
+**Correzioni effettuate**
+
+Durante il test GitHub reale è stato individuato e corretto il controllo eccessivamente restrittivo dell'endpoint `/compare/{base}...{head}`.
+
+È stato aggiunto un test di regressione per consentire il confronto fra SHA Git validi mantenendo la protezione contro percorsi non sicuri.
+
+**Stato della funzionalità**
+
+I-10 è implementato e verificato autonomamente.
+
+Rimane da validare l'integrazione completa con I-09, attualmente soggetta alle correzioni del relativo branch.
+
+Il percorso ancora da verificare integralmente è:
+
+Evento blockchain → Listener I-09 → SQLite Outbox → Worker I-10 → GitHub / Mailpit.
+
+La validazione integrata sarà effettuata dopo la stabilizzazione di I-09, senza anticipare il merge dei rispettivi branch.
+
+Le misurazioni prestazionali e gli ulteriori scenari di integrazione di sistema restano previsti in I-14.
+
+
 ## 19 dicembre 2026
 
 ### Implementation — I-08: REST API (Blocchi A–E)

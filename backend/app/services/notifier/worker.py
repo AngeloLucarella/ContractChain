@@ -441,6 +441,7 @@ class NotifierWorker:
                 "GITHUB_CONTENT_MISMATCH",
                 "GITHUB_DIFF_MISMATCH",
                 "GITHUB_PR_MISMATCH",
+                "GITHUB_PR_BODY_MISMATCH",
                 "GITHUB_DUPLICATE_PR",
                 "PROPOSAL_MISMATCH",
                 "BASELINE_MISMATCH",

@@ -15,7 +15,7 @@ from backend.app.services.notifier.git_publisher import (
     PublicationError,
     PublicationSpec,
 )
-
+from datetime import datetime, timezone
 
 class SourceNotReady(RuntimeError):
     """Required persistence or Git correlation is not ready."""
@@ -292,7 +292,59 @@ class PublicationSources:
 
         return source, baseline_commit
 
+    
     def pr_body(self, spec: PublicationSpec) -> str:
+        if spec.proposal_id is None:
+            raise ValueError("Proposal required")
+
+        with self.db.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT
+                    p.deadline,
+                    p.has_breaking,
+                    a.breaking_changes,
+                    a.non_breaking_changes,
+                    a.unknown_changes
+                FROM proposals p
+                JOIN proposal_attestations pa
+                  ON pa.deployment_id = p.deployment_id
+                 AND pa.proposal_id = p.proposal_id
+                JOIN attestations att
+                  ON att.deployment_id = pa.deployment_id
+                 AND att.attestation_id = pa.attestation_id
+                JOIN analyses a
+                  ON a.deployment_id = att.deployment_id
+                 AND a.analysis_id = att.analysis_id
+                WHERE p.deployment_id = ?
+                  AND p.proposal_id = ?
+                  AND p.api_id = ?
+                  AND p.openapi_hash = ?
+                  AND p.attestation_digest = ?
+                """,
+                (
+                    self.deployment_id,
+                    str(spec.proposal_id),
+                    spec.api_id,
+                    spec.openapi_hash,
+                    spec.attestation_digest,
+                ),
+            ).fetchone()
+
+        if row is None:
+            raise SourceNotReady("PR_METADATA_NOT_READY")
+
+        deadline = int(row["deadline"])
+
+        deadline_text = (
+            datetime.fromtimestamp(
+                deadline,
+                tz=timezone.utc,
+            ).strftime("%Y-%m-%d %H:%M:%S UTC")
+            if deadline > 0
+            else "N/A (Fast-Track)"
+        )
+
         proposal_url = (
             f"{self.frontend_base_url}/proposals/"
             f"{spec.proposal_id}"
@@ -308,15 +360,25 @@ class PublicationSources:
             f"({spec.baseline_hash})\n"
             f"Candidate: v{spec.version} "
             f"({spec.openapi_hash})\n"
-            f"Report: {spec.report_hash}\n"
+            f"Report hash: {spec.report_hash}\n"
             f"Attestation digest: "
             f"{spec.attestation_digest}\n"
-            f"Policy: {spec.strategy_id} / "
-            f"{spec.policy_version}\n"
-            f"Review: {proposal_url}\n"
-            "Only on-chain wallet-signed objections count. "
-            "GitHub reviews do not.\n"
+            f"Strategy: {spec.strategy_id}\n"
+            f"Policy version: {spec.policy_version}\n"
+            f"Has breaking changes: "
+            f"{bool(row['has_breaking'])}\n"
+            f"Breaking changes: "
+            f"{row['breaking_changes']}\n"
+            f"Non-breaking changes: "
+            f"{row['non_breaking_changes']}\n"
+            f"Unknown changes: "
+            f"{row['unknown_changes']}\n"
+            f"Deadline: {deadline_text}\n\n"
+            f"ContractChain review: {proposal_url}\n\n"
+            "Only wallet-signed on-chain objections count. "
+            "GitHub reviews do not constitute objections.\n"
         )
+
 
     def verified_pr_url(
         self,

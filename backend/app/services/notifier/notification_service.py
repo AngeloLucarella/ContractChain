@@ -163,8 +163,8 @@ class NotificationService:
                 else proposal.deadline - self.config.reminder_lead_seconds
             )
 
-        if latest.timestamp < threshold:
-            raise NotificationNotDue("La soglia blockchain del reminder non è raggiunta.")
+            if latest.timestamp < threshold:
+                raise NotificationNotDue("La soglia blockchain del reminder non è raggiunta.")
 
         snapshot = self.blockchain.get_proposal_consumers(proposal_id)
 
@@ -323,7 +323,7 @@ class NotificationService:
             threshold = (
                 scheduled_at_chain
                 if scheduled_at_chain is not None
-                else proposal_url.deadline - self.config.reminder_lead_seconds
+                else deadline - self.config.reminder_lead_seconds
             )
 
             if chain_timestamp < threshold:

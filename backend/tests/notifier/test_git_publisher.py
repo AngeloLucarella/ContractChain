@@ -79,6 +79,7 @@ class FakeGit:
         self.main = SHA
         self.files = {}
         self.writes = 0
+        self.commit_history = [SHA]
 
     def ref(self, name):
         return self.main if name == 'main' else None
@@ -96,6 +97,9 @@ class FakeGit:
     def update_branch(self, branch, sha):
         assert branch == 'main'
         self.main = sha
+
+    def commits_for_path(self, path: str, *, ref: str = "main") -> list[str]:
+        return self.commit_history
 
 
 def test_bootstrap_publishes_and_verifies_three_files():

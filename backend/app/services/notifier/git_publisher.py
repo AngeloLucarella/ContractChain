@@ -170,6 +170,21 @@ class GitPublisher:
             raise PublicationError("PROPOSAL_MISMATCH", "On-chain proposal differs from verified source")
         return proposal
 
+    def _find_baseline_commit(self, spec: PublicationSpec) -> str:
+
+        version_path = (f"{spec.namespace}/versions/1.json")
+        history = self.git.commits_for_path(version_path, ref="main")
+
+        if len(history) != 1:
+            raise PublicationError(
+                "GITHUB_BASELINE_HISTORY_CONFLICT",
+                "Baseline v1 history is not unique",
+            )
+
+        baseline_commit = history[0]
+        self._verify_files(spec, baseline_commit)
+        return baseline_commit
+
     def publish_baseline(self, spec: PublicationSpec) -> PublicationResult:
         if spec.proposal_id is not None:
             raise ValueError("Expected baseline")
@@ -180,14 +195,19 @@ class GitPublisher:
         prefix = spec.namespace
         version_file = f"{prefix}/versions/1.json"
         existing = self.git.read_file(version_file, main)
+        
         if existing is not None:
             if existing != spec.readable_json():
-                raise PublicationError("GITHUB_CONTENT_MISMATCH", "Conflicting baseline on main")
+                raise PublicationError(
+                    "GITHUB_CONTENT_MISMATCH",
+                    "Conflicting baseline on main",
+                )
+            baseline_commit = self._find_baseline_commit(spec)
             current = self.git.read_file(f"{prefix}/openapi.json", main)
-            # If main is already at a later approved release, do not downgrade it.
             if current == spec.readable_json():
                 self._verify_files(spec, main)
-            return PublicationResult(status="BASELINE_PUBLISHED", commit_sha=main)
+            return PublicationResult(status="BASELINE_PUBLISHED", commit_sha=baseline_commit)
+
         for path in (f"{prefix}/openapi.json", f"{prefix}/metadata.json"):
             if self.git.read_file(path, main) is not None:
                 raise PublicationError("GITHUB_CONTENT_MISMATCH", "Partial/mismatched API namespace")
@@ -239,16 +259,34 @@ class GitPublisher:
                 if latest != commit:
                     raise PublicationError("GITHUB_STATE_UNCERTAIN", "Cannot reconcile branch write")
             current = commit
-        # A pre-existing branch is accepted only if it matches all expected files.
+        
         self._verify_files(spec, current)
         changes = self.git.changed_paths(baseline_commit, current)
         if changes != set(files):
             raise PublicationError("GITHUB_DIFF_MISMATCH", "Proposal commit changes unexpected paths")
+
+        repository_url = (f"https://github.com/{self.git.config.full_name}")
+        baseline_link = (f"{repository_url}/commit/{baseline_commit}")
+        candidate_link = (f"{repository_url}/commit/{current}")
+        candidate_file = (
+            f"{repository_url}/blob/{current}/"
+            f"{spec.namespace}/versions/{spec.version}.json"
+        )
+        body = (
+            body
+            + "\nImmutable Git references:\n"
+            + f"Baseline commit: {baseline_link}\n"
+            + f"Candidate commit: {candidate_link}\n"
+            + f"Candidate specification: {candidate_file}\n"
+        )
+        
         prs = self.git.pull_requests(branch)
         if len(prs) > 1:
             raise PublicationError("GITHUB_DUPLICATE_PR", "Multiple PRs for the same proposal")
         if prs:
             pr = prs[0]
+            if pr.get("body") != body:
+                raise PublicationError("GITHUB_PR_BODY_MISMATCH", "Existing PR body does not match verified metadata")
         else:
             try:
                 pr = self.git.create_pull_request(branch=branch, title=title, body=body)

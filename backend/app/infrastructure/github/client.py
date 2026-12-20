@@ -124,7 +124,7 @@ class GitHubClient:
         return self.request("GET", f"/git/trees/{self._sha(sha)}")
 
     def read_file(self, path: str, commit_sha: str) -> bytes | None:
-        # Git Contents API is read-only and accepts a fixed commit SHA.
+        
         if not path or any(p in ("", ".", "..") for p in path.split("/")):
             raise ValueError("Invalid repository file path")
         obj = self.request("GET", "/contents/" + quote(path, safe="/"),
@@ -138,8 +138,41 @@ class GitHubClient:
         except (ValueError, KeyError) as exc:
             raise GitHubError("GITHUB_BAD_RESPONSE", "Invalid GitHub file encoding") from exc
 
+
+    def commits_for_path(self, path: str, *, ref: str = "main") -> list[str]:
+        if not path or any(
+            part in ("", ".", "..")
+            for part in path.split("/")
+        ):
+            raise ValueError("Invalid repository path")
+        result = []
+        for page in range(1, 101):
+            batch = self.request(
+                "GET",
+                "/commits",
+                params={
+                    "sha": self._ref(ref),
+                    "path": path,
+                    "per_page": 100,
+                    "page": page,
+                },
+            )
+            if not isinstance(batch, list):
+                raise GitHubError(
+                    "GITHUB_BAD_RESPONSE",
+                    "Expected commit history list",
+                )
+            result.extend(self._sha(item["sha"]) for item in batch)
+
+            if len(batch) < 100:
+                return result
+
+        raise GitHubError(
+            "GITHUB_BAD_RESPONSE",
+            "Commit history pagination limit exceeded",
+        )
+
     def write_commit(self, *, parent_sha: str, files: dict[str, bytes], message: str) -> str:
-        """Create Git blobs/tree/commit (unreachable until ref is updated)."""
         parent = self.commit(self._sha(parent_sha))
         base_tree = self._sha(parent["tree"]["sha"])
         entries = []
@@ -157,7 +190,7 @@ class GitHubClient:
         return self._sha(commit["sha"])
 
     def changed_paths(self, base_sha: str, head_sha: str) -> set[str]:
-        """Diff between immutable commits; fail closed on truncated responses."""
+        
         base = self._sha(base_sha)
         head = self._sha(head_sha)
         result = self.request("GET", f"/compare/{base}...{head}")

@@ -35,7 +35,13 @@ from backend.app.services.notifier.notification_service import (
     NotificationService,
 )
 from backend.app.services.notifier.sources import SourceNotReady
-
+from backend.app.infrastructure.persistence.database import (
+    Database,
+    DeploymentRepository,
+    normalize_address,
+    normalize_uuid,
+    utc_now,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -110,15 +116,36 @@ class NotifierWorker:
         self.config = config
         self._stop = Event()
 
+    
     def _active(self) -> None:
         with self.db.connection() as conn:
-            context = DeploymentRepository(
-                conn
-            ).require_active()
+            context = dict(
+                DeploymentRepository(conn).require_active()
+            )
 
         if context["deployment_id"] != self.config.deployment_id:
             raise DependencyPending(
                 "ACTIVE_DEPLOYMENT_CHANGED"
+            )
+
+        self.chain.verify_context()
+
+        manifest = self.chain.manifest
+
+        if (
+            int(context["chain_id"]) != manifest.chain_id
+            or self.chain.get_chain_id() != manifest.chain_id
+        ):
+            raise DependencyPending("CHAIN_ID_MISMATCH")
+
+        if (
+            normalize_address(context["governance_address"])
+            != normalize_address(manifest.governance.address)
+            or normalize_address(context["registry_address"])
+            != normalize_address(manifest.registry.address)
+        ):
+            raise DependencyPending(
+                "DEPLOYMENT_CONTRACT_MISMATCH"
             )
 
     def _task_result(
@@ -237,6 +264,65 @@ class NotifierWorker:
                 **fields,
             )
 
+
+    def _verify_recorded_publication(self, spec, publication: dict) -> None:
+
+        status = publication["status"]
+        if status not in ("PR_OPEN", "MERGED", "CLOSED"):
+            raise ValueError("Invalid publication status")
+
+        number = publication["pull_request_number"]
+        commit_sha = publication["commit_sha"]
+        base_sha = publication["base_commit_sha"]
+
+        if not number or not commit_sha or not base_sha:
+            raise PublicationError(
+                "GITHUB_STATE_CONFLICT",
+                "Incomplete publication record",
+            )
+
+        pr = self.git.git.pull_request(number)
+
+        self.git._verify_pr(pr, spec.branch, commit_sha)
+
+        if pr["html_url"] != publication["pull_request_url"]:
+            raise PublicationError(
+                "GITHUB_PR_MISMATCH",
+                "PR URL differs from persisted publication",
+            )
+
+        self.git._verify_files(spec, commit_sha)
+
+        changed = self.git.git.changed_paths(base_sha, commit_sha)
+
+        if changed != set(spec.files()):
+            raise PublicationError(
+                "GITHUB_DIFF_MISMATCH",
+                "Unexpected changes in proposal commit",
+            )
+
+        if status == "MERGED":
+            valid = (
+                bool(pr.get("merged_at"))
+                and pr.get("merge_commit_sha")
+                == publication["merge_commit_sha"]
+            )
+
+        elif status == "CLOSED":
+            valid = (
+                pr["state"] == "closed"
+                and not pr.get("merged_at")
+            )
+
+        else:
+            valid = pr["state"] == "open" or bool(pr.get("merged_at"))
+
+        if not valid:
+            raise PublicationError(
+                "GITHUB_STATE_CONFLICT",
+                "GitHub state differs from SQLite",
+            )
+
     def _run_git(self, task: dict) -> None:
         task_type = task["task_type"]
         api_id = task["api_id"]
@@ -263,20 +349,23 @@ class NotifierWorker:
                     repository=self.git.git.config.full_name,
                 )
 
+                publication = dict(publication)
                 publication_id = publication["publication_id"]
+                already_done = (publication["status"] == "BASELINE_PUBLISHED")
 
-                already_done = (
-                    publication["status"]
-                    == "BASELINE_PUBLISHED"
-                )
+            result = self.git.publish_baseline(source)
 
-            if not already_done:
-                result = self.git.publish_baseline(source)
+            if already_done:
+                if publication["commit_sha"] != result.commit_sha:
+                    raise PublicationError(
+                        "GITHUB_STATE_CONFLICT",
+                        "Historical baseline commit differs",
+                    )
+            else:
                 self._store_publication(
                     publication_id,
                     result,
                 )
-
             return
 
         if proposal_id is None:
@@ -307,6 +396,9 @@ class NotifierWorker:
                 "MERGED",
                 "CLOSED",
             ):
+                self._verify_recorded_publication(
+                    specification, publication
+                )
                 return
 
             baseline_spec, baseline_commit = (
@@ -341,6 +433,9 @@ class NotifierWorker:
                 "MERGED",
                 "CLOSED",
             ):
+                self._verify_recorded_publication(
+                    specification, publication
+                )
                 return
 
             if publication["status"] != "PR_OPEN":
@@ -377,11 +472,7 @@ class NotifierWorker:
 
         raise ValueError("Unsupported Git task")
 
-    def _run_task(
-        self,
-        task: dict,
-        chain_time: int,
-    ) -> None:
+    def _run_task(self, task: dict, chain_time: int) -> None:
         task_id = task["task_id"]
         task_type = task["task_type"]
 
@@ -448,6 +539,12 @@ class NotifierWorker:
                 "RELEASE_NOT_AUTHORIZED",
                 "CORRELATION_MISMATCH",
                 "ARTIFACT_INTEGRITY_ERROR",
+                "GITHUB_STATE_CONFLICT",
+                "GITHUB_STATE_UNCERTAIN",
+                "GITHUB_OUTCOME_UNKNOWN",
+                "GITHUB_BASELINE_HISTORY_CONFLICT",
+                "GITHUB_PR_BODY_MISMATCH",
+                "GITHUB_ORDER_CONFLICT",
             }
 
             self._task_result(
@@ -705,6 +802,46 @@ class NotifierWorker:
                 pull_request_url=pr_url,
                 scheduled_at_chain=scheduled_at_chain,
             )
+
+            self._active()
+            latest_proposal = self.chain.get_proposal(
+                proposal_id
+            )
+            latest_timestamp = (
+                self.chain.get_latest_block().timestamp
+            )
+
+            if (
+                not latest_proposal.exists
+                or latest_proposal.state != ProposalState.PENDING
+                or latest_timestamp >= latest_proposal.deadline
+            ):
+                self._notice_result(
+                    notification_id,
+                    status="CANCELLED",
+                    code="WINDOW_NOT_ACTIVE",
+                )
+                return
+
+            if row["notification_type"] == "REMINDER_NOTIFICATION":
+                if self.chain.has_objected(
+                    proposal_id,
+                    row["consumer_address"],
+                ):
+                    self._notice_result(
+                        notification_id,
+                        status="CANCELLED",
+                        code="ALREADY_OBJECTED",
+                    )
+                    return
+
+                if latest_timestamp < scheduled_at_chain:
+                    self._notice_result(
+                        notification_id,
+                        status="RETRY_WAIT",
+                        code="NOT_YET_DUE",
+                    )
+                    return
 
             smtp_started = True
             self.smtp.send(message)

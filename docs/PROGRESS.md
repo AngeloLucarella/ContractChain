@@ -1,3 +1,5 @@
+# Stato di avanzamento di ContractChain
+
 ## 21 dicembre 2026 (I-12)
 
 ### Implementation ? I-12: Deployment Gate
@@ -21,8 +23,6 @@ Completata l'implementazione lato codice, build, test e traccia della dashboard 
 - **Tx & Feedback (I-11.16):** `src/lib/txFeedback.ts` (`waitForReceiptWithFeedback`, `formatTxError`), attesa receipt con gestione revert/`BaseError shortMessage` e refresh automatico di API/proposte dopo conferma.
 - **Test (I-11.17):** `frontend/tests/txFeedback.test.mjs`, `frontend/tests/governancePanels.test.mjs` e `frontend/tests/adminAndWallet.test.mjs` (`npm --prefix frontend test -- --run` -> **8/8 pass**).
 - **Follow-up (I-14):** verifica end-to-end su stack vivo (backend, RPC, event listener, notifier) e eventuale autopopolamento di `specHash` / firma EIP-712 esposta dal backend.
-
-# Stato di avanzamento di ContractChain
 
 ## 19 dicembre 2026
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAccount, useChainId, useConnect, useDisconnect } from "wagmi";
+import { useAccount, useChainId, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { hardhat } from "wagmi/chains";
 import { isWalletIdentityMatch } from "../lib/apiClient";
 
@@ -14,6 +14,7 @@ export function WalletBar({ apiKey, onApiKeyChange }: WalletBarProps) {
   const chainId = useChainId();
   const { connect, connectors, isPending } = useConnect();
   const { disconnect } = useDisconnect();
+  const { switchChain, isPending: isSwitching } = useSwitchChain();
 
   const wrongNetwork = isConnected && chainId !== hardhat.id;
   const hasExpected = expectedAddress.trim().length > 0;
@@ -28,9 +29,18 @@ export function WalletBar({ apiKey, onApiKeyChange }: WalletBarProps) {
             <span className={wrongNetwork ? "badge warn" : "badge ok"}>
               {wrongNetwork ? `Rete errata (chain ${chainId})` : `Chain ${chainId}`}
             </span>
+            {wrongNetwork && (
+              <button
+                type="button"
+                disabled={isSwitching}
+                onClick={() => switchChain({ chainId: hardhat.id })}
+              >
+                {isSwitching ? "Cambio rete..." : "Passa a Hardhat"}
+              </button>
+            )}
             {hasExpected && (
               <span className={identityMismatch ? "badge warn" : "badge ok"}>
-                {identityMismatch ? "Mismatch wallet/identità" : "identità verificata"}
+                {identityMismatch ? "Mismatch wallet/identità" : "Identità verificata"}
               </span>
             )}
             <button type="button" onClick={() => disconnect()}>

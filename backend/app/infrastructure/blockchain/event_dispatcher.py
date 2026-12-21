@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable
@@ -73,6 +73,13 @@ class EventDispatcher:
         ordered = self.sort_logs(logs)
         if not ordered:
             return
+
+        seen_keys: set[tuple[str, str, int]] = set()
+        for ev in ordered:
+            key = (ev.block_hash.lower(), ev.contract_address.lower(), ev.log_index)
+            if key in seen_keys:
+                raise EventDecodingError(f"Log duplicato nel batch: {key}")
+            seen_keys.add(key)
 
         by_tx: dict[str, list[RawLogEvent]] = defaultdict(list)
         for ev in ordered:

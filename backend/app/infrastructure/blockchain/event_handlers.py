@@ -229,6 +229,15 @@ class GovernanceEventHandlers:
             proposal_id=proposal_id,
             tx_hash=event.transaction_hash.lower(),
         )
+        updater = getattr(self.store, "update_api_latest_release", None)
+        if callable(updater):
+            updater(
+                deployment_id=context.deployment_id,
+                api_id=api_id,
+                version=version,
+                openapi_hash=openapi_hash,
+                tx_hash=event.transaction_hash.lower(),
+            )
 
     def handle_consumer_registered(
         self, event: RawLogEvent, tx_group: TxEventGroup, context: DispatchContext
@@ -383,7 +392,11 @@ class GovernanceEventHandlers:
         self, event: RawLogEvent, tx_group: TxEventGroup, context: DispatchContext
     ) -> None:
         del tx_group
-        block_info = self.adapter.get_block_by_number(event.block_number)
+        submitted_at = (
+            context.block_timestamps[event.block_number]
+            if event.block_number in context.block_timestamps
+            else self.adapter.get_block_by_number(event.block_number).timestamp
+        )
         self.store.upsert_objection(
             deployment_id=context.deployment_id,
             proposal_id=int(event.args["proposalId"]),
@@ -392,7 +405,7 @@ class GovernanceEventHandlers:
             block_number=event.block_number,
             transaction_index=event.transaction_index,
             log_index=event.log_index,
-            submitted_at_chain=block_info.timestamp,
+            submitted_at_chain=submitted_at,
         )
 
     def handle_proposal_finalized(
@@ -405,13 +418,17 @@ class GovernanceEventHandlers:
         final_state = "Approved" if raw_state == 1 else "Rejected"
         objection_count = int(event.args["objectionCount"])
 
-        block_info = self.adapter.get_block_by_number(event.block_number)
+        finalized_at = (
+            context.block_timestamps[event.block_number]
+            if event.block_number in context.block_timestamps
+            else self.adapter.get_block_by_number(event.block_number).timestamp
+        )
         self.store.finalize_proposal(
             deployment_id=context.deployment_id,
             proposal_id=proposal_id,
             final_state=final_state,
             objection_count=objection_count,
-            finalized_at_chain=block_info.timestamp,
+            finalized_at_chain=finalized_at,
             tx_hash=event.transaction_hash.lower(),
         )
 

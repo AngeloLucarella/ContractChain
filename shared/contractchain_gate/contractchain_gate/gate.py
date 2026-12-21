@@ -116,3 +116,15 @@ def gate_lifespan(gate: DeploymentGate):
         yield
 
     return _lifespan
+
+
+def gate_ready_payload(gate: DeploymentGate) -> dict[str, object]:
+    """Payload minimo e non sensibile per endpoint di readiness (/readyz)."""
+    res = gate.last_result
+    return {
+        "ready": gate.is_ready,
+        "api_id": res.api_id_hex if res else None,
+        "version": res.version if res else None,
+        "runtime_hash": res.runtime_hash_hex if res else None,
+        "chain_id": res.chain_id if res else None,
+    }

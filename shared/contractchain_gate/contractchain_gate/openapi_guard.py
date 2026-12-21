@@ -17,27 +17,28 @@ def compute_runtime_openapi_hash(spec: dict[str, Any]) -> str:
         raise GateOpenApiError("Specifica OpenAPI runtime non valida o vuota.")
     if "openapi" not in spec or "paths" not in spec:
         raise GateOpenApiError("Specifica OpenAPI runtime priva di campi obbligatori ('openapi', 'paths').")
-    try:
-        canonical = _canonical_json_bytes(spec)
-    except (TypeError, ValueError) as exc:
-        raise GateOpenApiError(f"Impossibile canonicalizzare la specifica OpenAPI runtime: {exc}") from exc
 
-    # Hook opzionale verso contractchain_openapi se disponibile nell'ambiente
+    canonical: bytes | None = None
     try:
         import contractchain_openapi as openapi_pkg  # type: ignore
 
-        for fn_name in ("canonicalize_spec", "canonicalize_openapi", "canonicalize_document"):
-            fn = getattr(openapi_pkg, fn_name, None)
-            if callable(fn):
-                res = fn(spec)
-                if isinstance(res, (bytes, bytearray)):
-                    canonical = bytes(res)
-                elif isinstance(res, str):
-                    canonical = res.encode("utf-8")
-                break
-    except Exception:
-        # Fallback deterministico locale gia validato sopra
-        pass
+        canonicalize_fn = getattr(openapi_pkg, "canonicalize", None)
+        if callable(canonicalize_fn):
+            res = canonicalize_fn(spec)
+            if isinstance(res, (bytes, bytearray)):
+                canonical = bytes(res)
+            elif isinstance(res, str):
+                canonical = res.encode("utf-8")
+            elif isinstance(res, dict):
+                canonical = _canonical_json_bytes(res)
+    except Exception as exc:
+        raise GateOpenApiError(f"Canonicalizzazione OpenAPI fallita: {exc}") from exc
+
+    if canonical is None:
+        try:
+            canonical = _canonical_json_bytes(spec)
+        except (TypeError, ValueError) as exc:
+            raise GateOpenApiError(f"Impossibile canonicalizzare la specifica OpenAPI runtime: {exc}") from exc
 
     digest = hashlib.sha256(canonical).hexdigest()
     return f"0x{digest}"

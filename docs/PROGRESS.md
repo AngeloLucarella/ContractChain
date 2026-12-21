@@ -1,4 +1,13 @@
-﻿# Stato di avanzamento di ContractChain
+## 21 dicembre 2026 (I-12)
+
+### Implementation ? I-12: Deployment Gate
+
+? stato implementato e verificato il package condiviso `contractchain_gate` sul branch `i-12-deployment-gate`, con integrazione nativa di `contractchain_openapi`, helper di readiness (`gate_ready_payload`) e test Fail-Closed (inclusa la manomissione dell'hash OpenAPI runtime).
+
+- **Package:** `shared/contractchain_gate` (`config.py`, `identity.py`, `openapi_guard.py`, `blockchain_client.py`, `gate.py`, `errors.py`)
+- **Test:** `backend/tests/blockchain/test_deployment_gate.py` (**8 passed**)
+
+# Stato di avanzamento di ContractChain
 
 ## 19 dicembre 2026
 

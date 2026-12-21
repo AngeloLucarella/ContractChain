@@ -8,7 +8,7 @@ from .errors import (
     GateOpenApiError,
     GateRpcError,
 )
-from .gate import DeploymentGate, GateVerificationResult, gate_lifespan
+from .gate import DeploymentGate, GateVerificationResult, gate_lifespan, gate_ready_payload
 from .identity import derive_api_id, derive_api_id_hex, normalize_provider_address
 from .openapi_guard import compute_runtime_openapi_hash, extract_app_openapi_hash
 
@@ -30,6 +30,7 @@ __all__ = [
     "derive_api_id_hex",
     "extract_app_openapi_hash",
     "gate_lifespan",
+    "gate_ready_payload",
     "load_gate_manifest",
     "normalize_provider_address",
 ]

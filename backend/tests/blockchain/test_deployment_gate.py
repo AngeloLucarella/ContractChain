@@ -270,3 +270,34 @@ def test_gate_manifest_and_openapi_errors(tmp_path: Path) -> None:
 
     with pytest.raises(GateOpenApiError):
         gate_ok.verify_app(_BrokenApp())
+
+
+def test_gate_rejects_tampered_runtime_openapi_hash(tmp_path: Path) -> None:
+    manifest = _write_manifest(tmp_path)
+    cfg = GateConfig(
+        provider_address="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        api_slug="payments-api",
+        version=1,
+        manifest_path=manifest,
+        rpc_url="http://127.0.0.1:8545",
+    )
+    app_v1 = _make_app("Payments API v1")
+    expected_hash_v1 = extract_app_openapi_hash(app_v1)
+
+    class _HashAwareReader(_FakeReader):
+        def is_release_authorized(self, api_id: bytes, version: int, openapi_hash_hex: str) -> bool:
+            del api_id, version
+            return openapi_hash_hex == expected_hash_v1
+
+    gate = DeploymentGate(cfg, reader_factory=lambda _cfg, _m: _HashAwareReader())
+    assert gate.verify_app(app_v1).authorized is True
+
+    app_tampered = _make_app("Payments API v1")
+
+    @app_tampered.post("/refund")
+    def refund() -> dict[str, str]:
+        return {"status": "refunded"}
+
+    with pytest.raises(GateAuthorizationError):
+        gate.verify_app(app_tampered)
+    assert gate.is_ready is False

@@ -11,6 +11,12 @@ interface ProviderPanelProps {
   onTxConfirmed?: () => Promise<void> | void;
 }
 
+type ReportWithAttestation = CompatibilityReport & {
+  specHash?: string;
+  attestationSignature?: string;
+  signature?: string;
+};
+
 const SAMPLE_SPEC = JSON.stringify(
   {
     openapi: "3.1.0",
@@ -62,8 +68,15 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
     const targetId = activeApi?.apiId || selectedApiId || "payments-api";
     setLoading(true);
     try {
-      const result = await onAnalyze(targetId, specJson);
+      const result = (await onAnalyze(targetId, specJson)) as ReportWithAttestation;
       setReport(result);
+      if (typeof result.specHash === "string" && result.specHash.trim()) {
+        setSpecHash(result.specHash.trim());
+      }
+      const incomingSig = result.attestationSignature ?? result.signature;
+      if (typeof incomingSig === "string" && incomingSig.trim()) {
+        setSignature(incomingSig.trim());
+      }
     } catch (err) {
       setError(formatTxError(err, "Errore durante l'analisi"));
     } finally {

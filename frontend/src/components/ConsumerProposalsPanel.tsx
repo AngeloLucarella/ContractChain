@@ -12,6 +12,11 @@ function isAddress(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{40}$/.test(val.trim());
 }
 
+function formatDeadline(epoch?: number): string {
+  if (!epoch) return "-";
+  return new Date(epoch * 1000).toLocaleString();
+}
+
 export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProps) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +54,7 @@ export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProp
               <th>Proposta</th>
               <th>Versione</th>
               <th>Stato</th>
+              <th>Deadline</th>
               <th>PR</th>
               <th>Notifiche</th>
               <th>Azioni</th>
@@ -60,6 +66,7 @@ export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProp
                 <td>{p.proposalId}</td>
                 <td>v{p.candidateVersion}</td>
                 <td>{p.status}</td>
+                <td>{formatDeadline(p.deadlineEpoch)}</td>
                 <td>
                   {p.prUrl ? (
                     <a href={p.prUrl} target="_blank" rel="noreferrer">

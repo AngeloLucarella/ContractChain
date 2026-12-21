@@ -1,4 +1,4 @@
-export type RoleView = "admin" | "provider" | "consumer";
+export type RoleView = "admin" | "provider" | "consumer" | "releases";
 
 export type ProposalStatus = "Pending" | "Approved" | "Rejected" | "Expired";
 

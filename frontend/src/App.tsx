@@ -5,6 +5,7 @@ import { WalletBar } from "./components/WalletBar";
 import { AdminPanel } from "./components/AdminPanel";
 import { ProviderPanel } from "./components/ProviderPanel";
 import { ConsumerProposalsPanel } from "./components/ConsumerProposalsPanel";
+import { ReleasesPanel } from "./components/ReleasesPanel";
 
 export default function App() {
   const [role, setRole] = useState<RoleView>("provider");
@@ -52,6 +53,9 @@ export default function App() {
         <button type="button" className={role === "consumer" ? "active" : ""} onClick={() => setRole("consumer")}>
           Consumer & Proposte
         </button>
+        <button type="button" className={role === "releases" ? "active" : ""} onClick={() => setRole("releases")}>
+          Release & Storico
+        </button>
       </nav>
 
       {syncError && (
@@ -69,6 +73,7 @@ export default function App() {
           />
         )}
         {role === "consumer" && <ConsumerProposalsPanel proposals={proposals} />}
+        {role === "releases" && <ReleasesPanel />}
       </main>
     </div>
   );

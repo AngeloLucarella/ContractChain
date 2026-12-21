@@ -12,13 +12,22 @@ export class ApiClientError extends Error {
   }
 }
 
+export function isWalletIdentityMatch(connectedAddress?: string, expectedAddress?: string): boolean {
+  const expected = expectedAddress?.trim().toLowerCase();
+  if (!expected) return true;
+  if (!connectedAddress) return false;
+  return connectedAddress.trim().toLowerCase() === expected;
+}
+
 export function createApiClient(apiKey?: string) {
+  const normalizedKey = apiKey?.trim();
+
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers: Record<string, string> = {
       ...(init?.headers as Record<string, string> | undefined),
     };
-    if (apiKey) {
-      headers.Authorization = `Bearer ${apiKey}`;
+    if (normalizedKey) {
+      headers.Authorization = `Bearer ${normalizedKey}`;
     }
     const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
     if (!res.ok) {

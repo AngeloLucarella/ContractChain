@@ -88,7 +88,7 @@ export default function App() {
           />
         )}
         {role === "consumer" && <ConsumerProposalsPanel proposals={proposals} onTxConfirmed={refreshData} />}
-        {role === "releases" && <ReleasesPanel />}
+        {role === "releases" && <ReleasesPanel proposals={proposals} />}
       </main>
     </div>
   );

@@ -2,6 +2,11 @@ import { useState } from "react";
 import type { Hex } from "viem";
 import { useReadContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
+import type { ProposalItem } from "../types/governance";
+
+interface ReleasesPanelProps {
+  proposals?: ProposalItem[];
+}
 
 function isBytes32(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{64}$/.test(val.trim());
@@ -11,7 +16,7 @@ function isAddress(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{40}$/.test(val.trim());
 }
 
-export function ReleasesPanel() {
+export function ReleasesPanel({ proposals = [] }: ReleasesPanelProps) {
   const [apiId, setApiId] = useState("");
   const [version, setVersion] = useState("1");
   const [specHash, setSpecHash] = useState("");
@@ -79,6 +84,36 @@ export function ReleasesPanel() {
         <p className="feedback">
           Release v{version}: <strong>{data ? "AUTORIZZATA" : "NON AUTORIZZATA"}</strong>
         </p>
+      )}
+
+      <h3>Storico Proposte, PR & Notifiche</h3>
+      {proposals.length === 0 ? (
+        <p className="muted">Nessuna release o proposta registrata nello storico.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>API</th>
+              <th>Versione</th>
+              <th>Stato</th>
+              <th>PR GitHub</th>
+              <th>Notifiche</th>
+            </tr>
+          </thead>
+          <tbody>
+            {proposals.map((item) => (
+              <tr key={item.proposalId}>
+                <td>{item.proposalId}</td>
+                <td>{item.apiId}</td>
+                <td>v{item.targetVersion}</td>
+                <td>{item.status}</td>
+                <td>{item.prUrl ?? "n/d"}</td>
+                <td>{item.notificationStatus ?? "n/d"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );

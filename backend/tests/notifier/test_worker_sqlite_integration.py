@@ -299,3 +299,230 @@ def test_opening_notification_updates_real_sqlite(
     )
 
     publisher.publish_baseline.assert_not_called()
+
+
+def test_rejected_proposal_closes_pr_real_sqlite(environment):
+    db, deployment_id = environment
+
+    worker, publisher, sources, smtp = make_worker(
+        db, deployment_id
+    )
+
+    baseline_commit = "a" * 40
+    proposal_commit = "b" * 40
+    pr_url = "https://github.com/example/specs/pull/1"
+    branch = f"proposals/{deployment_id}/1"
+
+    # The proposal is rejected after one valid objection.
+    worker.chain.get_latest_block.return_value = SimpleNamespace(
+        timestamp=1201
+    )
+    worker.chain.get_proposal.return_value = SimpleNamespace(
+        exists=True,
+        state=ProposalState.REJECTED,
+        deadline=1120,
+        api_id=API,
+        baseline_version=1,
+        candidate_version=2,
+    )
+
+    # The source interface is mocked here: its real
+    # attestation/artifact validation is tested separately.
+    specification = SimpleNamespace(
+        proposal_id=1,
+        api_id=API,
+        version=2,
+        openapi_hash=digest(12),
+    )
+    sources.proposal.return_value = (specification, None)
+
+    with db.transaction() as conn:
+        governance = GovernanceRepository(conn)
+
+        governance.record_objection(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            consumer_address=CONSUMER,
+            transaction_hash=digest(20),
+            block_number="4",
+            transaction_index=0,
+            log_index=0,
+            submitted_at_chain="1100",
+        )
+
+        governance.update_proposal(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            state="Rejected",
+            objection_count="1",
+            finalized_at_chain="1200",
+            finalization_tx_hash=digest(21),
+        )
+
+        outbox = OutboxRepository(conn)
+        analysis_id = str(uuid4())
+
+        publication, inserted = outbox.create_publication(
+            deployment_id=deployment_id,
+            api_id=API,
+            proposal_id=1,
+            version=2,
+            openapi_hash=digest(12),
+            repository="example/specs",
+            analysis_id=analysis_id,
+        )
+
+        assert inserted
+
+        publication_id = publication["publication_id"]
+
+        saved_publication = outbox.get_publication(
+            deployment_id,
+            publication_id,
+        )
+
+        print("ANALYSIS ID CREATED:", analysis_id)
+        print("ANALYSIS ID SAVED:", saved_publication["analysis_id"])
+        
+        outbox.update_publication(
+            deployment_id=deployment_id,
+            publication_id=publication_id,
+            status="PR_OPEN",
+            branch_name=branch,
+            base_commit_sha=baseline_commit,
+            commit_sha=proposal_commit,
+            pull_request_number=1,
+            pull_request_url=pr_url,
+        )
+
+        event, inserted = BlockchainEventRepository(
+            conn
+        ).record(
+            deployment_id=deployment_id,
+            chain_id=31337,
+            contract_address=GOVERNANCE,
+            block_number=5,
+            block_hash=digest(30),
+            transaction_hash=digest(21),
+            transaction_index=0,
+            log_index=0,
+            event_name="ProposalFinalized",
+            event_payload={
+                "proposalId": 1,
+                "apiId": API,
+                "finalState": 2,
+                "objectionCount": 1,
+            },
+        )
+        assert inserted
+
+        task, inserted = outbox.create_task(
+            deployment_id=deployment_id,
+            api_id=API,
+            proposal_id=1,
+            source_event_id=event["event_id"],
+            task_type="SYNC_FINALIZATION",
+        )
+        assert inserted
+        task_id = task["task_id"]
+
+    # GitHub reports that the PR was closed without merging.
+    publisher.finalize.return_value = PublicationResult(
+        status="CLOSED",
+        branch_name=branch,
+        base_commit_sha=baseline_commit,
+        commit_sha=proposal_commit,
+        pull_request_number=1,
+        pull_request_url=pr_url,
+    )
+
+    worker.poll_once()
+
+    publisher.finalize.assert_called_once()
+
+    args, kwargs = publisher.finalize.call_args
+    assert len(args) == 2
+    assert kwargs == {}
+
+    finalized_spec, previous_publication = args
+
+    assert finalized_spec is specification
+    assert previous_publication.status == "PR_OPEN"
+    assert previous_publication.commit_sha == proposal_commit
+    assert previous_publication.pull_request_number == 1
+
+    publisher.publish_proposal.assert_not_called()
+    publisher.publish_baseline.assert_not_called()
+    smtp.send.assert_not_called()
+
+    with db.connection() as conn:
+        task = OutboxRepository(conn).get_task(
+            deployment_id,
+            task_id,
+        )
+
+        assert task is not None
+        assert task["status"] == "COMPLETED"
+        assert task["attempt_count"] == 0
+        assert task["last_error_code"] is None
+
+        publications = conn.execute(
+            """
+            SELECT *
+            FROM git_publications
+            WHERE deployment_id = ?
+              AND proposal_id = '1'
+            """,
+            (deployment_id,),
+        ).fetchall()
+
+        assert len(publications) == 1
+
+        publication = publications[0]
+
+        assert publication["status"] == "CLOSED"
+        assert publication["commit_sha"] == proposal_commit
+        assert publication["merge_commit_sha"] is None
+        assert publication["pull_request_number"] == 1
+
+        proposal = conn.execute(
+            """
+            SELECT state, objection_count
+            FROM proposals
+            WHERE deployment_id = ?
+              AND proposal_id = '1'
+            """,
+            (deployment_id,),
+        ).fetchone()
+
+        assert proposal["state"] == "Rejected"
+        assert proposal["objection_count"] == "1"
+
+        api = conn.execute(
+            """
+            SELECT latest_approved_version,
+                   latest_approved_hash
+            FROM apis
+            WHERE deployment_id = ?
+              AND api_id = ?
+            """,
+            (deployment_id, API),
+        ).fetchone()
+
+        assert api["latest_approved_version"] == "1"
+        assert api["latest_approved_hash"] == digest(10)
+
+        assert conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM authorized_releases
+            WHERE deployment_id = ?
+              AND api_id = ?
+              AND version = '2'
+            """,
+            (deployment_id, API),
+        ).fetchone()[0] == 0
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []

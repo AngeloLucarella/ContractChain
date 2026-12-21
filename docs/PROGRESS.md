@@ -5,6 +5,7 @@
 Impostata la base della dashboard React + TypeScript + Vite (`wagmi`, `viem`, `@tanstack/react-query`) sul branch `i-11-frontend` con tipi di governance, client REST con Bearer API Key, `WalletBar`, `AdminPanel`, `ProviderPanel` e `ConsumerProposalsPanel`.
 
 - **Build & Lint:** `npm run build` e `npm run lint` verdi (0 warning, 0 errori).
+- **On-chain (`wagmi`/`viem`):** aggiunto `src/contracts/apiGovernance.ts` e collegate `registerBaseline`, `setCompatibilityPolicy`, `rotateNotary`, `submitObjection` e `finalizeProposal` tramite `useWriteContract`.
 - **Da completare:** scrittura transazioni on-chain reali (`useWriteContract`), test E2E su stack locale e verifica finale del flusso.
 
 # Stato di avanzamento di ContractChain

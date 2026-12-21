@@ -1,12 +1,41 @@
 import { useState } from "react";
+import type { Hex } from "viem";
+import { useWriteContract } from "wagmi";
+import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
 import type { ProposalItem } from "../types/governance";
 
 interface ConsumerProposalsPanelProps {
   proposals: ProposalItem[];
 }
 
+function isAddress(val: string): val is Hex {
+  return /^0x[0-9a-fA-F]{40}$/.test(val.trim());
+}
+
 export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProps) {
   const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { writeContractAsync, isPending } = useWriteContract();
+
+  async function sendProposalTx(functionName: "submitObjection" | "finalizeProposal", proposalId: string) {
+    setError(null);
+    setNote(null);
+    try {
+      if (!isAddress(GOVERNANCE_ADDRESS)) {
+        throw new Error("Imposta VITE_GOVERNANCE_ADDRESS (indirizzo 0x valido) nell'ambiente.");
+      }
+      const parsedId = BigInt(proposalId);
+      const txHash = await writeContractAsync({
+        address: GOVERNANCE_ADDRESS,
+        abi: API_GOVERNANCE_ABI,
+        functionName,
+        args: [parsedId],
+      });
+      setNote(`${functionName}(${proposalId}) inviata: ${txHash}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Errore transazione on-chain");
+    }
+  }
 
   return (
     <section className="panel">
@@ -44,13 +73,15 @@ export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProp
                 <td className="row-actions">
                   <button
                     type="button"
-                    onClick={() => setNote(`Opposizione preparata per ${p.proposalId}`)}
+                    disabled={isPending}
+                    onClick={() => void sendProposalTx("submitObjection", p.proposalId)}
                   >
                     Opporsi
                   </button>
                   <button
                     type="button"
-                    onClick={() => setNote(`Finalizzazione preparata per ${p.proposalId}`)}
+                    disabled={isPending}
+                    onClick={() => void sendProposalTx("finalizeProposal", p.proposalId)}
                   >
                     Finalizza
                   </button>
@@ -61,6 +92,7 @@ export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProp
         </table>
       )}
       {note && <p className="feedback">{note}</p>}
+      {error && <p className="feedback error">{error}</p>}
     </section>
   );
 }

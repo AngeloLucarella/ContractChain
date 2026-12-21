@@ -252,3 +252,25 @@ def test_openapi_variants_and_real_compatibility_checker() -> None:
     assert report_v2b.analysis.hasBreaking is True
     assert report_v2b.analysis.status == "REQUIRES_REVIEW"
 
+
+
+def test_gate_blocks_startup_on_real_manifest_fail_closed() -> None:
+    manifest_path = REPO_ROOT / "blockchain" / "deployments" / "default" / "governance.manifest.json"
+    if not manifest_path.exists():
+        pytest.skip("Manifest reale non presente")
+    from contractchain_gate import GateManifestError
+
+    app = create_payment_app(
+        variant="v1",
+        gate_config=GateConfig(
+            provider_address=TEST_PROVIDER,
+            api_slug="payment-api",
+            version=1,
+            manifest_path=manifest_path,
+            rpc_url="http://127.0.0.1:18545",
+            expected_chain_id=TEST_CHAIN_ID,
+        ),
+    )
+    with pytest.raises(GateManifestError):
+        with TestClient(app):
+            pass

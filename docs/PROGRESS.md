@@ -1,4 +1,13 @@
-﻿# Stato di avanzamento di ContractChain
+## 21 dicembre 2026 (I-11)
+
+### Implementation ? I-11: Frontend Dashboard (in corso)
+
+Impostata la base della dashboard React + TypeScript + Vite (`wagmi`, `viem`, `@tanstack/react-query`) sul branch `i-11-frontend` con tipi di governance, client REST con Bearer API Key, `WalletBar`, `AdminPanel`, `ProviderPanel` e `ConsumerProposalsPanel`.
+
+- **Build & Lint:** `npm run build` e `npm run lint` verdi (0 warning, 0 errori).
+- **Da completare:** scrittura transazioni on-chain reali (`useWriteContract`), test E2E su stack locale e verifica finale del flusso.
+
+# Stato di avanzamento di ContractChain
 
 ## 19 dicembre 2026
 

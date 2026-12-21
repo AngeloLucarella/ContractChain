@@ -7,9 +7,28 @@
 - **Package:** `shared/contractchain_gate` (`config.py`, `identity.py`, `openapi_guard.py`, `blockchain_client.py`, `gate.py`, `errors.py`)
 - **Test:** `backend/tests/blockchain/test_deployment_gate.py` (**8 passed**)
 
+## 21 dicembre 2026 (I-11)
+
+### Implementation ? I-11: Frontend Dashboard (in corso)
+
+Impostata la base della dashboard React + TypeScript + Vite (`wagmi`, `viem`, `@tanstack/react-query`) sul branch `i-11-frontend` con tipi di governance, client REST con Bearer API Key, `WalletBar`, `AdminPanel`, `ProviderPanel` e `ConsumerProposalsPanel`.
+
+- **Build & Lint:** `npm run build` e `npm run lint` verdi (0 warning, 0 errori).
+- **On-chain (`wagmi`/`viem`):** aggiunto `src/contracts/apiGovernance.ts` e collegate `registerBaseline`, `setCompatibilityPolicy`, `rotateNotary`, `submitObjection` e `finalizeProposal` tramite `useWriteContract`.
+- **Provider, Proposte & Release:** aggiunti upload file `.json`/`.yaml` e `createProposal` on-chain in `ProviderPanel`, colonna `Deadline` in `ConsumerProposalsPanel` e pannello `ReleasesPanel` (`isReleaseAuthorized`) con tab dedicata.
+- **Da completare:** scrittura transazioni on-chain reali (`useWriteContract`), test E2E su stack locale e verifica finale del flusso.
+
 # Stato di avanzamento di ContractChain
 
 ## 19 dicembre 2026
+
+## I-09 — Blockchain Event Listener (2026-12-19)
+
+- **Branch:** `i-09-event-listener`
+- **Moduli implementati:** `event_errors.py`, `event_models.py`, `event_dispatcher.py`, `event_handlers.py`, `event_listener.py` in `backend/app/infrastructure/blockchain/`
+- **Test:** `backend/tests/blockchain/test_event_listener.py` e `backend/tests/blockchain/test_event_listener_edge_cases.py` (suite `backend/tests/blockchain` verde: 23/23 passed)
+- **Esclusioni:** artefatti untracked in `blockchain/deployments/localhost/` non inclusi
+- **Limiti / verifiche rinviate:** validazione diretta contro DDL completo `DATABASE_SCHEMA.sql` (vincoli `STRICT`/FK composte), correlazione `ProposalCreated` con attestazione assente, `ProposalFinalized` + `ReleaseAuthorized(v>1)` nello stesso receipt, ciclo `run_forever()`/`stop()` e controlli statici/export in `__init__.py`
 
 ### Implementation — I-08: REST API (Blocchi A–E)
 
@@ -889,3 +908,8 @@ La guida riporta risultati di test per il template blockchain. La verifica di co
 
 La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni[cite: 3].
 
+
+- **Tx & Feedback (I-11.16):** aggiunto `src/lib/txFeedback.ts` (`waitForReceiptWithFeedback`, `formatTxError`), attesa receipt con gestione revert/errori e refresh automatico di API/proposte dopo conferma.
+- **Test (I-11.17):** aggiunti `frontend/tests/txFeedback.test.mjs` e `frontend/tests/governancePanels.test.mjs` (5/5 verdi) e script `npm test`.
+- **Auth & Identit? (I-11.4):** normalizzazione del token `Bearer` in `apiClient.ts`, helper `isWalletIdentityMatch` e controllo wallet/identit? in `WalletBar.tsx`.
+- **Dashboard Provider (I-11.7):** derivazione dell'API attiva in `ProviderPanel.tsx` con riepilogo di `slug`, baseline e `apiId`, mantenendo `oxlint` a 0 warning/0 errore.

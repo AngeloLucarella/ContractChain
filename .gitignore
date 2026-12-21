@@ -17,6 +17,9 @@ dist/
 blockchain/artifacts/
 blockchain/cache/
 
+# Local Hardhat deployment artifacts
+/blockchain/deployments/localhost/
+
 # Environment variables
 .env
 .env.*

@@ -93,17 +93,11 @@ class DeploymentGate:
             )
             self._last_result = result
             self._ready = True
-            logger.info(
-                "Deployment Gate APPROVED: api_id=%s version=%s hash=%s chain_id=%s",
-                result.api_id_hex,
-                result.version,
-                result.runtime_hash_hex,
-                result.chain_id,
-            )
+            logger.info(format_gate_event("startup_verification", status="approved", gate=self))
             return result
         except DeploymentGateError as exc:
             self._ready = False
-            logger.error("Deployment Gate DENIED (Fail-Closed): %s", exc)
+            logger.error(format_gate_event("startup_verification", status="denied", gate=self, detail=str(exc)))
             raise
 
 
@@ -128,3 +122,45 @@ def gate_ready_payload(gate: DeploymentGate) -> dict[str, object]:
         "runtime_hash": res.runtime_hash_hex if res else None,
         "chain_id": res.chain_id if res else None,
     }
+
+
+import json as _json
+from fastapi import APIRouter as _APIRouter
+from fastapi.responses import JSONResponse as _JSONResponse
+
+
+def format_gate_event(
+    event: str,
+    *,
+    status: str,
+    gate: DeploymentGate,
+    detail: str | None = None,
+) -> str:
+    """Formatta un evento del Deployment Gate in JSON strutturato."""
+    res = gate.last_result
+    payload: dict[str, object] = {
+        "event": event,
+        "status": status,
+        "ready": gate.is_ready,
+        "api_id": res.api_id_hex if res else None,
+        "version": res.version if res else gate.config.version,
+        "runtime_hash": res.runtime_hash_hex if res else None,
+        "chain_id": res.chain_id if res else None,
+        "governance_address": res.governance_address if res else None,
+    }
+    if detail is not None:
+        payload["detail"] = detail
+    return _json.dumps(payload, sort_keys=True, ensure_ascii=False)
+
+
+def create_readyz_router(gate: DeploymentGate) -> _APIRouter:
+    """Crea un router FastAPI con endpoint /readyz coerente con Fail-Closed."""
+    router = _APIRouter()
+
+    @_APIRouter.get(router, "/readyz")
+    async def readyz() -> _JSONResponse:
+        payload = gate_ready_payload(gate)
+        code = 200 if gate.is_ready else 503
+        return _JSONResponse(status_code=code, content=payload)
+
+    return router

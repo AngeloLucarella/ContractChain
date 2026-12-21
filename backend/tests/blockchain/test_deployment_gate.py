@@ -301,3 +301,63 @@ def test_gate_rejects_tampered_runtime_openapi_hash(tmp_path: Path) -> None:
     with pytest.raises(GateAuthorizationError):
         gate.verify_app(app_tampered)
     assert gate.is_ready is False
+
+
+def test_readyz_endpoint_and_structured_log_event(tmp_path: Path) -> None:
+    from contractchain_gate import create_readyz_router, format_gate_event
+
+    manifest = _write_manifest(tmp_path)
+    cfg = GateConfig(
+        provider_address="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        api_slug="payments-api",
+        version=1,
+        manifest_path=manifest,
+        rpc_url="http://127.0.0.1:8545",
+    )
+    gate = DeploymentGate(cfg, reader_factory=lambda _cfg, _m: _FakeReader(authorized=True))
+    app = FastAPI(title="Payments API", version="1.0.0", lifespan=gate_lifespan(gate))
+    app.include_router(create_readyz_router(gate))
+
+    with TestClient(app) as client:
+        resp = client.get("/readyz")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["ready"] is True
+        assert body["version"] == 1
+
+    raw_event = format_gate_event("startup_verification", status="approved", gate=gate)
+    parsed = json.loads(raw_event)
+    assert parsed["event"] == "startup_verification"
+    assert parsed["ready"] is True
+
+
+def test_gate_reuse_across_distinct_service_releases(tmp_path: Path) -> None:
+    manifest = _write_manifest(tmp_path)
+
+    cfg_v1 = GateConfig(
+        provider_address="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        api_slug="payments-api",
+        version=1,
+        manifest_path=manifest,
+        rpc_url="http://127.0.0.1:8545",
+    )
+    cfg_v2 = GateConfig(
+        provider_address="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        api_slug="payments-api",
+        version=2,
+        manifest_path=manifest,
+        rpc_url="http://127.0.0.1:8545",
+    )
+
+    gate_v1 = DeploymentGate(cfg_v1, reader_factory=lambda _cfg, _m: _FakeReader(authorized=True))
+    gate_v2 = DeploymentGate(cfg_v2, reader_factory=lambda _cfg, _m: _FakeReader(authorized=True))
+
+    app_v1 = _make_app("Payments v1")
+    app_v2 = _make_app("Payments v2")
+
+    res_v1 = gate_v1.verify_app(app_v1)
+    res_v2 = gate_v2.verify_app(app_v2)
+
+    assert res_v1.api_id_hex == res_v2.api_id_hex
+    assert res_v1.version == 1 and res_v2.version == 2
+    assert res_v1.runtime_hash_hex != res_v2.runtime_hash_hex

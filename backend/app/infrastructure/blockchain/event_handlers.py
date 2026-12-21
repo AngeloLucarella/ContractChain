@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -150,23 +150,27 @@ class GovernanceEventHandlers:
         provider = str(event.args["provider"]).lower()
         api_name = str(event.args["apiName"])
 
-        block_info = self.adapter.get_block_by_number(event.block_number)
+        if event.block_number in context.block_timestamps:
+            timestamp = context.block_timestamps[event.block_number]
+        else:
+            timestamp = self.adapter.get_block_by_number(event.block_number).timestamp
         release_event = self._find_tx_event(tx_group, "ReleaseAuthorized")
         baseline_hash = (
             str(release_event.args["openApiHash"]).lower()
             if release_event is not None
-            else "0x" + "00" * 32
+            else ""
         )
+        version = int(release_event.args["version"]) if release_event is not None else 0
 
         self.store.upsert_api(
             deployment_id=context.deployment_id,
             api_id=api_id,
             provider_address=provider,
             api_name=api_name,
-            latest_approved_version=1,
+            latest_approved_version=version,
             latest_approved_hash=baseline_hash,
             tx_hash=event.transaction_hash.lower(),
-            timestamp=block_info.timestamp,
+            timestamp=timestamp,
         )
 
         if release_event is not None:
@@ -230,13 +234,17 @@ class GovernanceEventHandlers:
         self, event: RawLogEvent, tx_group: TxEventGroup, context: DispatchContext
     ) -> None:
         del tx_group
-        block_info = self.adapter.get_block_by_number(event.block_number)
+        timestamp = (
+            context.block_timestamps[event.block_number]
+            if event.block_number in context.block_timestamps
+            else self.adapter.get_block_by_number(event.block_number).timestamp
+        )
         self.store.upsert_consumer_dependency(
             deployment_id=context.deployment_id,
             api_id=str(event.args["apiId"]).lower(),
             consumer_address=str(event.args["consumer"]).lower(),
             tx_hash=event.transaction_hash.lower(),
-            timestamp=block_info.timestamp,
+            timestamp=timestamp,
         )
 
     def handle_consumer_removed(
@@ -254,10 +262,20 @@ class GovernanceEventHandlers:
     ) -> None:
         del tx_group
         proposal_id = int(event.args["proposalId"])
-        proposal = self.adapter.get_proposal(proposal_id)
+        proposal = (
+            context.proposals_by_id.get(proposal_id)
+            if proposal_id in context.proposals_by_id
+            else self.adapter.get_proposal(proposal_id)
+        )
         if not proposal.exists:
             raise EventDispatchError(f"Proposta {proposal_id} non trovata on-chain.")
 
+        # F03: ricostruzione storica: ProposalCreated non deve mai attribuire stato/tx di finalizzazione.
+        historical_state = (
+            "Open"
+            if proposal.state.name.lower() in {"approved", "rejected", "expired", "cancelled", "finalized"}
+            else proposal.state.name.capitalize()
+        )
         proposal_data = {
             "proposal_id": proposal.proposal_id,
             "api_id": proposal.api_id.lower(),
@@ -272,16 +290,14 @@ class GovernanceEventHandlers:
             "policy_version": proposal.policy_version,
             "attestation_digest": proposal.attestation_digest.lower(),
             "notary_signer": proposal.notary_signer.lower(),
-            "state": proposal.state.name.capitalize(),
+            "state": historical_state,
             "eligible_consumer_count": proposal.eligible_consumer_count,
             "objection_threshold": proposal.objection_threshold,
             "objection_count": proposal.objection_count,
             "created_at_chain": proposal.created_at,
             "deadline": proposal.deadline,
-            "finalized_at_chain": proposal.finalized_at if proposal.finalized_at > 0 else None,
-            "finalization_tx_hash": (
-                event.transaction_hash.lower() if proposal.finalized_at > 0 else None
-            ),
+            "finalized_at_chain": None,
+            "finalization_tx_hash": None,
         }
 
         self.store.upsert_proposal_from_chain(

@@ -1,4 +1,5 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+import logging
 
 import threading
 import time
@@ -117,12 +118,45 @@ class BlockchainEventListener:
         while current_from <= latest.number and not self._stop_event.is_set():
             current_to = min(current_from + self.config.batch_size - 1, latest.number)
             logs = self.adapter.get_logs(current_from, current_to)
+            if current_from > current_to:
+                raise EventListenerError(f"Intervallo blocchi non valido: [{current_from}, {current_to}].")
+            allowed_contracts = {
+                self.config.governance_address.lower(),
+                self.config.registry_address.lower(),
+            }
+            for ev in logs:
+                if ev.chain_id != self.config.chain_id:
+                    raise EventListenerError(
+                        f"Chain ID discordante nel log: atteso {self.config.chain_id}, trovato {ev.chain_id}."
+                    )
+                if ev.contract_address.lower() not in allowed_contracts:
+                    raise EventListenerError(f"Contratto non autorizzato nel log: {ev.contract_address}.")
+                if not ev.block_hash or not ev.transaction_hash:
+                    raise EventListenerError("Log privo di block_hash o transaction_hash.")
+
             ordered_logs = self.dispatcher.sort_logs(logs)
-            block_info = self.adapter.get_block_by_number(current_to)
+            # F02: pre-fetch RPC fuori dalla transazione SQLite
+            block_numbers = {current_to} | {ev.block_number for ev in ordered_logs}
+            block_timestamps: dict[int, int] = {}
+            for bn in sorted(block_numbers):
+                info = self.adapter.get_block_by_number(bn)
+                block_timestamps[bn] = info.timestamp
+                if bn == current_to:
+                    block_info = info
+
+            proposals_by_id: dict[int, object] = {}
+            for ev in ordered_logs:
+                if ev.event_name == "ProposalCreated" and "proposalId" in ev.args:
+                    pid = int(ev.args["proposalId"])
+                    if pid not in proposals_by_id:
+                        proposals_by_id[pid] = self.adapter.get_proposal(pid)
+
             context = DispatchContext(
                 deployment_id=self.config.deployment_id,
                 chain_id=self.config.chain_id,
                 processed_at_iso=_utc_now_iso(),
+                block_timestamps=block_timestamps,
+                proposals_by_id=proposals_by_id,
             )
 
             try:
@@ -153,24 +187,35 @@ class BlockchainEventListener:
     def run_forever(self) -> None:
         self.status = ListenerStatus.RUNNING
         self._stop_event.clear()
-        while not self._stop_event.is_set():
-            try:
-                self.poll_once()
-                self.last_error = None
-            except ChainReorgOrResetError as exc:
-                self.status = ListenerStatus.SUSPENDED
-                self.last_error = str(exc)
-                break
-            except (BlockchainAdapterError, EventListenerError) as exc:
-                self.last_error = str(exc)
+        try:
+            while not self._stop_event.is_set():
+                try:
+                    self.poll_once()
+                    self.last_error = None
+                except ChainReorgOrResetError as exc:
+                    self.status = ListenerStatus.SUSPENDED
+                    self.last_error = str(exc)
+                    logger.warning("Listener sospeso per reorg/reset: %s", exc)
+                    break
+                except (BlockchainAdapterError, EventListenerError) as exc:
+                    self.last_error = str(exc)
+                    logger.error("Errore recuperabile nel ciclo del listener: %s", exc)
+                except Exception as exc:
+                    self.last_error = str(exc)
+                    self.status = ListenerStatus.STOPPED
+                    logger.exception("Errore inatteso nel listener; arresto sicuro.")
+                    break
 
-            if self._stop_event.wait(self.config.poll_interval_seconds):
-                break
-
-        if self.status != ListenerStatus.SUSPENDED:
-            self.status = ListenerStatus.STOPPED
+                if self._stop_event.wait(self.config.poll_interval_seconds):
+                    break
+        finally:
+            if self.status != ListenerStatus.SUSPENDED:
+                self.status = ListenerStatus.STOPPED
 
     def stop(self) -> None:
         self._stop_event.set()
         if self.status == ListenerStatus.RUNNING:
             self.status = ListenerStatus.STOPPED
+
+
+logger = logging.getLogger(__name__)

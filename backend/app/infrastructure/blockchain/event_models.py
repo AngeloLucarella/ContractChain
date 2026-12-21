@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -86,3 +86,5 @@ class DispatchContext:
     processed_at_iso: str
     outbox_tasks: list[OutboxTaskDraft] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    block_timestamps: dict[int, int] = field(default_factory=dict)
+    proposals_by_id: dict[int, Any] = field(default_factory=dict)

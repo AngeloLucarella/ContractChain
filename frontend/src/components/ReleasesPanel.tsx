@@ -106,7 +106,7 @@ export function ReleasesPanel({ proposals = [] }: ReleasesPanelProps) {
               <tr key={item.proposalId}>
                 <td>{item.proposalId}</td>
                 <td>{item.apiId}</td>
-                <td>v{item.targetVersion}</td>
+                <td>v{item.candidateVersion}</td>
                 <td>{item.status}</td>
                 <td>{item.prUrl ?? "n/d"}</td>
                 <td>{item.notificationStatus ?? "n/d"}</td>

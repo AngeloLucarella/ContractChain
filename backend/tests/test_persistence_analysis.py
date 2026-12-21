@@ -8,6 +8,7 @@ from eth_account import Account
 from backend.app.schemas.compatibility import (
     ReportIdentity,
     SpecificationIdentity,
+    CompatibilityChange,
 )
 from backend.app.services.compatibility.report import (
     build_report,
@@ -39,7 +40,27 @@ from backend.app.infrastructure.persistence import (
     persist_baseline_result,
     persist_analysis_result,
 )
+from backend.app.infrastructure.persistence import (
+    GovernanceRepository,
+)
+from backend.app.services.notifier.sources import (
+    PublicationSources,
+)
+from types import SimpleNamespace
+from unittest.mock import Mock
 
+from backend.app.infrastructure.persistence import (
+    BlockchainEventRepository,
+    OutboxRepository,
+)
+
+from backend.app.services.notifier.git_publisher import (
+    PublicationResult,
+)
+from backend.app.services.notifier.worker import (
+    NotifierWorker,
+    WorkerConfig,
+)
 
 PROVIDER = "0x" + "12" * 20
 ADMIN = "0x" + "34" * 20
@@ -186,8 +207,14 @@ def reserve_baseline(environment, key):
         )
 
 
-def make_signed_artifacts(environment):
 
+def make_signed_artifacts(
+    environment,
+    *,
+    changes=(),
+    baseline_bytes=BASELINE,
+    candidate_bytes=CANDIDATE,
+):
     _, storage, deployment_id = environment
 
     model = build_report(
@@ -197,22 +224,20 @@ def make_signed_artifacts(environment):
         ),
         baseline=SpecificationIdentity(
             version="1",
-            openApiHash=digest(BASELINE),
+            openApiHash=digest(baseline_bytes),
         ),
         candidate=SpecificationIdentity(
             version="2",
-            openApiHash=digest(CANDIDATE),
+            openApiHash=digest(candidate_bytes),
         ),
         strategy="BackwardCompatibilityStrategy",
         policy_version="1",
-        changes=[],
+        changes=list(changes),
     )
 
     report_artifact = serialize_report(model)
 
-    signer = Account.from_key(
-        TEST_KEY
-    ).address
+    signer = Account.from_key(TEST_KEY).address
 
     engine = NotaryEngine(
         read_active_notary=lambda: signer
@@ -231,15 +256,15 @@ def make_signed_artifacts(environment):
     baseline = storage.store(
         deployment_id=deployment_id,
         artifact_type="OPENAPI",
-        canonical_bytes=BASELINE,
-        expected_sha256=digest(BASELINE),
+        canonical_bytes=baseline_bytes,
+        expected_sha256=digest(baseline_bytes),
     )
 
     candidate = storage.store(
         deployment_id=deployment_id,
         artifact_type="OPENAPI",
-        canonical_bytes=CANDIDATE,
-        expected_sha256=digest(CANDIDATE),
+        canonical_bytes=candidate_bytes,
+        expected_sha256=digest(candidate_bytes),
     )
 
     report = storage.store(
@@ -954,3 +979,727 @@ def test_publication_failure_rolls_back_all_rows(
             FROM idempotency_requests
             """
         ).fetchone()[0] == "IN_PROGRESS"
+
+def test_i06_analysis_is_readable_by_i10_publication_sources(
+    environment,
+    prepared,
+):
+    database, storage, deployment_id = environment
+
+    # The existing I-06 fixture represents a non-breaking
+    # compatibility analysis.
+    assert prepared.has_breaking is False
+
+    # 1. Persist the real analysis, artifacts and attestation.
+    response = persist_analysis_result(
+        database,
+        reservation=reserve_analysis(environment),
+        prepared=prepared,
+    )
+
+    # 2. Persist the baseline preparation.
+    persist_baseline_result(
+        database,
+        reservation=reserve_baseline(
+            environment,
+            str(uuid4()),
+        ),
+        provider=PROVIDER,
+        api_name=API_NAME,
+        artifact=prepared.baseline_artifact,
+    )
+
+    # 3. Reconstruct the on-chain API and fast-track proposal
+    # using the real I-06 repositories.
+    creation_tx = digest(b"proposal-created")
+
+    with database.transaction() as conn:
+        governance = GovernanceRepository(conn)
+
+        governance.register_api(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            provider_address=prepared.provider_address,
+            api_name=API_NAME,
+            latest_approved_version="1",
+            latest_approved_hash=prepared.baseline_artifact.sha256,
+            registration_tx_hash=digest(b"api-registered"),
+            registered_at="1000",
+        )
+
+        governance.authorize_release(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            version="1",
+            openapi_hash=prepared.baseline_artifact.sha256,
+            proposal_id=None,
+            authorization_tx_hash=digest(b"baseline-authorized"),
+        )
+
+        # A non-breaking fast-track proposal is already Approved
+        # when its creation transaction completes.
+        governance.create_proposal(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            api_id=prepared.api_id,
+            provider_address=prepared.provider_address,
+            baseline_version=prepared.baseline_version,
+            baseline_hash=prepared.baseline_artifact.sha256,
+            candidate_version=prepared.candidate_version,
+            openapi_hash=prepared.candidate_artifact.sha256,
+            report_hash=prepared.report_artifact.sha256,
+            strategy_id=prepared.strategy_id,
+            policy_version=prepared.policy_version,
+            has_breaking=False,
+            attestation_digest=prepared.attestation_digest,
+            notary_signer=prepared.notary_signer,
+            correlation_error_code=None,
+            state="Approved",
+            eligible_consumer_count="0",
+            objection_threshold="0",
+            objection_count="0",
+            created_at_chain="1000",
+            deadline="0",
+            finalized_at_chain="1000",
+            creation_tx_hash=creation_tx,
+            finalization_tx_hash=creation_tx,
+        )
+
+        governance.correlate_attestation(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            attestation_id=response["attestationId"],
+        )
+
+    # 4. I-10 must reconstruct the source from real I-06 data.
+    sources = PublicationSources(
+        database=database,
+        storage=storage,
+        deployment_id=deployment_id,
+        publisher=None,
+        frontend_base_url="http://localhost:5173",
+    )
+
+    baseline = sources.baseline(prepared.api_id)
+    specification, analysis_id = sources.proposal(1)
+
+    assert analysis_id == response["analysisId"]
+
+    assert baseline.version == 1
+    assert baseline.openapi_hash == prepared.baseline_artifact.sha256
+    assert baseline.canonical_bytes == BASELINE
+
+    assert specification.proposal_id == 1
+    assert specification.version == 2
+    assert specification.baseline_version == 1
+    assert specification.api_id == prepared.api_id
+    assert specification.openapi_hash == (
+        prepared.candidate_artifact.sha256
+    )
+    assert specification.canonical_bytes == CANDIDATE
+    assert specification.report_hash == (
+        prepared.report_artifact.sha256
+    )
+    assert specification.attestation_digest == (
+        prepared.attestation_digest
+    )
+
+    # The I-10 specification must produce the expected Git files.
+    files = specification.files()
+
+    assert any(path.endswith("/openapi.json") for path in files)
+    assert any(path.endswith("/metadata.json") for path in files)
+    assert any(path.endswith("/versions/2.json") for path in files)
+
+    with database.connection() as conn:
+        proposal = conn.execute(
+            """
+            SELECT state, correlation_error_code
+            FROM proposals
+            WHERE deployment_id = ?
+              AND proposal_id = '1'
+            """,
+            (deployment_id,),
+        ).fetchone()
+
+        assert proposal["state"] == "Approved"
+        assert proposal["correlation_error_code"] is None
+
+        assert conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM proposal_attestations
+            WHERE deployment_id = ?
+              AND proposal_id = '1'
+            """,
+            (deployment_id,),
+        ).fetchone()[0] == 1
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+
+    # I-10 requires an already synchronized baseline.
+    baseline_commit = "a" * 40
+    proposal_commit = "b" * 40
+
+    with database.transaction() as conn:
+        outbox = OutboxRepository(conn)
+
+        baseline_publication, inserted = (
+            outbox.create_publication(
+                deployment_id=deployment_id,
+                api_id=prepared.api_id,
+                version=1,
+                openapi_hash=prepared.baseline_artifact.sha256,
+                repository="test/specs",
+            )
+        )
+        assert inserted
+
+        outbox.update_publication(
+            deployment_id=deployment_id,
+            publication_id=baseline_publication["publication_id"],
+            status="BASELINE_PUBLISHED",
+            commit_sha=baseline_commit,
+        )
+
+        event, inserted = BlockchainEventRepository(
+            conn
+        ).record(
+            deployment_id=deployment_id,
+            chain_id=31337,
+            contract_address=GOVERNANCE,
+            block_number=3,
+            block_hash=digest(b"proposal-block"),
+            transaction_hash=creation_tx,
+            transaction_index=0,
+            log_index=0,
+            event_name="ProposalCreated",
+            event_payload={
+                "proposalId": 1,
+                "apiId": prepared.api_id,
+            },
+        )
+        assert inserted
+
+        task, inserted = outbox.create_task(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            proposal_id=1,
+            source_event_id=event["event_id"],
+            task_type="PUBLISH_PROPOSAL",
+        )
+        assert inserted
+        task_id = task["task_id"]
+
+    # Real SQLite and real PublicationSources.
+    # Only the blockchain connection and GitHub are mocked.
+    chain = Mock()
+    chain.verify_context.return_value = None
+    chain.get_chain_id.return_value = 31337
+    chain.get_latest_block.return_value = SimpleNamespace(
+        timestamp=1000
+    )
+    chain.manifest = SimpleNamespace(
+        chain_id=31337,
+        governance=SimpleNamespace(address=GOVERNANCE),
+        registry=SimpleNamespace(
+            address="0x" + "cd" * 20
+        ),
+    )
+
+    git = Mock()
+    git.git.config.full_name = "test/specs"
+    git.publish_proposal.return_value = PublicationResult(
+        status="PR_OPEN",
+        branch_name=f"proposals/{deployment_id}/1",
+        base_commit_sha=baseline_commit,
+        commit_sha=proposal_commit,
+        pull_request_number=1,
+        pull_request_url=(
+            "https://github.com/test/specs/pull/1"
+        ),
+    )
+
+    worker = NotifierWorker(
+        database=database,
+        chain=chain,
+        git=git,
+        sources=sources,
+        notifications=Mock(),
+        smtp=Mock(),
+        config=WorkerConfig(
+            deployment_id=deployment_id,
+        ),
+    )
+
+    # Execute the real I-10 worker.
+    worker.poll_once()
+
+    # Verify the exact data passed to GitPublisher.
+    git.publish_proposal.assert_called_once()
+
+    args, kwargs = git.publish_proposal.call_args
+
+    published_spec = args[0]
+    assert published_spec.proposal_id == 1
+    assert published_spec.version == 2
+    assert published_spec.canonical_bytes == CANDIDATE
+
+    assert kwargs["baseline_commit"] == baseline_commit
+    assert kwargs["baseline_spec"].version == 1
+    assert kwargs["baseline_spec"].canonical_bytes == BASELINE
+    assert "Proposal #1" in kwargs["title"]
+    assert "Attestation digest:" in kwargs["body"]
+
+    with database.connection() as conn:
+        task = OutboxRepository(conn).get_task(
+            deployment_id,
+            task_id,
+        )
+
+        assert task is not None
+        assert task["status"] == "COMPLETED"
+        assert task["attempt_count"] == 0
+        assert task["last_error_code"] is None
+
+        publication = conn.execute(
+            """
+            SELECT *
+            FROM git_publications
+            WHERE deployment_id = ?
+              AND proposal_id = '1'
+            """,
+            (deployment_id,),
+        ).fetchone()
+
+        assert publication is not None
+        assert publication["status"] == "PR_OPEN"
+        assert publication["version"] == "2"
+        assert publication["openapi_hash"] == (
+            prepared.candidate_artifact.sha256
+        )
+        assert publication["analysis_id"] == (
+            response["analysisId"]
+        )
+        assert publication["commit_sha"] == proposal_commit
+        assert publication["base_commit_sha"] == baseline_commit
+        assert publication["pull_request_number"] == 1
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+
+    # Simulate the finalization event emitted by the
+    # same fast-track blockchain transaction.
+    with database.transaction() as conn:
+        event, inserted = BlockchainEventRepository(
+            conn
+        ).record(
+            deployment_id=deployment_id,
+            chain_id=31337,
+            contract_address=GOVERNANCE,
+            block_number=3,
+            block_hash=digest(b"proposal-block"),
+            transaction_hash=creation_tx,
+            transaction_index=0,
+            log_index=2,
+            event_name="ProposalFinalized",
+            event_payload={
+                "proposalId": 1,
+                "apiId": prepared.api_id,
+                "finalState": 1,
+                "objectionCount": 0,
+            },
+        )
+
+        assert inserted
+
+        finalization_task, inserted = OutboxRepository(
+            conn
+        ).create_task(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            proposal_id=1,
+            source_event_id=event["event_id"],
+            task_type="SYNC_FINALIZATION",
+        )
+
+        assert inserted
+        finalization_task_id = finalization_task["task_id"]
+
+    merge_commit = "c" * 40
+
+    git.finalize.return_value = PublicationResult(
+        status="MERGED",
+        branch_name=f"proposals/{deployment_id}/1",
+        base_commit_sha=baseline_commit,
+        commit_sha=proposal_commit,
+        merge_commit_sha=merge_commit,
+        pull_request_number=1,
+        pull_request_url=(
+            "https://github.com/test/specs/pull/1"
+        ),
+    )
+
+    # The worker must consume the new task.
+    worker.poll_once()
+
+    git.finalize.assert_called_once()
+
+    args, kwargs = git.finalize.call_args
+
+    finalized_spec = args[0]
+    previous_publication = args[1]
+
+    assert finalized_spec.proposal_id == 1
+    assert finalized_spec.version == 2
+
+    assert previous_publication.status == "PR_OPEN"
+    assert previous_publication.commit_sha == proposal_commit
+    assert previous_publication.base_commit_sha == baseline_commit
+    assert previous_publication.pull_request_number == 1
+
+    # No additional proposal publication is allowed.
+    git.publish_proposal.assert_called_once()
+
+
+    with database.connection() as conn:
+        task = OutboxRepository(conn).get_task(
+            deployment_id,
+            finalization_task_id,
+        )
+
+        assert task is not None
+        assert task["task_type"] == "SYNC_FINALIZATION"
+        assert task["status"] == "COMPLETED"
+        assert task["attempt_count"] == 0
+        assert task["last_error_code"] is None
+
+        publications = conn.execute(
+            """
+            SELECT *
+            FROM git_publications
+            WHERE deployment_id = ?
+              AND proposal_id = '1'
+            """,
+            (deployment_id,),
+        ).fetchall()
+
+        # The existing publication is updated, not duplicated.
+        assert len(publications) == 1
+
+        publication = publications[0]
+
+        assert publication["status"] == "MERGED"
+        assert publication["version"] == "2"
+        assert publication["commit_sha"] == proposal_commit
+        assert publication["merge_commit_sha"] == merge_commit
+        assert publication["pull_request_number"] == 1
+
+        tasks = conn.execute(
+            """
+            SELECT task_type, status
+            FROM outbox_tasks
+            WHERE deployment_id = ?
+            """,
+            (deployment_id,),
+        ).fetchall()
+
+        assert len(tasks) == 2
+
+        assert {
+            (row["task_type"], row["status"])
+            for row in tasks
+        } == {
+            ("PUBLISH_PROPOSAL", "COMPLETED"),
+            ("SYNC_FINALIZATION", "COMPLETED"),
+        }
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+
+def test_i06_i10_rejected_closes_pr_real_sqlite(environment):
+    database, storage, deployment_id = environment
+
+    breaking_baseline = (
+        b'{"openapi":"3.1.0","paths":{'
+        b'"/legacy":{"get":{"responses":{'
+        b'"200":{"description":"OK"}'
+        b'}}}}}'
+    )
+    breaking_candidate = (
+        b'{"openapi":"3.1.0","paths":{}}'
+    )
+
+    change = CompatibilityChange(
+        ruleId="BC-01",
+        type="removed",
+        classification="BREAKING",
+        location="/paths/~1legacy",
+        description="Removed GET /legacy endpoint",
+        path="/legacy",
+        method="GET",
+        requiresReview=True,
+    )
+
+    artifacts = make_signed_artifacts(
+        environment,
+        changes=[change],
+        baseline_bytes=breaking_baseline,
+        candidate_bytes=breaking_candidate,
+    )
+    prepared = prepare_signed_analysis(**artifacts)
+
+    assert prepared.has_breaking is True
+    assert prepared.breaking_changes == 1
+
+    response = persist_analysis_result(
+        database,
+        reservation=reserve_analysis(
+            environment,
+            raw_file=breaking_candidate,
+        ),
+        prepared=prepared,
+    )
+    analysis_id = response["analysisId"]
+
+    with database.transaction() as conn:
+        governance = GovernanceRepository(conn)
+
+        governance.register_api(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            provider_address=prepared.provider_address,
+            api_name=API_NAME,
+            latest_approved_version="1",
+            latest_approved_hash=prepared.baseline_artifact.sha256,
+            registration_tx_hash=digest(b"rejected-api"),
+            registered_at="1000",
+        )
+
+        governance.create_proposal(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            api_id=prepared.api_id,
+            provider_address=prepared.provider_address,
+            baseline_version=prepared.baseline_version,
+            baseline_hash=prepared.baseline_artifact.sha256,
+            candidate_version=prepared.candidate_version,
+            openapi_hash=prepared.candidate_artifact.sha256,
+            report_hash=prepared.report_artifact.sha256,
+            strategy_id=prepared.strategy_id,
+            policy_version=prepared.policy_version,
+            has_breaking=True,
+            attestation_digest=prepared.attestation_digest,
+            notary_signer=prepared.notary_signer,
+            correlation_error_code=None,
+            state="Pending",
+            eligible_consumer_count="1",
+            objection_threshold="1",
+            objection_count="0",
+            created_at_chain="1000",
+            deadline="1120",
+            finalized_at_chain=None,
+            creation_tx_hash=digest(b"rejected-created"),
+            finalization_tx_hash=None,
+        )
+
+        governance.correlate_attestation(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            attestation_id=response["attestationId"],
+        )
+
+    sources = PublicationSources(
+        database=database,
+        storage=storage,
+        deployment_id=deployment_id,
+        publisher=None,
+        frontend_base_url="http://localhost:5173",
+    )
+
+    specification, source_analysis_id = sources.proposal(1)
+
+    assert source_analysis_id == analysis_id
+    assert specification.openapi_hash == prepared.candidate_artifact.sha256
+
+    baseline_commit = "a" * 40
+    proposal_commit = "b" * 40
+    branch = f"proposals/{deployment_id}/1"
+    pr_url = "https://github.com/test/specs/pull/1"
+
+    with database.transaction() as conn:
+        governance = GovernanceRepository(conn)
+
+        governance.record_objection(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            consumer_address=ADMIN,
+            transaction_hash=digest(b"rejected-objection"),
+            block_number="4",
+            transaction_index=0,
+            log_index=0,
+            submitted_at_chain="1100",
+        )
+
+        governance.update_proposal(
+            deployment_id=deployment_id,
+            proposal_id="1",
+            state="Rejected",
+            objection_count="1",
+            finalized_at_chain="1200",
+            finalization_tx_hash=digest(b"rejected-finalized"),
+        )
+
+        outbox = OutboxRepository(conn)
+
+        publication, inserted = outbox.create_publication(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            proposal_id=1,
+            version=2,
+            openapi_hash=prepared.candidate_artifact.sha256,
+            repository="test/specs",
+            analysis_id=analysis_id,
+        )
+        assert inserted
+        publication_id = publication["publication_id"]
+
+        outbox.update_publication(
+            deployment_id=deployment_id,
+            publication_id=publication_id,
+            status="PR_OPEN",
+            branch_name=branch,
+            base_commit_sha=baseline_commit,
+            commit_sha=proposal_commit,
+            pull_request_number=1,
+            pull_request_url=pr_url,
+        )
+
+        event, inserted = BlockchainEventRepository(conn).record(
+            deployment_id=deployment_id,
+            chain_id=31337,
+            contract_address=GOVERNANCE,
+            block_number=5,
+            block_hash=digest(b"rejected-block"),
+            transaction_hash=digest(b"rejected-finalized"),
+            transaction_index=0,
+            log_index=0,
+            event_name="ProposalFinalized",
+            event_payload={
+                "proposalId": 1,
+                "apiId": prepared.api_id,
+                "finalState": 2,
+                "objectionCount": 1,
+            },
+        )
+        assert inserted
+
+        task, inserted = outbox.create_task(
+            deployment_id=deployment_id,
+            api_id=prepared.api_id,
+            proposal_id=1,
+            source_event_id=event["event_id"],
+            task_type="SYNC_FINALIZATION",
+        )
+        assert inserted
+        task_id = task["task_id"]
+
+    chain = Mock()
+    chain.verify_context.return_value = None
+    chain.get_chain_id.return_value = 31337
+    chain.get_latest_block.return_value = SimpleNamespace(
+        timestamp=1201
+    )
+    chain.manifest = SimpleNamespace(
+        chain_id=31337,
+        governance=SimpleNamespace(address=GOVERNANCE),
+        registry=SimpleNamespace(address="0x" + "cd" * 20),
+    )
+
+    git = Mock()
+    git.git.config.full_name = "test/specs"
+    git.finalize.return_value = PublicationResult(
+        status="CLOSED",
+        branch_name=branch,
+        base_commit_sha=baseline_commit,
+        commit_sha=proposal_commit,
+        pull_request_number=1,
+        pull_request_url=pr_url,
+    )
+
+    worker = NotifierWorker(
+        database=database,
+        chain=chain,
+        git=git,
+        sources=sources,
+        notifications=Mock(),
+        smtp=Mock(),
+        config=WorkerConfig(
+            deployment_id=deployment_id,
+        ),
+    )
+
+    worker.poll_once()
+
+    git.finalize.assert_called_once()
+    finalized_spec, previous_publication = git.finalize.call_args.args
+
+    assert finalized_spec.proposal_id == 1
+    assert previous_publication.status == "PR_OPEN"
+    assert previous_publication.commit_sha == proposal_commit
+    assert previous_publication.pull_request_number == 1
+
+    git.publish_proposal.assert_not_called()
+    git.publish_baseline.assert_not_called()
+
+    with database.connection() as conn:
+        task = OutboxRepository(conn).get_task(
+            deployment_id,
+            task_id,
+        )
+        assert task["status"] == "COMPLETED"
+        assert task["attempt_count"] == 0
+        assert task["last_error_code"] is None
+
+        publication = OutboxRepository(conn).get_publication(
+            deployment_id,
+            publication_id,
+        )
+        assert publication["status"] == "CLOSED"
+        assert publication["analysis_id"] == analysis_id
+        assert publication["commit_sha"] == proposal_commit
+        assert publication["merge_commit_sha"] is None
+        assert publication["pull_request_number"] == 1
+
+        proposal = conn.execute(
+            "SELECT state, objection_count FROM proposals "
+            "WHERE deployment_id=? AND proposal_id='1'",
+            (deployment_id,),
+        ).fetchone()
+        assert proposal["state"] == "Rejected"
+        assert proposal["objection_count"] == "1"
+
+        api = conn.execute(
+            "SELECT latest_approved_version, latest_approved_hash "
+            "FROM apis WHERE deployment_id=? AND api_id=?",
+            (deployment_id, prepared.api_id),
+        ).fetchone()
+        assert api["latest_approved_version"] == "1"
+        assert api["latest_approved_hash"] == prepared.baseline_artifact.sha256
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM authorized_releases "
+            "WHERE deployment_id=? AND api_id=? AND version='2'",
+            (deployment_id, prepared.api_id),
+        ).fetchone()[0] == 0
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []

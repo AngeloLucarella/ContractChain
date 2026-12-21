@@ -1,6 +1,98 @@
-﻿# Stato di avanzamento di ContractChain
+# Stato di avanzamento di ContractChain
+
+## 21 dicembre 2026
+
+### Implementation ? I-09: Blockchain Event Listener
+
+? stata completata e validata localmente l'implementazione e la messa in sicurezza del Blockchain Event Listener sul branch `i-09-event-listener` (commit di chiusura `0c07d3c` e `9b6a952`), secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-59?D-60 e D-88?D-90.
+
+L'intervento ha integrato il Listener con lo schema SQLite reale consolidato di **I-06** e ha chiuso le 8 criticit? (**F01?F08**) emerse in revisione prima del merge in `main`.
+
+**Componenti implementati e aggiornati**
+
+- `backend/app/infrastructure/blockchain/event_store_sqlite.py`: nuovo adapter concreto `SQLiteEventStore` che integra il Listener con lo schema reale delle 21 tabelle di **I-06** e con i repository applicativi, eseguendo in una singola transazione SQLite la registrazione degli eventi, l'aggiornamento delle proiezioni, la creazione dei task Outbox e l'avanzamento del checkpoint.
+- `backend/app/infrastructure/blockchain/event_listener.py`: separazione tra fase di pre-fetch RPC (`block_timestamps`, `proposals_by_id`) e transazione di scrittura SQLite; validazione preliminare di `chain_id`, contratti autorizzati, intervalli di blocchi e hash; gestione del lifecycle con `try/except/finally`, logging strutturato, sospensione su checkpoint incoerente e arresto sicuro in caso di eccezioni inattese.
+- `backend/app/infrastructure/blockchain/event_dispatcher.py`: ordinamento deterministico dei log per `(block_number, transaction_index, log_index, contract_name)` e rilevamento esplicito dei log duplicati all'interno dello stesso batch mediante chiave `(block_hash, contract_address, log_index)`.
+- `backend/app/infrastructure/blockchain/event_handlers.py`: rimozione delle chiamate RPC dalla transazione SQLite tramite lettura da `DispatchContext`, ricostruzione storica di `handle_proposal_created()`, rimozione del fallback zero-hash su `ApiRegistered` isolata e hook `update_api_latest_release` in `handle_release_authorized()`.
+- `backend/app/infrastructure/blockchain/event_models.py`: estensione di `DispatchContext` per trasportare i dati pre-recuperati via RPC fuori dalla transazione.
+- `backend/tests/blockchain/test_event_store_sqlite_integration.py`: nuova suite di integrazione contro lo schema reale di **I-06**.
+
+**Verifiche eseguite**
+
+- Packaging locale: `contractchain-openapi` `0.1.0` installato in editable mode (`setuptools` `84.2.1`, `wheel` `0.48.0`).
+- Suite mirata OpenAPI + Blockchain: **26 passed, 3 skipped** (**24 passed, 3 skipped** su `backend/tests/blockchain` post-`9b6a952`).
+- Regressione backend completa: **1209 passed, 3 skipped**.
+- Compilazione Solidity e test Hardhat: **86 passing** (17 Solidity, 69 Node.js/viem).
+
+**Commit sul branch `i-09-event-listener`**
+
+- `0c07d3c`: `fix(i-09): integrate sqlite event store, decouple rpc prefetch, harden listener`
+- `9b6a952`: `fix(i-09): complete rpc decoupling, batch log dedup, and release projection`
+
+## 20 dicembre 2026
+
+### Implementation — I-10: Consortium Git & Notifier
+
+È stata completata l'implementazione autonoma del componente Consortium Git & Notifier sul branch `i-10-git-notifier`, secondo le decisioni architetturali D-92–D-106 definite in [GIT_NOTIFIER.md](design/GIT_NOTIFIER.md).
+
+**Componenti implementati**
+
+- GitHub Client per operazioni REST, commit, branch, confronto dei file e gestione delle Pull Request.
+- Git Publisher per pubblicazione delle baseline, creazione delle proposte e sincronizzazione degli esiti.
+- Notification Service per notifiche di apertura e reminder.
+- Notifier Worker per elaborazione della Transactional Outbox, dipendenze, retry e riconciliazione.
+- SMTP Client per l'invio delle notifiche individuali.
+- Integrazione con i repository SQLite esistenti.
+
+**Validazione eseguita**
+
+Sono stati verificati con esito positivo:
+
+- Test di regressione del componente I-10.
+- Test di sicurezza del Worker.
+- Test di integrazione SQLite con dipendenze controllate.
+- Test GitHub API in lettura e scrittura.
+- Test SMTP reale con Mailpit.
+- Pubblicazione GitHub della baseline v1 autorizzata on-chain.
+- Analisi di compatibilità e attestazione EIP-712 della v2.
+- Apertura della Pull Request per una proposta Pending.
+- Finalizzazione Approved e merge della PR tramite GitPublisher.
+- Finalizzazione Rejected e chiusura della PR senza merge.
+- Verifica della conservazione della baseline approvata.
+- Regressione delle dipendenze Blockchain Adapter e Persistence Layer.
+
+La validazione è stata effettuata utilizzando Hardhat locale, la repository privata ContractChain-API-Specs e Mailpit.
+
+**Correzioni effettuate**
+
+Durante il test GitHub reale è stato individuato e corretto il controllo eccessivamente restrittivo dell'endpoint `/compare/{base}...{head}`.
+
+È stato aggiunto un test di regressione per consentire il confronto fra SHA Git validi mantenendo la protezione contro percorsi non sicuri.
+
+**Stato della funzionalità**
+
+I-10 è implementato e verificato autonomamente.
+
+Rimane da validare l'integrazione completa con I-09, attualmente soggetta alle correzioni del relativo branch.
+
+Il percorso ancora da verificare integralmente è:
+
+Evento blockchain → Listener I-09 → SQLite Outbox → Worker I-10 → GitHub / Mailpit.
+
+La validazione integrata sarà effettuata dopo la stabilizzazione di I-09, senza anticipare il merge dei rispettivi branch.
+
+Le misurazioni prestazionali e gli ulteriori scenari di integrazione di sistema restano previsti in I-14.
+
 
 ## 19 dicembre 2026
+
+## I-09 — Blockchain Event Listener (2026-12-19)
+
+- **Branch:** `i-09-event-listener`
+- **Moduli implementati:** `event_errors.py`, `event_models.py`, `event_dispatcher.py`, `event_handlers.py`, `event_listener.py` in `backend/app/infrastructure/blockchain/`
+- **Test:** `backend/tests/blockchain/test_event_listener.py` e `backend/tests/blockchain/test_event_listener_edge_cases.py` (suite `backend/tests/blockchain` verde: 23/23 passed)
+- **Esclusioni:** artefatti untracked in `blockchain/deployments/localhost/` non inclusi
+- **Limiti / verifiche rinviate:** validazione diretta contro DDL completo `DATABASE_SCHEMA.sql` (vincoli `STRICT`/FK composte), correlazione `ProposalCreated` con attestazione assente, `ProposalFinalized` + `ReleaseAuthorized(v>1)` nello stesso receipt, ciclo `run_forever()`/`stop()` e controlli statici/export in `__init__.py`
 
 ### Implementation — I-08: REST API (Blocchi A–E)
 
@@ -879,4 +971,3 @@ La guida riporta risultati di test per il template blockchain. La verifica di co
 ### Documentazione
 
 La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni[cite: 3].
-

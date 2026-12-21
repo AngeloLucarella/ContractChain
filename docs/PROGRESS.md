@@ -894,3 +894,5 @@ La revisione include le tre correzioni manuali. Il requisito di `pywin32` si app
 
 - **Tx & Feedback (I-11.16):** aggiunto `src/lib/txFeedback.ts` (`waitForReceiptWithFeedback`, `formatTxError`), attesa receipt con gestione revert/errori e refresh automatico di API/proposte dopo conferma.
 - **Test (I-11.17):** aggiunti `frontend/tests/txFeedback.test.mjs` e `frontend/tests/governancePanels.test.mjs` (5/5 verdi) e script `npm test`.
+- **Auth & Identit? (I-11.4):** normalizzazione del token `Bearer` in `apiClient.ts`, helper `isWalletIdentityMatch` e controllo wallet/identit? in `WalletBar.tsx`.
+- **Dashboard Provider (I-11.7):** derivazione dell'API attiva in `ProviderPanel.tsx` con riepilogo di `slug`, baseline e `apiId`, mantenendo `oxlint` a 0 warning/0 errore.

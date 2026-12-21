@@ -13,6 +13,14 @@ Impostata la base della dashboard React + TypeScript + Vite (`wagmi`, `viem`, `@
 
 ## 19 dicembre 2026
 
+## I-09 — Blockchain Event Listener (2026-12-19)
+
+- **Branch:** `i-09-event-listener`
+- **Moduli implementati:** `event_errors.py`, `event_models.py`, `event_dispatcher.py`, `event_handlers.py`, `event_listener.py` in `backend/app/infrastructure/blockchain/`
+- **Test:** `backend/tests/blockchain/test_event_listener.py` e `backend/tests/blockchain/test_event_listener_edge_cases.py` (suite `backend/tests/blockchain` verde: 23/23 passed)
+- **Esclusioni:** artefatti untracked in `blockchain/deployments/localhost/` non inclusi
+- **Limiti / verifiche rinviate:** validazione diretta contro DDL completo `DATABASE_SCHEMA.sql` (vincoli `STRICT`/FK composte), correlazione `ProposalCreated` con attestazione assente, `ProposalFinalized` + `ReleaseAuthorized(v>1)` nello stesso receipt, ciclo `run_forever()`/`stop()` e controlli statici/export in `__init__.py`
+
 ### Implementation — I-08: REST API (Blocchi A–E)
 
 È stata predisposta l'implementazione del livello REST di ContractChain, secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-62–D-76 definite in [REST_API.md](design/REST_API.md).

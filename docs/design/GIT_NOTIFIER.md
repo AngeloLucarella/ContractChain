@@ -41,8 +41,6 @@ Riferimenti interni: [Governance Rules](GOVERNANCE_RULES.md), [Smart Contract In
 
 Il Worker è un modulo interno, non un servizio autonomo; i Repository e gli adapter HTTP/SMTP appartengono all'infrastruttura, mentre le decisioni applicative di coordinamento sono nel livello applicativo. Il Listener non esegue GitHub o SMTP. Il Git Publisher e il Notification Service non accedono alla chiave privata notarile e non firmano transazioni.
 
-Organizzazione preliminare (nessun file applicativo creato):
-
 ```text
 backend/app/
 ├── services/notifier/
@@ -640,3 +638,87 @@ Il protocollo di deployment è definito in [DEPLOYMENT_GATE.md](DEPLOYMENT_GATE.
 | Implementazione | Configurazione effettiva GitHub e token, regole repository, moduli Python, migration runner, Pydantic, template, lifecycle, procedure amministrative, timeout/rate limit, test end-to-end e benchmark. |
 
 Aggiornare D-90 e DDL/ER in DATABASE_SCHEMA.md, D-71/D-72 in REST_API.md, trigger e protocollo D-59/D-60 in SMART_CONTRACT_INTERFACES.md e riferimenti architetturali secondo il registro degli allineamenti. Non modificare la repository di sviluppo, implementare servizi, eseguire transazioni reali o aggiornare PROGRESS.md prima della revisione definitiva del team.
+
+
+## 20. Implementation Status — I-10 Git & Notifier
+
+### 20.1 Implemented components
+
+The Consortium Git & Notifier component has been implemented in the backend, following decisions D-92–D-106.
+
+The implementation includes:
+
+- `services/notifier/git_publisher.py`: Git publication orchestration, baseline publication, proposal branch and Pull Request creation, and synchronization of approved/rejected governance outcomes.
+
+- `services/notifier/worker.py`: Outbox processing, task claiming, dependency verification, retry management, publication reconciliation and notification processing.
+
+- `services/notifier/notification_service.py`: Opening notifications, reminder selection and notification lifecycle management.
+
+- `services/notifier/sources.py`: Retrieval and verification of the information required for Git publication and notification workflows.
+
+- `infrastructure/github/client.py`: GitHub REST API integration, including refs, commits, trees, file retrieval, comparisons and Pull Requests.
+
+- `infrastructure/smtp/client.py`: SMTP transport for individual notifications.
+
+- SQLite persistence repositories: Durable tasks, publication records, notification records and state transitions.
+
+The implementation uses the existing FastAPI backend, SQLite persistence, Blockchain Adapter, canonical OpenAPI package and Solidity governance contracts.
+
+No additional message broker or independent worker service has been introduced.
+
+### 20.2 Local verification
+
+The following verification activities have been completed:
+
+1. GitHub API authentication and repository access.
+2. GitHub branch creation, commit creation and Pull Request creation using the real GitHub API.
+3. Correction and regression testing of the GitHub compare endpoint validation.
+4. SMTP acceptance verified using a local Mailpit instance.
+5. Blockchain Adapter integration against locally deployed APIGovernance and ConsumerDependencyRegistry contracts.
+6. Publication of a real, on-chain authorized OpenAPI v1 baseline to the separate API specifications repository.
+7. Compatibility analysis and EIP-712 notarization of a candidate OpenAPI v2 containing a breaking change.
+8. On-chain proposal admission and GitHub Pull Request publication.
+9. Approved proposal finalization followed by a verified GitHub Pull Request merge.
+10. Rejected proposal finalization followed by Pull Request closure without merging the rejected specification.
+11. Persistence and worker safety tests with controlled test dependencies.
+12. Regression tests for the Notifier, Blockchain Adapter and relevant SQLite persistence components.
+
+The GitHub integration tests used the private repository `AngeloLucarella/ContractChain-API-Specs`.
+
+The blockchain tests used Hardhat locally with chain ID 31337. The SMTP integration used Mailpit without sending emails to external recipients.
+
+### 20.3 Verified governance invariants
+
+The integration tests confirmed that:
+
+- An unauthorized OpenAPI candidate cannot be published as an approved release through the tested workflow.
+- GitHub publication does not independently authorize a release.
+- An approved proposal can be synchronized through a verified Pull Request merge.
+- A rejected proposal is synchronized through Pull Request closure, without merging the candidate.
+- A rejected candidate remains absent from the main branch for the tested API.
+- Previously approved baseline artifacts are preserved.
+- The Worker checks the active deployment context against the blockchain manifest.
+- SMTP notifications are guarded by proposal state and timing checks.
+- Ambiguous GitHub write outcomes require conservative recovery rather than uncontrolled retries.
+
+These results apply to the scenarios actually exercised; they do not constitute a complete security or performance certification.
+
+### 20.4 Pending cross-component integration
+
+The autonomous implementation and verification of I-10 are complete.
+
+The full event-driven integration remains pending until I-09 (Blockchain Event Listener) is stabilized and its corrections have been validated.
+
+The remaining integration must exercise:
+
+Blockchain events
+→ I-09 Listener and event handlers
+→ SQLite projections and Transactional Outbox
+→ I-10 Notifier Worker
+→ GitHub and SMTP/Mailpit
+
+The final integration must verify real event-to-task correlation, atomic checkpoint and Outbox persistence, task processing, recovery, Git publication and notification scheduling.
+
+These scenarios have not yet been claimed as end-to-end verified.
+
+Further system-level integration and non-functional measurements are planned for I-14.

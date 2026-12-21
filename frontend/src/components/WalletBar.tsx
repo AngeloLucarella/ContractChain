@@ -30,7 +30,7 @@ export function WalletBar({ apiKey, onApiKeyChange }: WalletBarProps) {
             </span>
             {hasExpected && (
               <span className={identityMismatch ? "badge warn" : "badge ok"}>
-                {identityMismatch ? "Mismatch wallet/identit?" : "Identit? verificata"}
+                {identityMismatch ? "Mismatch wallet/identità" : "identità verificata"}
               </span>
             )}
             <button type="button" onClick={() => disconnect()}>

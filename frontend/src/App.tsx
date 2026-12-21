@@ -74,7 +74,7 @@ export default function App() {
 
       {syncError && (
         <div className="banner warn">
-          Modalit? offline/anteprima: {syncError}
+          Modalità offline/anteprima: {syncError}
         </div>
       )}
 

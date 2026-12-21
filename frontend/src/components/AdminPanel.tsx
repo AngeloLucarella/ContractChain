@@ -67,7 +67,7 @@ export function AdminPanel({ onTxConfirmed }: AdminPanelProps) {
       .map((s) => s.trim())
       .filter(Boolean);
     if (consumers.some((c) => !isAddress(c))) {
-      setErrorMsg("Uno o pi? indirizzi consumer non sono validi.");
+      setErrorMsg("Uno o più indirizzi consumer non sono validi.");
       return;
     }
     await runTx("registerBaseline", (address) =>

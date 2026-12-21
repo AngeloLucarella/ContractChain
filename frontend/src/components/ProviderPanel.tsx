@@ -118,7 +118,7 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
 
   return (
     <section className="panel">
-      <h2>Provider ? Specifica, Analisi & Proposta</h2>
+      <h2>Provider - Specifica, Analisi & Proposta</h2>
       <div className="grid-2">
         <label>
           <span>API</span>
@@ -144,7 +144,7 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
       </div>
       {activeApi && (
         <p className="muted">
-          API attiva: <strong>{activeApi.slug}</strong> ? Baseline <strong>v{activeApi.currentBaselineVersion}</strong> ? ID <code>{activeApi.apiId}</code>
+          API attiva: <strong>{activeApi.slug}</strong> — Baseline <strong>v{activeApi.currentBaselineVersion}</strong> — ID <code>{activeApi.apiId}</code>
         </p>
       )}
       <label>
@@ -163,13 +163,13 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
             <strong>Report Hash:</strong> {report.reportHash}
           </p>
           <p>
-            <strong>Breaking:</strong> {report.hasBreaking ? "S?" : "No"} |{" "}
-            <strong>Review richiesta:</strong> {report.requiresReview ? "S?" : "No"}
+            <strong>Breaking:</strong> {report.hasBreaking ? "Sì" : "No"} |{" "}
+            <strong>Review richiesta:</strong> {report.requiresReview ? "Sì" : "No"}
           </p>
           <ul>
             {report.issues.map((issue, idx) => (
               <li key={`${issue.ruleId}-${idx}`}>
-                [{issue.severity}] {issue.ruleId} ? {issue.path}: {issue.message}
+                [{issue.severity}] {issue.ruleId} — {issue.path}: {issue.message}
               </li>
             ))}
           </ul>

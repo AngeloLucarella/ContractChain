@@ -1,4 +1,18 @@
 services:
+
+  nginx:
+    image: nginx:1.28-alpine
+    profiles:
+      - demo
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./deployment/nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - consumer
+      - provider
+    restart: "no"
+
   hardhat:
     image: node:24-bookworm-slim
     working_dir: /workspace/blockchain
@@ -67,6 +81,10 @@ services:
 
 networks:
   governance:
+    driver: bridge
+  consumer:
+    driver: bridge
+  provider:
     driver: bridge
 
 volumes:

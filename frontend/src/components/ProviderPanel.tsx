@@ -1,12 +1,14 @@
 import { type ChangeEvent, useState } from "react";
 import type { Hex } from "viem";
-import { useWriteContract } from "wagmi";
+import { useConfig, useWriteContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
+import { formatTxError, waitForReceiptWithFeedback } from "../lib/txFeedback";
 import type { ApiSummary, CompatibilityReport } from "../types/governance";
 
 interface ProviderPanelProps {
   apis: ApiSummary[];
   onAnalyze: (apiId: string, specJson: string) => Promise<CompatibilityReport>;
+  onTxConfirmed?: () => Promise<void> | void;
 }
 
 const SAMPLE_SPEC = JSON.stringify(
@@ -27,7 +29,7 @@ function isAddress(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{40}$/.test(val.trim());
 }
 
-export function ProviderPanel({ apis, onAnalyze }: ProviderPanelProps) {
+export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelProps) {
   const [selectedApiId, setSelectedApiId] = useState(apis[0]?.apiId ?? "");
   const [specJson, setSpecJson] = useState(SAMPLE_SPEC);
   const [report, setReport] = useState<CompatibilityReport | null>(null);
@@ -36,8 +38,11 @@ export function ProviderPanel({ apis, onAnalyze }: ProviderPanelProps) {
   const [proposalMsg, setProposalMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
+  const config = useConfig();
   const { writeContractAsync, isPending } = useWriteContract();
+  const txBusy = isPending || confirming;
 
   async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -55,7 +60,7 @@ export function ProviderPanel({ apis, onAnalyze }: ProviderPanelProps) {
       const result = await onAnalyze(targetId, specJson);
       setReport(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Errore durante l'analisi");
+      setError(formatTxError(err, "Errore durante l'analisi"));
     } finally {
       setLoading(false);
     }
@@ -93,9 +98,16 @@ export function ProviderPanel({ apis, onAnalyze }: ProviderPanelProps) {
           sig as Hex,
         ],
       });
-      setProposalMsg(`createProposal inviata: ${txHash}`);
+      setConfirming(true);
+      const receipt = await waitForReceiptWithFeedback(config, txHash, (hash) => {
+        setProposalMsg(`createProposal inviata (${hash}), in attesa di conferma...`);
+      });
+      setProposalMsg(`createProposal confermata nel blocco #${receipt.blockNumber} (${txHash})`);
+      await onTxConfirmed?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Errore transazione createProposal");
+      setError(formatTxError(err, "Errore transazione createProposal"));
+    } finally {
+      setConfirming(false);
     }
   }
 
@@ -170,8 +182,8 @@ export function ProviderPanel({ apis, onAnalyze }: ProviderPanelProps) {
             </label>
           </div>
           <div className="actions" style={{ marginTop: 10 }}>
-            <button type="button" disabled={isPending} onClick={() => void handleCreateProposal()}>
-              {isPending ? "Firma in corso..." : "Crea Proposta On-Chain"}
+            <button type="button" disabled={txBusy} onClick={() => void handleCreateProposal()}>
+              {isPending ? "Firma in corso..." : confirming ? "Conferma..." : "Crea Proposta On-Chain"}
             </button>
           </div>
         </div>

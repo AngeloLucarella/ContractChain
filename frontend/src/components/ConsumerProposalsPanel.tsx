@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { Hex } from "viem";
-import { useWriteContract } from "wagmi";
+import { useConfig, useWriteContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
+import { formatTxError, waitForReceiptWithFeedback } from "../lib/txFeedback";
 import type { ProposalItem } from "../types/governance";
 
 interface ConsumerProposalsPanelProps {
   proposals: ProposalItem[];
+  onTxConfirmed?: () => Promise<void> | void;
 }
 
 function isAddress(val: string): val is Hex {
@@ -17,10 +19,14 @@ function formatDeadline(epoch?: number): string {
   return new Date(epoch * 1000).toLocaleString();
 }
 
-export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProps) {
+export function ConsumerProposalsPanel({ proposals, onTxConfirmed }: ConsumerProposalsPanelProps) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  const config = useConfig();
   const { writeContractAsync, isPending } = useWriteContract();
+  const busy = isPending || confirming;
 
   async function sendProposalTx(functionName: "submitObjection" | "finalizeProposal", proposalId: string) {
     setError(null);
@@ -36,9 +42,16 @@ export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProp
         functionName,
         args: [parsedId],
       });
-      setNote(`${functionName}(${proposalId}) inviata: ${txHash}`);
+      setConfirming(true);
+      const receipt = await waitForReceiptWithFeedback(config, txHash, (hash) => {
+        setNote(`${functionName}(${proposalId}) inviata (${hash}), in attesa di conferma...`);
+      });
+      setNote(`${functionName}(${proposalId}) confermata nel blocco #${receipt.blockNumber} (${txHash})`);
+      await onTxConfirmed?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Errore transazione on-chain");
+      setError(formatTxError(err, "Errore transazione on-chain"));
+    } finally {
+      setConfirming(false);
     }
   }
 
@@ -80,14 +93,14 @@ export function ConsumerProposalsPanel({ proposals }: ConsumerProposalsPanelProp
                 <td className="row-actions">
                   <button
                     type="button"
-                    disabled={isPending}
+                    disabled={busy}
                     onClick={() => void sendProposalTx("submitObjection", p.proposalId)}
                   >
                     Opporsi
                   </button>
                   <button
                     type="button"
-                    disabled={isPending}
+                    disabled={busy}
                     onClick={() => void sendProposalTx("finalizeProposal", p.proposalId)}
                   >
                     Finalizza

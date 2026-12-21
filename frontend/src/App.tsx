@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApiSummary, ProposalItem, RoleView } from "./types/governance";
 import { createApiClient } from "./lib/apiClient";
 import { WalletBar } from "./components/WalletBar";
@@ -16,9 +16,23 @@ export default function App() {
 
   const client = useMemo(() => createApiClient(apiKey || undefined), [apiKey]);
 
+  const refreshData = useCallback(async () => {
+    try {
+      const [apiList, proposalList] = await Promise.all([
+        client.listApis(),
+        client.listProposals(),
+      ]);
+      setApis(apiList);
+      setProposals(proposalList);
+      setSyncError(null);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : "Backend non raggiungibile");
+    }
+  }, [client]);
+
   useEffect(() => {
     let active = true;
-    async function load() {
+    async function loadInitial() {
       try {
         const [apiList, proposalList] = await Promise.all([
           client.listApis(),
@@ -33,7 +47,7 @@ export default function App() {
         setSyncError(err instanceof Error ? err.message : "Backend non raggiungibile");
       }
     }
-    void load();
+    void loadInitial();
     return () => {
       active = false;
     };
@@ -65,14 +79,15 @@ export default function App() {
       )}
 
       <main className="content">
-        {role === "admin" && <AdminPanel />}
+        {role === "admin" && <AdminPanel onTxConfirmed={refreshData} />}
         {role === "provider" && (
           <ProviderPanel
             apis={apis}
             onAnalyze={(apiId, specJson) => client.analyzeSpec(apiId, specJson)}
+            onTxConfirmed={refreshData}
           />
         )}
-        {role === "consumer" && <ConsumerProposalsPanel proposals={proposals} />}
+        {role === "consumer" && <ConsumerProposalsPanel proposals={proposals} onTxConfirmed={refreshData} />}
         {role === "releases" && <ReleasesPanel />}
       </main>
     </div>

@@ -6,6 +6,7 @@ Impostata la base della dashboard React + TypeScript + Vite (`wagmi`, `viem`, `@
 
 - **Build & Lint:** `npm run build` e `npm run lint` verdi (0 warning, 0 errori).
 - **On-chain (`wagmi`/`viem`):** aggiunto `src/contracts/apiGovernance.ts` e collegate `registerBaseline`, `setCompatibilityPolicy`, `rotateNotary`, `submitObjection` e `finalizeProposal` tramite `useWriteContract`.
+- **Provider, Proposte & Release:** aggiunti upload file `.json`/`.yaml` e `createProposal` on-chain in `ProviderPanel`, colonna `Deadline` in `ConsumerProposalsPanel` e pannello `ReleasesPanel` (`isReleaseAuthorized`) con tab dedicata.
 - **Da completare:** scrittura transazioni on-chain reali (`useWriteContract`), test E2E su stack locale e verifica finale del flusso.
 
 # Stato di avanzamento di ContractChain
@@ -890,3 +891,5 @@ La guida riporta risultati di test per il template blockchain. La verifica di co
 
 La revisione include le tre correzioni manuali. Il requisito di `pywin32` si applica a Windows, lo stack usa il campo `hasBreaking` e la tabella architetturale associa la sicurezza a QA-03. La directory `docs/adr/` contiene il segnaposto per i futuri registri delle decisioni[cite: 3].
 
+
+- **Tx & Feedback (I-11.16):** aggiunto `src/lib/txFeedback.ts` (`waitForReceiptWithFeedback`, `formatTxError`), attesa receipt con gestione revert/errori e refresh automatico di API/proposte dopo conferma.

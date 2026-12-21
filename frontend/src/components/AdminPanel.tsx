@@ -1,8 +1,13 @@
 import { useState } from "react";
 import type { Hex } from "viem";
 import { keccak256, stringToHex } from "viem";
-import { useWriteContract } from "wagmi";
+import { useConfig, useWriteContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
+import { formatTxError, waitForReceiptWithFeedback } from "../lib/txFeedback";
+
+interface AdminPanelProps {
+  onTxConfirmed?: () => Promise<void> | void;
+}
 
 function isBytes32(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{64}$/.test(val.trim());
@@ -12,7 +17,7 @@ function isAddress(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{40}$/.test(val.trim());
 }
 
-export function AdminPanel() {
+export function AdminPanel({ onTxConfirmed }: AdminPanelProps) {
   const [apiSlug, setApiSlug] = useState("payments-api");
   const [baselineSpecHash, setBaselineSpecHash] = useState("");
   const [policy, setPolicy] = useState<"BACKWARD" | "STRICT">("BACKWARD");
@@ -20,8 +25,11 @@ export function AdminPanel() {
   const [notaryAddress, setNotaryAddress] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
+  const config = useConfig();
   const { writeContractAsync, isPending } = useWriteContract();
+  const busy = isPending || confirming;
 
   function requireContract(): Hex {
     if (!isAddress(GOVERNANCE_ADDRESS)) {
@@ -30,69 +38,73 @@ export function AdminPanel() {
     return GOVERNANCE_ADDRESS;
   }
 
-  async function handleRegisterBaseline() {
+  async function runTx(label: string, send: (address: Hex) => Promise<Hex>) {
     setErrorMsg(null);
     setStatusMsg(null);
     try {
       const address = requireContract();
-      if (!isBytes32(baselineSpecHash)) {
-        throw new Error("Inserisci un specHash bytes32 valido (0x + 64 hex).");
-      }
-      const consumers = consumerAddress
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (consumers.some((c) => !isAddress(c))) {
-        throw new Error("Uno o pi? indirizzi consumer non sono validi.");
-      }
-      const txHash = await writeContractAsync({
+      const hash = await send(address);
+      setConfirming(true);
+      const receipt = await waitForReceiptWithFeedback(config, hash, (txHash) => {
+        setStatusMsg(`${label} inviata (${txHash}), in attesa di conferma...`);
+      });
+      setStatusMsg(`${label} confermata nel blocco #${receipt.blockNumber} (${hash})`);
+      await onTxConfirmed?.();
+    } catch (err) {
+      setErrorMsg(formatTxError(err, `Errore transazione ${label}`));
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  async function handleRegisterBaseline() {
+    if (!isBytes32(baselineSpecHash)) {
+      setErrorMsg("Inserisci un specHash bytes32 valido (0x + 64 hex).");
+      return;
+    }
+    const consumers = consumerAddress
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (consumers.some((c) => !isAddress(c))) {
+      setErrorMsg("Uno o pi? indirizzi consumer non sono validi.");
+      return;
+    }
+    await runTx("registerBaseline", (address) =>
+      writeContractAsync({
         address,
         abi: API_GOVERNANCE_ABI,
         functionName: "registerBaseline",
         args: [apiSlug.trim(), baselineSpecHash.trim() as Hex, consumers as Hex[]],
-      });
-      setStatusMsg(`registerBaseline inviata: ${txHash}`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Errore transazione registerBaseline");
-    }
+      }),
+    );
   }
 
   async function handleSetPolicy() {
-    setErrorMsg(null);
-    setStatusMsg(null);
-    try {
-      const address = requireContract();
-      const strategyId = keccak256(stringToHex(policy));
-      const txHash = await writeContractAsync({
+    const strategyId = keccak256(stringToHex(policy));
+    await runTx(`setCompatibilityPolicy (${policy})`, (address) =>
+      writeContractAsync({
         address,
         abi: API_GOVERNANCE_ABI,
         functionName: "setCompatibilityPolicy",
         args: [strategyId],
-      });
-      setStatusMsg(`setCompatibilityPolicy (${policy}) inviata: ${txHash}`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Errore transazione policy");
-    }
+      }),
+    );
   }
 
   async function handleRotateNotary() {
-    setErrorMsg(null);
-    setStatusMsg(null);
-    try {
-      const address = requireContract();
-      if (!isAddress(notaryAddress)) {
-        throw new Error("Inserisci un indirizzo notaio 0x valido.");
-      }
-      const txHash = await writeContractAsync({
+    if (!isAddress(notaryAddress)) {
+      setErrorMsg("Inserisci un indirizzo notaio 0x valido.");
+      return;
+    }
+    await runTx("rotateNotary", (address) =>
+      writeContractAsync({
         address,
         abi: API_GOVERNANCE_ABI,
         functionName: "rotateNotary",
         args: [notaryAddress.trim() as Hex],
-      });
-      setStatusMsg(`rotateNotary inviata: ${txHash}`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Errore transazione rotateNotary");
-    }
+      }),
+    );
   }
 
   return (
@@ -136,13 +148,13 @@ export function AdminPanel() {
         </label>
       </div>
       <div className="actions">
-        <button type="button" disabled={isPending} onClick={handleRegisterBaseline}>
-          {isPending ? "Firma in corso..." : "Registra Baseline"}
+        <button type="button" disabled={busy} onClick={() => void handleRegisterBaseline()}>
+          {isPending ? "Firma in corso..." : confirming ? "Conferma..." : "Registra Baseline"}
         </button>
-        <button type="button" disabled={isPending} onClick={handleSetPolicy}>
+        <button type="button" disabled={busy} onClick={() => void handleSetPolicy()}>
           Aggiorna Policy
         </button>
-        <button type="button" disabled={isPending} onClick={handleRotateNotary}>
+        <button type="button" disabled={busy} onClick={() => void handleRotateNotary()}>
           Ruota Notaio
         </button>
       </div>

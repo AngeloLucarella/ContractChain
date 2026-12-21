@@ -893,3 +893,4 @@ La revisione include le tre correzioni manuali. Il requisito di `pywin32` si app
 
 
 - **Tx & Feedback (I-11.16):** aggiunto `src/lib/txFeedback.ts` (`waitForReceiptWithFeedback`, `formatTxError`), attesa receipt con gestione revert/errori e refresh automatico di API/proposte dopo conferma.
+- **Test (I-11.17):** aggiunti `frontend/tests/txFeedback.test.mjs` e `frontend/tests/governancePanels.test.mjs` (5/5 verdi) e script `npm test`.

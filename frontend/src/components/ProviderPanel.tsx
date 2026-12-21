@@ -1,4 +1,4 @@
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useMemo, useState } from "react";
 import type { Hex } from "viem";
 import { useConfig, useWriteContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
@@ -44,6 +44,11 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
   const { writeContractAsync, isPending } = useWriteContract();
   const txBusy = isPending || confirming;
 
+  const activeApi = useMemo(
+    () => apis.find((api) => api.apiId === selectedApiId) ?? apis[0],
+    [apis, selectedApiId],
+  );
+
   async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -54,7 +59,7 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
   async function handleAnalyze() {
     setError(null);
     setProposalMsg(null);
-    const targetId = selectedApiId || apis[0]?.apiId || "payments-api";
+    const targetId = activeApi?.apiId || selectedApiId || "payments-api";
     setLoading(true);
     try {
       const result = await onAnalyze(targetId, specJson);
@@ -76,7 +81,7 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
       if (!report) {
         throw new Error("Esegui prima il Compatibility Check.");
       }
-      const apiId = selectedApiId || report.apiId;
+      const apiId = activeApi?.apiId || selectedApiId || report.apiId;
       if (!isBytes32(apiId) || !isBytes32(specHash) || !isBytes32(report.reportHash)) {
         throw new Error("apiId, specHash e reportHash devono essere bytes32 validi (0x + 64 hex).");
       }
@@ -118,7 +123,7 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
         <label>
           <span>API</span>
           <select
-            value={selectedApiId || apis[0]?.apiId || ""}
+            value={activeApi?.apiId ?? selectedApiId}
             onChange={(e) => setSelectedApiId(e.target.value)}
           >
             {apis.length === 0 ? (
@@ -137,6 +142,11 @@ export function ProviderPanel({ apis, onAnalyze, onTxConfirmed }: ProviderPanelP
           <input type="file" accept=".json,.yaml,.yml" onChange={(e) => void handleFileUpload(e)} />
         </label>
       </div>
+      {activeApi && (
+        <p className="muted">
+          API attiva: <strong>{activeApi.slug}</strong> ? Baseline <strong>v{activeApi.currentBaselineVersion}</strong> ? ID <code>{activeApi.apiId}</code>
+        </p>
+      )}
       <label>
         <span>Specifica OpenAPI</span>
         <textarea rows={8} value={specJson} onChange={(e) => setSpecJson(e.target.value)} />

@@ -1,4 +1,33 @@
-﻿# Stato di avanzamento di ContractChain
+# Stato di avanzamento di ContractChain
+
+## 21 dicembre 2026
+
+### Implementation ? I-09: Blockchain Event Listener
+
+? stata completata e validata localmente l'implementazione e la messa in sicurezza del Blockchain Event Listener sul branch `i-09-event-listener` (commit di chiusura `0c07d3c` e `9b6a952`), secondo il [Development Plan](DEVELOPMENT_PLAN.md) e le decisioni D-59?D-60 e D-88?D-90.
+
+L'intervento ha integrato il Listener con lo schema SQLite reale consolidato di **I-06** e ha chiuso le 8 criticit? (**F01?F08**) emerse in revisione prima del merge in `main`.
+
+**Componenti implementati e aggiornati**
+
+- `backend/app/infrastructure/blockchain/event_store_sqlite.py`: nuovo adapter concreto `SQLiteEventStore` che integra il Listener con lo schema reale delle 21 tabelle di **I-06** e con i repository applicativi, eseguendo in una singola transazione SQLite la registrazione degli eventi, l'aggiornamento delle proiezioni, la creazione dei task Outbox e l'avanzamento del checkpoint.
+- `backend/app/infrastructure/blockchain/event_listener.py`: separazione tra fase di pre-fetch RPC (`block_timestamps`, `proposals_by_id`) e transazione di scrittura SQLite; validazione preliminare di `chain_id`, contratti autorizzati, intervalli di blocchi e hash; gestione del lifecycle con `try/except/finally`, logging strutturato, sospensione su checkpoint incoerente e arresto sicuro in caso di eccezioni inattese.
+- `backend/app/infrastructure/blockchain/event_dispatcher.py`: ordinamento deterministico dei log per `(block_number, transaction_index, log_index, contract_name)` e rilevamento esplicito dei log duplicati all'interno dello stesso batch mediante chiave `(block_hash, contract_address, log_index)`.
+- `backend/app/infrastructure/blockchain/event_handlers.py`: rimozione delle chiamate RPC dalla transazione SQLite tramite lettura da `DispatchContext`, ricostruzione storica di `handle_proposal_created()`, rimozione del fallback zero-hash su `ApiRegistered` isolata e hook `update_api_latest_release` in `handle_release_authorized()`.
+- `backend/app/infrastructure/blockchain/event_models.py`: estensione di `DispatchContext` per trasportare i dati pre-recuperati via RPC fuori dalla transazione.
+- `backend/tests/blockchain/test_event_store_sqlite_integration.py`: nuova suite di integrazione contro lo schema reale di **I-06**.
+
+**Verifiche eseguite**
+
+- Packaging locale: `contractchain-openapi` `0.1.0` installato in editable mode (`setuptools` `84.2.1`, `wheel` `0.48.0`).
+- Suite mirata OpenAPI + Blockchain: **26 passed, 3 skipped** (**24 passed, 3 skipped** su `backend/tests/blockchain` post-`9b6a952`).
+- Regressione backend completa: **1209 passed, 3 skipped**.
+- Compilazione Solidity e test Hardhat: **86 passing** (17 Solidity, 69 Node.js/viem).
+
+**Commit sul branch `i-09-event-listener`**
+
+- `0c07d3c`: `fix(i-09): integrate sqlite event store, decouple rpc prefetch, harden listener`
+- `9b6a952`: `fix(i-09): complete rpc decoupling, batch log dedup, and release projection`
 
 ## 19 dicembre 2026
 

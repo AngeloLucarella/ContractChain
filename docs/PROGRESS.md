@@ -63,26 +63,30 @@ Sono stati verificati con esito positivo:
 
 La validazione è stata effettuata utilizzando Hardhat locale, la repository privata ContractChain-API-Specs e Mailpit.
 
-**Correzioni effettuate**
+**Stato della funzionalità e integrazione I-09/I-10 (21 dicembre 2026)**
 
-Durante il test GitHub reale è stato individuato e corretto il controllo eccessivamente restrittivo dell'endpoint `/compare/{base}...{head}`.
+L'implementazione autonoma di I-10 è stata completata e successivamente integrata con I-09 nel branch `integration/i-09-i-10`. L'integrazione è stata consolidata e incorporata in `main` tramite la Pull Request #11.
 
-È stato aggiunto un test di regressione per consentire il confronto fra SHA Git validi mantenendo la protezione contro percorsi non sicuri.
+**Integrazione completata**
 
-**Stato della funzionalità**
+- Collegamento del Blockchain Event Listener I-09 con le proiezioni SQLite e la Transactional Outbox del Persistence Layer I-06.
+- Elaborazione delle attività `PUBLISH_BASELINE`, `PUBLISH_PROPOSAL`, `SYNC_FINALIZATION`, `OPENING_NOTIFICATION` e `REMINDER_NOTIFICATION` mediante il Notifier Worker I-10.
+- Verifica della compatibilità tra le analisi e attestazioni persistite da I-06, `PublicationSources` e il processo di pubblicazione Git.
+- Validazione dei percorsi di finalizzazione `Approved → MERGED` e `Rejected → CLOSED`, con conservazione della baseline approvata e assenza di autorizzazione per la versione rifiutata.
+- Consolidamento dei test di integrazione SQLite, sostituendo il precedente test di finalizzazione Rejected con uno scenario che utilizza un'analisi di compatibilità e un'attestazione realmente persistite.
+- Verifica delle dipendenze blockchain tramite i test di integrazione del Blockchain Adapter con nodo Hardhat locale e smart contract distribuiti.
 
-I-10 è implementato e verificato autonomamente.
+**Validazione finale**
 
-Rimane da validare l'integrazione completa con I-09, attualmente soggetta alle correzioni del relativo branch.
+La suite dei test backend è stata rieseguita con esito positivo, inclusi i tre test di integrazione blockchain che richiedono un nodo Hardhat attivo.
 
-Il percorso ancora da verificare integralmente è:
+I test integrati utilizzano SQLite reale e i componenti applicativi I-06/I-09/I-10, con dipendenze esterne simulate dove previsto. Le verifiche operative GitHub e SMTP erano già state completate durante la validazione autonoma di I-10.
 
-Evento blockchain → Listener I-09 → SQLite Outbox → Worker I-10 → GitHub / Mailpit.
+**Stato conclusivo**
 
-La validazione integrata sarà effettuata dopo la stabilizzazione di I-09, senza anticipare il merge dei rispettivi branch.
+I-09 e I-10 risultano implementati, integrati e verificati. I rispettivi branch di sviluppo e il branch `integration/i-09-i-10` sono confluiti in `main`.
 
-Le misurazioni prestazionali e gli ulteriori scenari di integrazione di sistema restano previsti in I-14.
-
+La validazione end-to-end completamente operativa dell'intera piattaforma, le misurazioni prestazionali e gli ulteriori scenari di integrazione di sistema restano previsti in I-14.
 
 ## 19 dicembre 2026
 

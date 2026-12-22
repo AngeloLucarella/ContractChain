@@ -1,4 +1,71 @@
-﻿## 21 dicembre 2026 (I-13)
+## 22 dicembre 2026 (I-14)
+
+### Integration & Testing — Integrazione I-11/I-12/I-13 e validazione E2E
+
+Proseguite sul branch locale `integration/i-14` le attività di integrazione e testing previste da `docs/DEVELOPMENT_PLAN.md`, riutilizzando i componenti già sviluppati nelle issue precedenti. Le implementazioni I-13 risultano già integrate in `main` tramite la PR #14 del 22 dicembre 2026; le modifiche locali di I-14 riguardano il consolidamento e le correzioni emerse durante il collaudo complessivo.
+
+**Integrazione dei componenti**
+
+- Avviato lo stack Docker locale con frontend React/Vite, backend FastAPI, nodo Hardhat (chain ID 31337), SQLite, Mailpit, Nginx, Order Service e Payment Service.
+- Configurati i servizi dimostrativi Payment v1, v2a e v2b, con Deployment Gate e manifest reale generato dal deploy Solidity.
+- Aggiunti i Dockerfile per Order e Payment e consolidata la configurazione Compose dei servizi dimostrativi.
+- Corretto il caricamento del manifest nel package `contractchain_gate`, per supportare la struttura `contracts.apiGovernance` prodotta dallo script di deploy, preservando la compatibilità con il formato precedente.
+- Aggiunto un test di regressione dedicato al formato reale del manifest.
+- Escluso `/readyz` dallo schema OpenAPI del Payment Service, mantenendolo disponibile come endpoint di readiness.
+- Predisposto il passaggio dell'indirizzo di governance alla build del frontend tramite `VITE_GOVERNANCE_ADDRESS`.
+
+**Governance blockchain e proiezioni SQLite**
+
+- Verificata sul nodo Hardhat la proposta #1 relativa a Payment v2a: stato `Rejected`, con un'obiezione Consumer su una soglia di una.
+- Verificata la proposta #2 relativa a Payment v2b: stato `Approved`, senza obiezioni, con release v2 autorizzata.
+- Eseguito il polling reale del Blockchain Event Listener, con avanzamento del checkpoint dal blocco 21 al blocco 24.
+- Confermati 17 eventi indicizzati, stato delle due proposte coerente con la blockchain e zero violazioni dei vincoli foreign key.
+- Rilevate due attestazioni di proposta e due release autorizzate nella persistenza locale.
+
+**Deployment Gate e servizi dimostrativi**
+
+- Verificato il comportamento Fail-Closed di Payment v2a: il servizio non autorizzato termina l'avvio con exit code 3.
+- Avviato Payment v2b con Gate abilitato e autorizzazione on-chain valida; gli endpoint `/health` e `/readyz` restituiscono HTTP 200.
+- Confermato il funzionamento di Payment v1 durante la coesistenza con la release v2b.
+
+**Frontend e letture on-chain**
+
+- Avviato il frontend su `http://localhost:5173`, con dashboard e dati di governance disponibili.
+- Verificata dal pannello Release la risposta `AUTORIZZATA` per Payment v2b, versione 2 e hash OpenAPI approvato.
+- Verificata la risposta `NON AUTORIZZATA` utilizzando l'hash della release Payment v2a respinta.
+- Confermata l'integrazione di lettura tra frontend React, wagmi/viem e smart contract APIGovernance.
+
+**Blue/Green Deployment e rollback — I-14.13**
+
+Eseguito il collaudo reale del percorso `Order -> Nginx -> Payment`:
+
+1. Routing iniziale Blue verso Payment v1: PASS.
+2. Cutover Green verso Payment v2b: PASS.
+3. Rollback verso Payment v1: PASS.
+
+Risultato complessivo: **3/3 PASS — BLUE/GREEN E2E: ALL CHECKS PASSED**.
+
+La configurazione Nginx originale è stata ripristinata e validata con `nginx -t`. Durante il collaudo è stato inoltre risolto un problema di codifica UTF-8 BOM introdotto dalla scrittura del file tramite Windows PowerShell.
+
+**Stato della pipeline Git e notifiche**
+
+- Il database locale contiene nove task Outbox in stato `PENDING`: una pubblicazione baseline, due pubblicazioni proposta, due notifiche di apertura, due reminder e due sincronizzazioni di finalizzazione.
+- Al momento del controllo risultavano zero record in `git_publications`, zero notifiche e zero contatti organizzazione.
+- La repository consortile prevista per la pubblicazione degli artefatti è `AngeloLucarella/ContractChain-API-Specs`.
+- I componenti GitPublisher, NotificationService e NotifierWorker erano già implementati e sottoposti a test nelle attività precedenti. I task pendenti non dimostrano un difetto implementativo; la loro elaborazione nel deployment corrente non è stata validata.
+- Non sono stati avviati worker con effetti esterni né create nuove Pull Request durante questa attività di collaudo.
+
+**Verifiche residue e limiti**
+
+- Completare la validazione E2E delle transazioni realmente inviate tramite il frontend e MetaMask, incluse le operazioni Provider e Consumer.
+- Verificare, dove richiesto da I-14, il workflow integrato di pubblicazione Git e notifiche senza duplicare i test unitari già svolti.
+- Consolidare le evidenze dei benchmark e la validazione degli NFR-01–NFR-09 previsti dal Development Plan.
+- Eseguire i controlli finali mirati sulle modifiche in staging e registrare gli esiti prima del merge.
+- Escludere dal commit file `.env` con credenziali, backup, artefatti generati e fixture temporanee locali.
+
+**Stato:** I-14 in completamento. Le verifiche di governance, sincronizzazione SQLite, autorizzazioni frontend, Deployment Gate e Blue/Green sono superate; il collaudo applicativo completo e la validazione finale non sono ancora dichiarati conclusi.
+
+## 21 dicembre 2026 (I-13)
 
 ### Implementation — I-13 (Blocchi A & B): Demo Services
 

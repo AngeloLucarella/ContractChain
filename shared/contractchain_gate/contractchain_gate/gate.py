@@ -157,7 +157,7 @@ def create_readyz_router(gate: DeploymentGate) -> _APIRouter:
     """Crea un router FastAPI con endpoint /readyz coerente con Fail-Closed."""
     router = _APIRouter()
 
-    @_APIRouter.get(router, "/readyz")
+    @_APIRouter.get(router, "/readyz", include_in_schema=False)
     async def readyz() -> _JSONResponse:
         payload = gate_ready_payload(gate)
         code = 200 if gate.is_ready else 503

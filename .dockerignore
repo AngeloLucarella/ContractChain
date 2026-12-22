@@ -1,0 +1,41 @@
+
+# Git e IDE
+.git
+.vs/
+.vscode/
+
+# Python
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/*.egg-info/
+**/build/
+
+# Node
+**/node_modules/
+**/dist/
+**/coverage/
+
+# File locali e credenziali
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dati runtime
+backend/data/
+blockchain/deployments/localhost/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+**/*.log
+
+# Artefatti di build
+blockchain/artifacts/
+blockchain/cache/
+
+# Test e file di sviluppo
+backend/tests/
+frontend/tests/

@@ -81,14 +81,22 @@ export default function App() {
       <main className="content">
         {role === "admin" && <AdminPanel onTxConfirmed={refreshData} />}
         {role === "provider" && (
-          <ProviderPanel
-            apis={apis}
-            onAnalyze={(apiId, specJson) => client.analyzeSpec(apiId, specJson)}
-            onTxConfirmed={refreshData}
-          />
+          
+        <ProviderPanel
+          apis={apis}
+          onAnalyze={(apiId, specJson, candidateVersion) =>
+            client.analyzeSpec(
+              apiId,
+              specJson,
+              candidateVersion
+            )
+          }
+          onTxConfirmed={refreshData}
+        />
+
         )}
         {role === "consumer" && <ConsumerProposalsPanel proposals={proposals} onTxConfirmed={refreshData} />}
-        {role === "releases" && <ReleasesPanel />}
+        {role === "releases" && ( <ReleasesPanel proposals={proposals}/> )}
       </main>
     </div>
   );

@@ -1,7 +1,92 @@
 services:
+
+  nginx:
+    image: nginx:1.28-alpine
+    profiles:
+      - demo
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./deployment/nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - consumer
+      - provider
+    restart: "no"
+
+  hardhat:
+    image: node:24-bookworm-slim
+    working_dir: /workspace/blockchain
+    command:
+      - sh
+      - -c
+      - npm ci && npx hardhat node --hostname 0.0.0.0
+    ports:
+      - "127.0.0.1:8545:8545"
+    volumes:
+      - ./blockchain:/workspace/blockchain
+      - hardhat_node_modules:/workspace/blockchain/node_modules
+    networks:
+      - governance
+    restart: "no"
+
   mailpit:
     image: axllent/mailpit:v1.34.0
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
-      
+    networks:
+      - governance
+    restart: "no"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: http://127.0.0.1:8000
+        VITE_RPC_URL: http://127.0.0.1:8545
+    image: contractchain-frontend:dev
+    ports:
+      - "127.0.0.1:5173:80"
+    networks:
+      - governance
+    restart: "no"
+
+  backend:
+    profiles:
+      - app
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: contractchain-backend:dev
+    environment:
+      BLOCKCHAIN_RPC_URL: http://hardhat:8545
+      BLOCKCHAIN_DEPLOYMENT_MANIFEST: /app/blockchain/deployments/localhost/governance.manifest.json
+      DATABASE_PATH: /app/backend/data/contractchain.db
+      ARTIFACTS_PATH: /app/backend/data/artifacts
+      CHAIN_ID: "31337"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - backend_data:/app/backend/data
+      - ./blockchain/deployments:/app/blockchain/deployments:ro
+    depends_on:
+      - hardhat
+    networks:
+      - governance
+    restart: "no"
+
+networks:
+  governance:
+    driver: bridge
+  consumer:
+    driver: bridge
+  provider:
+    driver: bridge
+
+volumes:
+  hardhat_node_modules:
+  backend_data:

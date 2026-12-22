@@ -13,8 +13,10 @@ export interface ApiSummary {
 export interface CompatibilityIssue {
   ruleId: string;
   severity: "BREAKING" | "NON_BREAKING" | "UNKNOWN";
+  type: "added" | "removed" | "modified";
   path: string;
   message: string;
+  requiresReview: boolean;
 }
 
 export interface CompatibilityReport {
@@ -35,4 +37,33 @@ export interface ProposalItem {
   deadlineEpoch?: number;
   prUrl?: string;
   notificationStatus?: string;
+}
+
+export interface NotaryAttestation {
+  apiId: string;
+  provider: string;
+  baselineVersion: string;
+  baselineHash: string;
+  candidateVersion: string;
+  openApiHash: string;
+  reportHash: string;
+  hasBreaking: boolean;
+  strategyId: string;
+  policyVersion: string;
+  nonce: string;
+  expiresAt: string;
+}
+
+export interface AttestationDomain {
+  name: "ContractChain";
+  version: "1";
+  chainId: string;
+  verifyingContract: string;
+}
+
+export interface SignedCompatibilityReport
+  extends CompatibilityReport {
+  attestation: NotaryAttestation;
+  domain: AttestationDomain;
+  signature: string;
 }

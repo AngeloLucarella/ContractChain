@@ -2,6 +2,11 @@ import { useState } from "react";
 import type { Hex } from "viem";
 import { useReadContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
+import type { ProposalItem } from "../types/governance";
+
+interface ReleasesPanelProps {
+  proposals: ProposalItem[];
+}
 
 function isBytes32(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{64}$/.test(val.trim());
@@ -11,7 +16,7 @@ function isAddress(val: string): val is Hex {
   return /^0x[0-9a-fA-F]{40}$/.test(val.trim());
 }
 
-export function ReleasesPanel() {
+export function ReleasesPanel({proposals}: ReleasesPanelProps) {
   const [apiId, setApiId] = useState("");
   const [version, setVersion] = useState("1");
   const [specHash, setSpecHash] = useState("");
@@ -36,6 +41,7 @@ export function ReleasesPanel() {
       void refetch();
     }
   }
+
 
   return (
     <section className="panel">
@@ -79,6 +85,39 @@ export function ReleasesPanel() {
         <p className="feedback">
           Release v{version}: <strong>{data ? "AUTORIZZATA" : "NON AUTORIZZATA"}</strong>
         </p>
+      )}
+      <h3>Storico delle proposte</h3>
+
+      {proposals.length === 0 ? (
+        <p className="muted">
+          Nessuna proposta registrata.
+        </p>
+      ) : (
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Proposal ID</th>
+              <th>API ID</th>
+              <th>Versione</th>
+              <th>Stato</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {proposals.map((proposal) => (
+              <tr
+                key={`${proposal.apiId}-${proposal.proposalId}`}
+              >
+                <td>{proposal.proposalId}</td>
+                <td>
+                  <code>{proposal.apiId}</code>
+                </td>
+                <td>v{proposal.candidateVersion}</td>
+                <td>{proposal.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );

@@ -199,6 +199,97 @@ class SQLiteEventStore:
             ),
         )
 
+
+    def upsert_consumer_dependency(
+        self,
+        *,
+        deployment_id: str,
+        api_id: str,
+        consumer_address: str,
+        tx_hash: str,
+        timestamp: int,
+    ) -> None:
+        conn = self._require_listener_connection()
+        repo = GovernanceRepository(conn)
+
+        api_id = normalize_bytes32(api_id)
+        consumer_address = normalize_address(consumer_address)
+        tx_hash = normalize_bytes32(tx_hash)
+        registered_at = normalize_uint256(timestamp)
+
+        existing = repo.get(
+            "consumer_dependencies",
+            deployment_id,
+            api_id=api_id,
+            consumer_address=consumer_address,
+        )
+
+        if existing is not None:
+            if (
+                existing["registration_tx_hash"] != tx_hash
+                or existing["registered_at"] != registered_at
+            ):
+                raise ValueError(
+                    "Conflicting consumer registration"
+                )
+            return
+
+        api = repo.get(
+            "apis",
+            deployment_id,
+            api_id=api_id,
+        )
+
+        if api is None:
+            raise ValueError(
+                "Consumer registration references unknown API"
+            )
+
+        if consumer_address == api["provider_address"]:
+            raise ValueError(
+                "Provider cannot register as Consumer"
+            )
+
+        repo.register_consumer(
+            deployment_id=deployment_id,
+            api_id=api_id,
+            consumer_address=consumer_address,
+            registration_tx_hash=tx_hash,
+            registered_at=registered_at,
+        )
+
+    def remove_consumer_dependency(
+        self,
+        *,
+        deployment_id: str,
+        api_id: str,
+        consumer_address: str,
+    ) -> None:
+        conn = self._require_listener_connection()
+        repo = GovernanceRepository(conn)
+
+        api_id = normalize_bytes32(api_id)
+        consumer_address = normalize_address(consumer_address)
+
+        existing = repo.get(
+            "consumer_dependencies",
+            deployment_id,
+            api_id=api_id,
+            consumer_address=consumer_address,
+        )
+
+        if existing is None:
+            raise ValueError(
+                "Consumer removal references unknown dependency"
+            )
+
+        repo.remove_consumer(
+            deployment_id=deployment_id,
+            api_id=api_id,
+            consumer_address=consumer_address,
+        )
+
+
     def upsert_objection(
         self,
         *,
@@ -264,6 +355,31 @@ class SQLiteEventStore:
             deployment_id=deployment_id,
             **data,
         )
+
+        local_count = conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM objections
+            WHERE deployment_id = ?
+              AND proposal_id = ?
+            """,
+            (
+                normalize_uuid(deployment_id),
+                proposal_id_str,
+            ),
+        ).fetchone()[0]
+
+        if local_count > int(proposal["eligible_consumer_count"]):
+            raise ValueError(
+                "Objection count exceeds eligible consumers"
+            )
+
+        repo.update_proposal(
+            deployment_id=deployment_id,
+            proposal_id=proposal_id_str,
+            objection_count=str(local_count),
+        )
+
 
     def update_proposal_window(
         self,

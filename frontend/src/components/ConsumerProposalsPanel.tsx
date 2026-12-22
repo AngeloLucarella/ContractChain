@@ -93,14 +93,14 @@ export function ConsumerProposalsPanel({ proposals, onTxConfirmed }: ConsumerPro
                 <td className="row-actions">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || p.status !== "Pending" || !p.deadlineEpoch || p.deadlineEpoch <= Math.floor(Date.now()/1000)}
                     onClick={() => void sendProposalTx("submitObjection", p.proposalId)}
                   >
                     Opporsi
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || p.status !== "Pending" || !p.deadlineEpoch || p.deadlineEpoch > Math.floor(Date.now()/1000)}
                     onClick={() => void sendProposalTx("finalizeProposal", p.proposalId)}
                   >
                     Finalizza

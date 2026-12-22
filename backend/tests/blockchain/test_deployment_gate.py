@@ -361,3 +361,58 @@ def test_gate_reuse_across_distinct_service_releases(tmp_path: Path) -> None:
     assert res_v1.api_id_hex == res_v2.api_id_hex
     assert res_v1.version == 1 and res_v2.version == 2
     assert res_v1.runtime_hash_hex != res_v2.runtime_hash_hex
+
+
+def test_gate_reads_real_deployment_manifest_format(tmp_path: Path) -> None:
+    from contractchain_gate.blockchain_client import load_gate_manifest
+
+    abi_dir = tmp_path / "abi"
+    abi_dir.mkdir()
+
+    (abi_dir / "APIGovernance.json").write_text(
+        json.dumps([
+            {
+                "type": "function",
+                "name": "isReleaseAuthorized",
+                "stateMutability": "view",
+                "inputs": [
+                    {"name": "apiId", "type": "bytes32"},
+                    {"name": "version", "type": "uint256"},
+                    {"name": "openApiHash", "type": "bytes32"},
+                ],
+                "outputs": [{"name": "", "type": "bool"}],
+            }
+        ]),
+        encoding="utf-8",
+    )
+
+    address = "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512"
+
+    manifest_path = tmp_path / "governance.manifest.json"
+    manifest_path.write_text(
+        json.dumps({
+            "networkName": "localhost",
+            "chainId": 31337,
+            "contracts": {
+                "apiGovernance": {
+                    "address": address,
+                    "deployTxHash": "n/a-viem-deployContract",
+                    "bindTxHash": "0x" + "1" * 64,
+                }
+            },
+            "abiFiles": {
+                "apiGovernance": "deployments/localhost/abi/APIGovernance.json"
+            },
+        }),
+        encoding="utf-8",
+    )
+
+    manifest = load_gate_manifest(manifest_path)
+
+    assert manifest.network_name == "localhost"
+    assert manifest.chain_id == 31337
+    assert manifest.governance_address.lower() == address.lower()
+    assert any(
+        item.get("name") == "isReleaseAuthorized"
+        for item in manifest.governance_abi
+    )

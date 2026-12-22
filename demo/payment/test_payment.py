@@ -1,11 +1,9 @@
 ﻿from __future__ import annotations
-
 import importlib.util
 import json
 import sys
 from pathlib import Path
 from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -258,7 +256,7 @@ def test_gate_blocks_startup_on_real_manifest_fail_closed() -> None:
     manifest_path = REPO_ROOT / "blockchain" / "deployments" / "default" / "governance.manifest.json"
     if not manifest_path.exists():
         pytest.skip("Manifest reale non presente")
-    from contractchain_gate import GateManifestError
+    from contractchain_gate import GateRpcError
 
     app = create_payment_app(
         variant="v1",
@@ -271,6 +269,6 @@ def test_gate_blocks_startup_on_real_manifest_fail_closed() -> None:
             expected_chain_id=TEST_CHAIN_ID,
         ),
     )
-    with pytest.raises(GateManifestError):
+    with pytest.raises(GateRpcError):
         with TestClient(app):
             pass

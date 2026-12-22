@@ -79,6 +79,95 @@ services:
       - governance
     restart: "no"
 
+  payment-v1:
+    profiles:
+      - demo
+    build:
+      context: .
+      dockerfile: demo/payment/Dockerfile
+    image: contractchain-payment:dev
+    environment:
+      PAYMENT_VARIANT: v1
+      GATE_PROVIDER_ADDRESS: ${GATE_PROVIDER_ADDRESS:-0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266}
+      GATE_API_SLUG: payment-api
+      GATE_VERSION: "1"
+      GATE_RPC_URL: http://hardhat:8545
+      GATE_MANIFEST_PATH: /app/blockchain/deployments/localhost/governance.manifest.json
+      GATE_EXPECTED_CHAIN_ID: "31337"
+      GATE_REQUIRE_BYTECODE: "true"
+    volumes:
+      - ./blockchain/deployments:/app/blockchain/deployments:ro
+    depends_on:
+      - hardhat
+    networks:
+      - governance
+      - provider
+    restart: "no"
+
+  payment-v2a:
+    profiles:
+      - demo
+    image: contractchain-payment:dev
+    environment:
+      PAYMENT_VARIANT: v2a
+      GATE_PROVIDER_ADDRESS: ${GATE_PROVIDER_ADDRESS:-0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266}
+      GATE_API_SLUG: payment-api
+      GATE_VERSION: "2"
+      GATE_RPC_URL: http://hardhat:8545
+      GATE_MANIFEST_PATH: /app/blockchain/deployments/localhost/governance.manifest.json
+      GATE_EXPECTED_CHAIN_ID: "31337"
+      GATE_REQUIRE_BYTECODE: "true"
+    volumes:
+      - ./blockchain/deployments:/app/blockchain/deployments:ro
+    depends_on:
+      - hardhat
+    networks:
+      - governance
+      - provider
+    restart: "no"
+
+  order:
+    profiles:
+      - demo
+    build:
+      context: .
+      dockerfile: demo/order/Dockerfile
+    image: contractchain-order:dev
+    environment:
+      PAYMENT_BASE_URL: http://nginx
+      PAYMENT_TIMEOUT_SECONDS: "5.0"
+    ports:
+      - "127.0.0.1:8081:8000"
+    depends_on:
+      - nginx
+    networks:
+      - consumer
+    restart: "no"
+
+
+  payment-v2b:
+    profiles:
+      - demo
+    image: contractchain-payment:dev
+    environment:
+      PAYMENT_VARIANT: v2b
+      GATE_PROVIDER_ADDRESS: ${GATE_PROVIDER_ADDRESS:-0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266}
+      GATE_API_SLUG: payment-api
+      GATE_VERSION: "2"
+      GATE_RPC_URL: http://hardhat:8545
+      GATE_MANIFEST_PATH: /app/blockchain/deployments/localhost/governance.manifest.json
+      GATE_EXPECTED_CHAIN_ID: "31337"
+      GATE_REQUIRE_BYTECODE: "true"
+    volumes:
+      - ./blockchain/deployments:/app/blockchain/deployments:ro
+    depends_on:
+      - hardhat
+    networks:
+      - governance
+      - provider
+    restart: "no"
+
+
 networks:
   governance:
     driver: bridge

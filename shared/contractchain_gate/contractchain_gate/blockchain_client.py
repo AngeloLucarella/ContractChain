@@ -39,7 +39,9 @@ def load_gate_manifest(manifest_path: Path) -> GateManifest:
     try:
         chain_id = int(raw["chainId"])
         network_name = str(raw["networkName"])
-        gov_raw = raw["governance"]
+        gov_raw = raw.get("contracts", {}).get("apiGovernance")
+        if gov_raw is None:
+            gov_raw = raw["governance"]
         gov_address = Web3.to_checksum_address(str(gov_raw["address"]))
         abi_rel = gov_raw.get("abiPath") or gov_raw.get("abi")
         if isinstance(abi_rel, list):

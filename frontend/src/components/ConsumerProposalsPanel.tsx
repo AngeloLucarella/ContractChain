@@ -41,6 +41,7 @@ export function ConsumerProposalsPanel({ proposals, onTxConfirmed }: ConsumerPro
         abi: API_GOVERNANCE_ABI,
         functionName,
         args: [parsedId],
+        gas: 500_000n,
       });
       setConfirming(true);
       const receipt = await waitForReceiptWithFeedback(config, txHash, (hash) => {

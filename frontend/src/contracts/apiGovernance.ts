@@ -18,9 +18,9 @@ export const API_GOVERNANCE_ABI = [
     name: "registerBaseline",
     stateMutability: "nonpayable",
     inputs: [
+      { name: "provider", type: "address" },
       { name: "apiName", type: "string" },
-      { name: "specHash", type: "bytes32" },
-      { name: "consumers", type: "address[]" },
+      { name: "baselineHash", type: "bytes32" },
     ],
     outputs: [{ name: "apiId", type: "bytes32" }],
   },

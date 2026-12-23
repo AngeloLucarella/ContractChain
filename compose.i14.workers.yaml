@@ -1,0 +1,42 @@
+services:
+  listener:
+    image: contractchain-backend:dev
+    command: python -m app.listener_service
+    environment:
+      BLOCKCHAIN_RPC_URL: http://hardhat:8545
+      BLOCKCHAIN_DEPLOYMENT_MANIFEST: /app/blockchain/deployments/localhost/governance.manifest.json
+      DATABASE_PATH: /app/backend/data/contractchain.db
+      ARTIFACTS_PATH: /app/backend/data/artifacts
+      CHAIN_ID: "31337"
+    volumes:
+      - i14_demo_data:/app/backend/data
+      - ./blockchain/deployments:/app/blockchain/deployments:ro
+    networks:
+      - governance
+    restart: unless-stopped
+
+  notifier:
+    image: contractchain-backend:dev
+    command: python -m backend.app.worker_service
+    environment:
+      BLOCKCHAIN_RPC_URL: http://hardhat:8545
+      BLOCKCHAIN_DEPLOYMENT_MANIFEST: /app/blockchain/deployments/localhost/governance.manifest.json
+      DATABASE_PATH: /app/backend/data/contractchain.db
+      ARTIFACTS_PATH: /app/backend/data/artifacts
+      CHAIN_ID: "31337"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      GITHUB_OWNER: AngeloLucarella
+      GITHUB_REPO: ContractChain-API-Specs
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?GITHUB_TOKEN non configurato}
+    volumes:
+      - i14_demo_data:/app/backend/data
+      - ./blockchain/deployments:/app/blockchain/deployments:ro
+    networks:
+      - governance
+    restart: unless-stopped
+
+volumes:
+  i14_demo_data:
+    external: true
+    name: ${CONTRACTCHAIN_DATA_VOLUME:?Imposta CONTRACTCHAIN_DATA_VOLUME}

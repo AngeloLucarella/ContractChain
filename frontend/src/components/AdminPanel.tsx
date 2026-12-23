@@ -75,7 +75,11 @@ export function AdminPanel({ onTxConfirmed }: AdminPanelProps) {
         address,
         abi: API_GOVERNANCE_ABI,
         functionName: "registerBaseline",
-        args: [apiSlug.trim(), baselineSpecHash.trim() as Hex, consumers as Hex[]],
+        args: [
+          "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266" as Hex,
+          apiSlug.trim(),
+          baselineSpecHash.trim() as Hex,
+        ],
       }),
     );
   }

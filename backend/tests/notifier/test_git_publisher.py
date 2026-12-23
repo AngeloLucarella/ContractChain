@@ -161,3 +161,64 @@ def test_github_compare_endpoint_is_allowed():
         changed = client.changed_paths(base, head)
 
     assert changed == {"smoke-tests/test.txt"}
+
+def test_merge_sha_fallback_verified(monkeypatch):
+    git = FakeGit()
+    publisher = GitPublisher(git, FakeChain())
+
+    main_sha = "c" * 40
+    proposal_sha = "b" * 40
+
+    verified = []
+
+    monkeypatch.setattr(
+        git,
+        "commit",
+        lambda sha: {
+            "parents": [{"sha": proposal_sha}]
+        },
+        raising=False,
+    )
+
+    monkeypatch.setattr(
+        publisher,
+        "_verify_files",
+        lambda spec, sha: verified.append(sha),
+    )
+
+    result = publisher._resolve_merge_commit(
+        candidate(),
+        {"merged_at": "2026-12-23T10:35:34Z",
+         "merge_commit_sha": None},
+        main_sha,
+        proposal_sha,
+    )
+
+    assert result == main_sha
+    assert verified == [main_sha]
+
+
+def test_merge_sha_fallback_rejects_wrong_parent(monkeypatch):
+    git = FakeGit()
+    publisher = GitPublisher(git, FakeChain())
+
+    monkeypatch.setattr(
+        git,
+        "commit",
+        lambda sha: {
+            "parents": [{"sha": "d" * 40}]
+        },
+        raising=False,
+    )
+
+    with pytest.raises(
+        PublicationError,
+        match="Cannot verify merge commit ancestry",
+    ):
+        publisher._resolve_merge_commit(
+            candidate(),
+            {"merged_at": "2026-12-23T10:35:34Z",
+             "merge_commit_sha": None},
+            "c" * 40,
+            "b" * 40,
+        )

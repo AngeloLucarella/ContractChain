@@ -1,3 +1,47 @@
+## 23 dicembre 2026 (I-14) - Stabilizzazione demo integrata
+
+### Governance, frontend e interoperabilità
+
+Nel collaudo locale su Hardhat (chain ID 31337) è stato verificato il flusso applicativo dal frontend React/MetaMask al backend FastAPI e agli smart contract, con firma delle transazioni lato wallet e attestazioni EIP-712 del Notary Engine. Le correzioni di integrazione riguardano ABI e parametri di registerBaseline, gestione delle transazioni nel pannello Consumer e sincronizzazione degli eventi nel dispatcher.
+
+In una nuova sessione di demo isolata, distinta dagli scenari registrati il 22 dicembre, sono stati eseguiti:
+- Proposta #1: evoluzione breaking Payment v1 → v2a, Approved per silenzio-assenso; baseline on-chain aggiornata alla versione 2.
+- Proposta #2: candidata breaking v3, Rejected a seguito di opposizione Consumer; baseline approvata conservata alla versione 2.
+- Proposta #3: candidata breaking v3 utilizzata per verificare la generazione automatica dell'email di apertura della finestra di opposizione. L'email è stata ricevuta su Mailpit dal contatto del Consumer. La finalizzazione Rejected e la chiusura della relativa PR richiedono riscontro conclusivo, se non ancora verificati nei log/nel database.
+Gli ID delle proposte sono locali alla specifica istanza Hardhat; non vanno confusi con quelli di altri deployment o con gli scenari del 22 dicembre.
+
+### Blockchain Event Listener e persistenza
+
+- Verificato il polling reale degli eventi blockchain con proiezione su SQLite e gestione dei checkpoint.
+- Avviato un servizio Docker listener persistente con entrypoint backend/app/listener_service.py, utilizzando lo stesso volume dati del backend.
+- Arrestato il listener avviato manualmente, evitando due processi di polling concorrenti.
+
+### Git Publisher, Transactional Outbox e notifiche
+
+- Configurata la repository consortile AngeloLucarella/ContractChain-API-Specs per la pubblicazione degli artefatti OpenAPI.
+- Baseline v1 pubblicata correttamente su GitHub.
+- Proposta #1: Pull Request #3 effettivamente merged e pubblicazione riconciliata con SQLite.
+- Proposta #2: Pull Request #4 chiusa senza merge a seguito del rigetto.
+- Verificate nove attività Outbox relative a baseline e proposte #1/#2, tutte in stato terminale (COMPLETED o CANCELLED); le notifiche dei cicli già scaduti sono state cancellate coerentemente.
+- Identificato un caso reale in cui GitHub restituiva merged_at valorizzato ma merge_commit_sha = null dopo il merge. Applicata una correzione locale nel Git Publisher per riconciliare in sicurezza lo stato della pubblicazione, con verifica dell'ascendenza e degli artefatti. La copertura tramite test di regressione resta da confermare con pytest prima del commit.
+- Verificato l'invio SMTP a Mailpit e, successivamente, la notifica applicativa automatica al Consumer per la proposta #3 durante una finestra di opposizione aperta.
+- Avviato un servizio Docker notifier persistente, con polling dell'Outbox e integrazione GitHub/SMTP, tramite backend/app/worker_service.py.
+
+### Infrastruttura e riproducibilità
+
+- I servizi listener e notifier risultano entrambi Up nella sessione locale.
+- Introdotto compose.i14.workers.yaml, con volume SQLite condiviso dichiarato tramite variabile d'ambiente CONTRACTCHAIN_DATA_VOLUME.
+- La configurazione della demo richiede un manifest di deployment coerente con l'istanza Hardhat, credenziali API del backend, configurazione della chiave notarile e token GitHub non versionati.
+- La guida di allestimento, esecuzione e registrazione della demo è documentata in docs/DEMO_GUIDE.md.
+
+### Stato, verifiche residue e consegna
+
+Risultati funzionali già osservati: governance Approved/Rejected, frontend MetaMask, Event Listener, pubblicazione baseline, merge e chiusura Pull Request, SMTP/Mailpit, notifica automatica, servizi Docker persistenti e scenari Blue/Green/rollback verificati il 22 dicembre.
+
+Prima del merge definitivo: confermare sul deployment corrente lo stato terminale della proposta #3 e la relativa PR; eseguire il test mirato del fallback merge_commit_sha; verificare build/configurazione Compose e frontend; revisionare il diff per escludere backup, segreti e dati locali; completare e documentare separatamente benchmark, regressione generale e validazione degli NFR-01–NFR-09 non ancora attestati da evidenze sufficienti.
+
+Stato: pipeline E2E e percorso dimostrativo funzionanti e validati negli scenari sopra descritti; stabilizzazione documentale e verifiche finali di I-14 ancora da completare prima di dichiarare soddisfatta l'intera Definition of Done.
+
 ## 22 dicembre 2026 (I-14)
 
 ### Integration & Testing — Integrazione I-11/I-12/I-13 e validazione E2E

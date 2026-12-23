@@ -1,0 +1,72 @@
+﻿{
+    "created_at":  "2026-12-23T15:24:56.9610483+01:00",
+    "branch":  "test/i14-validation",
+    "evidence":  [
+                     {
+                         "id":  "C1_REST",
+                         "relative_path":  "docs/evidence/i14/i14-rest-benchmark.json",
+                         "sha256":  "928e2923e71c78fe1d5aa15ffbb0908d534d625d504517770cb069d62720b741",
+                         "bytes":  917
+                     },
+                     {
+                         "id":  "C2_GAS",
+                         "relative_path":  "docs/evidence/i14/c2-gas-benchmark.md",
+                         "sha256":  "771aaada9b837dfe92baa6f97fd58e8232af0ad6ddc0ec16a833a5016fba4669",
+                         "bytes":  1266
+                     },
+                     {
+                         "id":  "C3_GATE",
+                         "relative_path":  "docs/evidence/i14/c3-gate-startup.json",
+                         "sha256":  "f3db1eb967e440dea9478b8b113cbffc15f271012d65b05bd759c68906293eb9",
+                         "bytes":  1132
+                     },
+                     {
+                         "id":  "D1_MATRIX",
+                         "relative_path":  "docs/evidence/i14/d1-nfr-traceability.csv",
+                         "sha256":  "5458d2a69c5e3cc109e8deaf1007cb4720bdf7a28e51beb2f287e27532b1d306",
+                         "bytes":  1115
+                     },
+                     {
+                         "id":  "D2_PYTHON",
+                         "relative_path":  "docs/evidence/i14/d2-python-tests.txt",
+                         "sha256":  "6de56bc1fcb229bf55ff38644823e23799af17785b8d1eb513fcf5d9deddcbc0",
+                         "bytes":  104
+                     },
+                     {
+                         "id":  "D3_NOTARY",
+                         "relative_path":  "docs/evidence/i14/d3-notary-objection.txt",
+                         "sha256":  "13108ac867298c969006e8888e061b070a9ac4d6e95d7cd482d36016298f83fe",
+                         "bytes":  370
+                     },
+                     {
+                         "id":  "D4_STRATEGY",
+                         "relative_path":  "docs/evidence/i14/d4-nfr04-tests.txt",
+                         "sha256":  "d8c187c35268497397d1c8cfbead30df1ab09bc9b5a1be05e8838cc5f0335c49",
+                         "bytes":  191
+                     },
+                     {
+                         "id":  "D5_CONTINUITY",
+                         "relative_path":  "docs/evidence/i14/d5-continuity.json",
+                         "sha256":  "143a9085f66759aa306f976760cb40adf45accbf72341409529c7069df790f58",
+                         "bytes":  1331
+                     },
+                     {
+                         "id":  "D7_FAIL_CLOSED",
+                         "relative_path":  "docs/evidence/i14/d7-rpc-failclosed.json",
+                         "sha256":  "8fd23cc9893a93edbca8cc1a2843a96732e12f38b7db46953d943f419584eff0",
+                         "bytes":  1512
+                     },
+                     {
+                         "id":  "E1_REGRESSION",
+                         "relative_path":  "docs/evidence/i14/e1-regression-summary.json",
+                         "sha256":  "d4b91c2f465751493d101a41caf950c7aa2c58da252a3b6fb04cce0a73fd33e0",
+                         "bytes":  3692
+                     },
+                     {
+                         "id":  "E2_AUDIT",
+                         "relative_path":  "docs/evidence/i14/e2-repository-audit.json",
+                         "sha256":  "aa6f8ff2f0ed1a8c66f4d77cbed6261f46f192a3f602506b635a37ab34e941df",
+                         "bytes":  2515
+                     }
+                 ]
+}

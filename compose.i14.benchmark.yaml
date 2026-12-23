@@ -1,0 +1,6 @@
+﻿services:
+  backend:
+    environment:
+      NOTARY_PRIVATE_KEY: ${I14_NOTARY_KEY:?Hardhat test key required}
+      REST_CREATION_REQUESTS_PER_MINUTE: "1000"
+      REST_AUTH_REQUESTS_PER_MINUTE: "1000"

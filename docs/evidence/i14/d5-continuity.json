@@ -1,0 +1,33 @@
+﻿{
+    "test":  "I-14 D.5 NFR-05 continuity",
+    "environment":  "isolated Docker network and local Hardhat",
+    "baseline":  {
+                     "slug":  "d5-0410077f215f",
+                     "provider":  "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+                     "runtimeHash":  "0x0857a7251f3408da6fd6ea04c9dd01593e4b112fc4b7f53bcdd5bc48ddd2bc19",
+                     "registrationTx":  "80c9e8edcbb3978d438205f506841e206e06fed578588c74d08aba0e3140b66e",
+                     "chainId":  31337
+                 },
+    "candidateVariant":  "v2a",
+    "candidateExitCode":  3,
+    "candidateGateDenied":  true,
+    "nginxTarget":  "i14d5-0410077f215f-v1",
+    "totalRequests":  80,
+    "successfulResponses":  80,
+    "successRate":  1,
+    "phases":  {
+                   "before":  {
+                                  "requests":  20,
+                                  "passed":  20
+                              },
+                   "during":  {
+                                  "requests":  40,
+                                  "passed":  40
+                              },
+                   "after":  {
+                                 "requests":  20,
+                                 "passed":  20
+                             }
+               },
+    "pass":  true
+}

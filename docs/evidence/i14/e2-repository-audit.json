@@ -1,0 +1,52 @@
+﻿{
+    "branch":  "test/i14-validation",
+    "audit_date":  "2026-12-23T15:20:01.3633994+01:00",
+    "status_entries":  34,
+    "changes_outside_evidence":  17,
+    "suspicious_paths":  0,
+    "diff_check_pass":  true,
+    "staged_diff_check_pass":  true,
+    "merge_conflicts":  0,
+    "missing_evidence":  [
+
+                         ],
+    "status":  [
+                   "?? backend/benchmarks/benchmark_gate_startup_i14.py",
+                   "?? backend/benchmarks/benchmark_rest_i14.py",
+                   "?? backend/benchmarks/bootstrap_i14.py",
+                   "?? backend/benchmarks/preflight_notary_i14.py",
+                   "?? compose.i14.app.yaml",
+                   "?? compose.i14.benchmark.yaml",
+                   "?? compose.i14.isolated.yaml",
+                   "?? docs/evidence/i14/b4-notifier-offline-tests.txt",
+                   "?? docs/evidence/i14/c2-gas-benchmark.md",
+                   "?? docs/evidence/i14/c3-gate-startup.json",
+                   "?? docs/evidence/i14/d1-nfr-traceability.csv",
+                   "?? docs/evidence/i14/d2-hardhat-tests.txt",
+                   "?? docs/evidence/i14/d2-python-tests.txt",
+                   "?? docs/evidence/i14/d3-notary-objection.txt",
+                   "?? docs/evidence/i14/d4-nfr04-tests.txt",
+                   "?? docs/evidence/i14/d5-continuity.json",
+                   "?? docs/evidence/i14/d7-rpc-failclosed.json",
+                   "?? docs/evidence/i14/e1-frontend-build.txt",
+                   "?? docs/evidence/i14/e1-frontend-install.txt",
+                   "?? docs/evidence/i14/e1-frontend-tests.txt",
+                   "?? docs/evidence/i14/e1-hardhat-regression.txt",
+                   "?? docs/evidence/i14/e1-python-regression.txt",
+                   "?? docs/evidence/i14/e1-regression-summary.json",
+                   "?? docs/evidence/i14/i14-rest-benchmark.json",
+                   "?? i14-c1-benchmark-fixed.ps1",
+                   "?? i14-c1-benchmark-v2.ps1",
+                   "?? i14-c1-benchmark.ps1",
+                   "?? i14-c3-gate-benchmark.ps1",
+                   "?? i14-d3-notary-objection.ps1",
+                   "?? i14-d4-nfr04-v2.ps1",
+                   "?? i14-d4-nfr04.ps1",
+                   "?? i14-d5-continuity.ps1",
+                   "?? i14-d7-rpc-failclosed.ps1",
+                   "?? i14-e1-regression.ps1"
+               ],
+    "potential_exclusions":  [
+
+                             ]
+}

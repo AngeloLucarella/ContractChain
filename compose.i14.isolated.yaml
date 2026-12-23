@@ -1,0 +1,29 @@
+﻿services:
+  hardhat:
+    image: node:24-bookworm-slim
+    working_dir: /workspace/blockchain
+    command: sh -c "npm ci && npx hardhat node --hostname 0.0.0.0"
+    ports:
+      - "127.0.0.1:18545:8545"
+    volumes:
+      - ./blockchain:/workspace/blockchain
+      - hardhat_modules:/workspace/blockchain/node_modules
+    networks:
+      - governance
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:18025:8025"
+    networks:
+      - governance
+    restart: "no"
+
+networks:
+  governance:
+
+volumes:
+  hardhat_modules:
+  validation_data:

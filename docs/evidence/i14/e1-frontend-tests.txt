@@ -1,0 +1,15 @@
+﻿npm notice run frontend@0.0.0 test
+npm notice run node --test tests/*.test.mjs
+Ô£ö ProviderPanel includes OpenAPI file upload and createProposal writeContract (3.016ms)
+Ô£ö ConsumerProposalsPanel renders deadline formatting and objection/finalize actions (1.7959ms)
+Ô£ö ReleasesPanel reads isReleaseAuthorized via useReadContract (1.0583ms)
+Ô£ö txFeedback exports formatTxError and waitForReceiptWithFeedback (0.6942ms)
+Ô£ö txFeedback explicitly handles reverted receipts and BaseError shortMessage (0.1104ms)
+Ôä╣ tests 5
+Ôä╣ suites 0
+Ôä╣ pass 5
+Ôä╣ fail 0
+Ôä╣ cancelled 0
+Ôä╣ skipped 0
+Ôä╣ todo 0
+Ôä╣ duration_ms 114.5537

@@ -1,0 +1,138 @@
+
+Set-Location 'C:\Users\angel\Desktop\SAPD Project\Code'
+$ErrorActionPreference = 'Stop'
+
+$file = (Resolve-Path 'deployment/nginx/conf.d/payment.conf').Path
+$original = [System.IO.File]::ReadAllText($file)
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+
+# Modifica SOLO il routing predefinito.
+# Le rotte esplicite /v1/* rimangono inalterate.
+$pattern = '(location\s*=\s*/(?:payments|health)\s*\{\s*proxy_pass\s+http://)payment-v1(?=:8000;)'
+
+$matchesCount = [regex]::Matches($original, $pattern).Count
+
+if ($matchesCount -ne 2) {
+    throw "Configurazione inattesa: trovate $matchesCount rotte Blue."
+}
+
+$green = [regex]::Replace(
+    $original,
+    $pattern,
+    '${1}payment-v2a'
+)
+
+# Controllo dello stato iniziale
+$initial = Invoke-RestMethod 'http://127.0.0.1:8080/health'
+if ($initial.variant -ne 'v1') {
+    throw "Stato iniziale inatteso: $($initial.variant)"
+}
+
+Write-Host "`n========================================"
+Write-Host "BLUE: PAYMENT V1 ATTIVO"
+Write-Host "========================================"
+$initial | Format-List
+
+$backup = Join-Path $env:TEMP 'contractchain-nginx-blue-demo.conf'
+[System.IO.File]::WriteAllText($backup, $original, $utf8)
+
+try {
+    Write-Host "`n========================================"
+    Write-Host "CUTOVER: BLUE V1 -> GREEN V2A"
+    Write-Host "========================================"
+
+    [System.IO.File]::WriteAllText($file, $green, $utf8)
+
+    docker exec code-nginx-1 nginx -t
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Configurazione Green non valida'
+    }
+
+    docker exec code-nginx-1 nginx -s reload
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Reload Green fallito'
+    }
+
+    Start-Sleep -Seconds 2
+
+    Write-Host "`n=== HEALTH GREEN ==="
+    $health = Invoke-RestMethod 'http://127.0.0.1:8080/health'
+    $health | Format-List
+
+    if ($health.variant -ne 'v2a') {
+        throw "Cutover fallito: $($health.variant)"
+    }
+
+    Write-Host "`n=== ORDER -> NGINX -> PAYMENT V2A ==="
+
+    $body = @{
+        orderId = 'demo-green-001'
+        amount = 25.50
+        currency = 'EUR'
+    } | ConvertTo-Json
+
+    $result = Invoke-RestMethod `
+        -Uri 'http://127.0.0.1:8081/orders/v2' `
+        -Method Post `
+        -ContentType 'application/json' `
+        -Body $body
+
+    $result | ConvertTo-Json -Depth 6
+
+    if ($result.payment.variant -ne 'v2a') {
+        throw 'Richiesta non instradata verso Green'
+    }
+
+    Write-Host "`nGREEN V2A: PASS" -ForegroundColor Green
+
+    Read-Host "`nPremi INVIO per eseguire il ROLLBACK verso BLUE V1"
+}
+finally {
+    Write-Host "`n========================================"
+    Write-Host "ROLLBACK: GREEN V2A -> BLUE V1"
+    Write-Host "========================================"
+
+    # Ripristina esattamente il file originale
+    [System.IO.File]::WriteAllText($file, $original, $utf8)
+
+    docker exec code-nginx-1 nginx -t
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Configurazione rollback non valida'
+    }
+
+    docker exec code-nginx-1 nginx -s reload
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Reload rollback fallito'
+    }
+
+    Start-Sleep -Seconds 2
+
+    Write-Host "`n=== HEALTH BLUE RIPRISTINATO ==="
+    $health = Invoke-RestMethod 'http://127.0.0.1:8080/health'
+    $health | Format-List
+
+    if ($health.variant -ne 'v1') {
+        throw "Rollback fallito: $($health.variant)"
+    }
+
+    $body = @{
+        orderId = 'demo-rollback-001'
+        amount = 25.50
+    } | ConvertTo-Json
+
+    $result = Invoke-RestMethod `
+        -Uri 'http://127.0.0.1:8081/orders/v1' `
+        -Method Post `
+        -ContentType 'application/json' `
+        -Body $body
+
+    $result | ConvertTo-Json -Depth 6
+
+    if ($result.payment.variant -ne 'v1') {
+        throw 'Richiesta non instradata verso Blue'
+    }
+
+    Write-Host "`nROLLBACK BLUE V1: PASS" -ForegroundColor Green
+}
+
+Write-Host "`nBLUE/GREEN DEMO: COMPLETATA"

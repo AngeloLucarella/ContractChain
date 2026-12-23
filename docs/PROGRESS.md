@@ -1,4 +1,121 @@
-<!-- I14-E3-CONSOLIDATION-20261223 -->
+## 23 dicembre 2026 (I-14) — Validazione finale, benchmark e regression testing
+
+### Ambiente di validazione isolato
+
+Per completare le attività di validazione previste da I-14 è stato predisposto un worktree Git dedicato (`test/i14-validation`), separato dal branch `main` e dall'ambiente dimostrativo già funzionante.
+
+È stato configurato uno stack Docker isolato, comprendente Hardhat, backend FastAPI, frontend e Mailpit, con porte, rete e volumi dedicati. Sono stati eseguiti il deployment degli smart contract, l'inizializzazione della persistenza SQLite, il provisioning delle credenziali dimostrative e la verifica della configurazione del Notary Engine.
+
+La separazione ha consentito di eseguire benchmark, test negativi e verifiche di sicurezza senza compromettere lo stato blockchain, il database e i servizi della demo originale.
+
+### Benchmark prestazionali — I-14.14, I-14.15 e I-14.16
+
+**Compatibility Checker e REST API (I-14.14)**
+
+È stata consolidata la precedente misurazione del Compatibility Checker, comprendente 600 analisi con specifiche da 10, 25 e 50 operazioni, strategie Backward e Strict e cinque worker concorrenti.
+
+È stato inoltre eseguito un benchmark REST con specifiche OpenAPI da 50 operazioni e cinque richieste concorrenti.
+
+| Operazione | Campioni | P95 misurato | Soglia | Esito |
+|---|---:|---:|---:|---|
+| Analisi di compatibilità REST | 100 | 1.714,92 ms | 2.000 ms | PASS |
+| Recupero Compatibility Report | 100 | 68,63 ms | 1.000 ms | PASS |
+
+Il benchmark REST comprende il trasporto HTTP, l'autenticazione, l'interazione con la blockchain, l'esecuzione del Compatibility Checker, la notarizzazione EIP-712 e la persistenza SQLite degli artefatti.
+
+**Consumo gas degli smart contract (I-14.15)**
+
+Sono stati consolidati i risultati del benchmark I-04.20, senza ripetere le misurazioni già eseguite.
+
+| Operazione | Gas utilizzato |
+|---|---:|
+| `registerBaseline` | 176.415 |
+| `createProposal` Fast-Track | 481.575 |
+| `createProposal` Breaking | 678.468 |
+| `submitObjection` | 77.203 |
+| `finalizeProposal` | 129.606 |
+| `setCompatibilityPolicy` | 36.499 |
+
+Tutte le operazioni rispettano le soglie definite nei test. Le misurazioni si riferiscono all'ambiente Hardhat locale; la crescita del gas rispetto al numero di Consumer non è stata caratterizzata sistematicamente.
+
+**Startup Deployment Gate (I-14.16)**
+
+Sono state effettuate 30 verifiche positive dello startup applicativo FastAPI con Deployment Gate e chiamate RPC reali.
+
+| Metrica | Risultato |
+|---|---:|
+| P50 | 20,50 ms |
+| P95 | 32,20 ms |
+| Massimo | 39,72 ms |
+
+È stato inoltre verificato il rifiuto di una specifica OpenAPI runtime manomessa, confermando il comportamento Fail-Closed.
+
+I tempi rappresentano la verifica applicativa del Gate e non includono il tempo complessivo di avvio dei container Docker.
+
+### Validazione dei requisiti non funzionali — I-14.17
+
+È stata completata la matrice di tracciabilità NFR-01–NFR-09, associando ciascun requisito alle verifiche automatiche, ai test integrati e alle evidenze sperimentali disponibili.
+
+| NFR | Verifica principale | Esito |
+|---|---|---|
+| NFR-01 — Integrità e autenticità | Hash SHA-256, manomissione artefatti, attestazioni EIP-712 e verifica runtime OpenAPI | PASS |
+| NFR-02 — Auditabilità e tracciabilità | Eventi blockchain, decisioni governance e proiezioni SQLite | PASS |
+| NFR-03 — Sicurezza e controllo delle chiavi | Opposizioni non autorizzate, separazione Notary/Consumer e protezione API Key | PASS |
+| NFR-04 — Modificabilità | Introduzione di una terza Strategy senza modifiche REST/Solidity | PASS |
+| NFR-05 — Disponibilità e continuità | 80/80 richieste corrette verso Payment v1 durante il rifiuto della release candidata | PASS |
+| NFR-06 — Prestazioni | Benchmark REST con 50 operazioni, concorrenza 5 e misurazioni gas | PASS |
+| NFR-07 — Testabilità | Test indipendenti Python e Hardhat | PASS |
+| NFR-08 — Prevenzione Consumer lock-in | Finalizzazione permissionless dopo la deadline | PASS |
+| NFR-09 — Integrità e sicurezza del deployment | Indisponibilità RPC, Gate Fail-Closed, continuità v1 e ripristino controllato | PASS |
+
+**Risultato complessivo: 9/9 NFR verificati (PASS)**, relativamente agli scenari e agli ambienti sperimentali documentati.
+
+Durante la validazione di NFR-04 è emerso che l'aggiunta di una nuova Strategy richiede modifiche al registro delle policy, allo schema del report e alla sua logica di validazione. L'estendibilità è stata dimostrata mediante test isolato, pur non essendo completamente disaccoppiata.
+
+### Regression testing complessivo — I-14.18
+
+È stata eseguita la regressione generale sui componenti principali del sistema:
+
+| Componente | Verifica | Esito |
+|---|---|---|
+| Backend | Suite pytest complessiva | PASS |
+| Blockchain | Suite Hardhat Node.js | PASS |
+| Frontend | Installazione dipendenze con `npm ci` | PASS |
+| Frontend | Test automatici `npm test` | PASS |
+| Frontend | Build TypeScript/Vite `npm run build` | PASS |
+
+**Risultato: 5/5 verifiche superate**, senza regressioni rilevate dalle suite eseguite.
+
+I test sono stati eseguiti nell'ambiente isolato, evitando interferenze con il deployment dimostrativo.
+
+### Revisione e consolidamento delle evidenze — I-14.19 e I-14.20
+
+È stato eseguito un audit preliminare del worktree di validazione, con i seguenti risultati:
+
+- 34 file modificati o non tracciati, di cui 17 file aggiuntivi di script/configurazione e 17 evidenze.
+- Nessun conflitto Git.
+- Nessuna anomalia rilevata dal controllo `git diff --check`.
+- Nessuna evidenza obbligatoria mancante.
+- Nessun percorso sospetto individuato dal controllo preliminare sui nomi dei file.
+
+È stata inoltre consolidata la documentazione sperimentale in `docs/evidence/i14/`, comprendente:
+
+- `d1-nfr-traceability.csv`: matrice definitiva dei requisiti non funzionali.
+- `i14-rest-benchmark.json`: risultati del benchmark REST.
+- `c2-gas-benchmark.md`: risultati storici del benchmark gas.
+- `c3-gate-startup.json`: misurazioni dello startup del Deployment Gate.
+- `d5-continuity.json`: verifica della continuità del servizio.
+- `d7-rpc-failclosed.json`: verifica di indisponibilità RPC e Fail-Closed.
+- `e1-regression-summary.json`: risultati del regression testing.
+- `e3-i14-validation-summary.md`: riepilogo delle evidenze sperimentali.
+- `e3-evidence-manifest.json`: inventario delle evidenze con impronte SHA-256.
+
+Le attività di validazione e consolidamento sono state completate con esito positivo. La revisione dei contenuti sensibili, la selezione definitiva dei file da versionare e il commit sul branch di validazione rimangono da completare.
+
+Restano inoltre da confermare, prima della chiusura definitiva di I-14, gli eventuali riscontri ancora aperti sul deployment dimostrativo, in particolare la finalizzazione della proposta #3 e la verifica mirata della correzione relativa a `merge_commit_sha`.
+
+**Stato:** benchmark completati, NFR-01–NFR-09 validati, regression testing superato ed evidenze sperimentali consolidate. In attesa della revisione conclusiva e dell'integrazione Git.
+
 ## 23 dicembre 2026 (I-14) - Consolidamento benchmark, NFR e regressione (E.3)
 
 ### Evidenze sperimentali e verifica dei requisiti

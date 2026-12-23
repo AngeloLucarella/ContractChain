@@ -1,4 +1,7 @@
 services:
+  backend:
+    volumes:
+      - i14_demo_data:/app/backend/data
   listener:
     image: contractchain-backend:dev
     command: python -m app.listener_service

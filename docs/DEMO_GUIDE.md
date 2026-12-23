@@ -200,12 +200,9 @@ with r.database.connection() as conn:
 
 Non eseguire `docker compose down -v`, `docker volume rm`, `docker system prune --volumes` o `git clean -fd` finché lo stato della demo non è stato salvato. Una nuova esecuzione di Hardhat azzera le transazioni locali: un backup SQLite non ripristina la chain né le PR GitHub. Conservare traccia di manifest, transazioni, database e screenshot/log, **senza salvare segreti**.
 
-## 10. Criteri di completamento I-14
+## 10. Criteri di completamento
 
-I flussi funzionali sopra descritti sono stati provati nella sessione del 23 dicembre 2026, ma la Definition of Done dell'intero task richiede anche test di regressione registrati, verifiche di sicurezza, benchmark del checker/API/gas/startup e validazione NFR-01–NFR-09 secondo `docs/DEVELOPMENT_PLAN.md`. Non dichiarare questi punti superati senza evidenze.
-
-
-## Configurazione Docker consolidata — I-14
+## Configurazione Docker consolidata
 
 Per avviare lo stack integrato, impostare nella sessione PowerShell
 le variabili richieste:
@@ -224,8 +221,7 @@ $env:GATE_API_SLUG = "payments-api"
 # $env:GITHUB_TOKEN = "<TOKEN_PERSONALE>"
 ```
 
-Il volume indicato deve esistere e contenere il database
-corrispondente al deployment Hardhat attivo.
+Il volume indicato deve esistere e contenere il database corrispondente al deployment Hardhat attivo.
 
 Verificare la configurazione:
 
@@ -238,8 +234,6 @@ docker compose `
   config --quiet
 ```
 
-Non riavviare Hardhat senza pianificare una nuova inizializzazione:
-lo stato della blockchain locale non è persistente.
+Non riavviare Hardhat senza pianificare una nuova inizializzazione: lo stato della blockchain locale non è persistente.
 
-Le variabili PowerShell non vengono conservate automaticamente
-nelle nuove sessioni.
+Le variabili PowerShell non vengono conservate automaticamente nelle nuove sessioni.

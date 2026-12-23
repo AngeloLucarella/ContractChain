@@ -202,3 +202,43 @@ Non eseguire `docker compose down -v`, `docker volume rm`, `docker system prune 
 ## 10. Criteri di completamento I-14
 
 I flussi funzionali sopra descritti sono stati provati nella sessione del 23 dicembre 2026, ma la Definition of Done dell'intero task richiede anche test di regressione registrati, verifiche di sicurezza, benchmark del checker/API/gas/startup e validazione NFR-01–NFR-09 secondo `docs/DEVELOPMENT_PLAN.md`. Non dichiarare questi punti superati senza evidenze.
+
+
+## Configurazione Docker consolidata — I-14
+
+Per avviare lo stack integrato, impostare nella sessione PowerShell
+le variabili richieste:
+
+```powershell
+$env:CONTRACTCHAIN_DATA_VOLUME = "code_i14_demo_fresh"
+
+$manifest = Get-Content `
+  "blockchain/deployments/localhost/governance.manifest.json" `
+  -Raw | ConvertFrom-Json
+
+$env:VITE_GOVERNANCE_ADDRESS = $manifest.contracts.apiGovernance.address
+$env:GATE_API_SLUG = "payments-api"
+
+# Token GitHub personale: non inserirlo nei file versionati.
+# $env:GITHUB_TOKEN = "<TOKEN_PERSONALE>"
+```
+
+Il volume indicato deve esistere e contenere il database
+corrispondente al deployment Hardhat attivo.
+
+Verificare la configurazione:
+
+```powershell
+docker compose `
+  -f compose.yaml `
+  -f compose.i14.workers.yaml `
+  --profile app `
+  --profile demo `
+  config --quiet
+```
+
+Non riavviare Hardhat senza pianificare una nuova inizializzazione:
+lo stato della blockchain locale non è persistente.
+
+Le variabili PowerShell non vengono conservate automaticamente
+nelle nuove sessioni.

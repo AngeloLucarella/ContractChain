@@ -45,6 +45,7 @@ services:
       args:
         VITE_API_BASE_URL: http://127.0.0.1:8000
         VITE_RPC_URL: http://127.0.0.1:8545
+        VITE_GOVERNANCE_ADDRESS: ${VITE_GOVERNANCE_ADDRESS:-}
     image: contractchain-frontend:dev
     ports:
       - "127.0.0.1:5173:80"
@@ -89,7 +90,7 @@ services:
     environment:
       PAYMENT_VARIANT: v1
       GATE_PROVIDER_ADDRESS: ${GATE_PROVIDER_ADDRESS:-0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266}
-      GATE_API_SLUG: payment-api
+      GATE_API_SLUG: ${GATE_API_SLUG:-payment-api}
       GATE_VERSION: "1"
       GATE_RPC_URL: http://hardhat:8545
       GATE_MANIFEST_PATH: /app/blockchain/deployments/localhost/governance.manifest.json
@@ -111,7 +112,7 @@ services:
     environment:
       PAYMENT_VARIANT: v2a
       GATE_PROVIDER_ADDRESS: ${GATE_PROVIDER_ADDRESS:-0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266}
-      GATE_API_SLUG: payment-api
+      GATE_API_SLUG: ${GATE_API_SLUG:-payment-api}
       GATE_VERSION: "2"
       GATE_RPC_URL: http://hardhat:8545
       GATE_MANIFEST_PATH: /app/blockchain/deployments/localhost/governance.manifest.json
@@ -152,7 +153,7 @@ services:
     environment:
       PAYMENT_VARIANT: v2b
       GATE_PROVIDER_ADDRESS: ${GATE_PROVIDER_ADDRESS:-0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266}
-      GATE_API_SLUG: payment-api
+      GATE_API_SLUG: ${GATE_API_SLUG:-payment-api}
       GATE_VERSION: "2"
       GATE_RPC_URL: http://hardhat:8545
       GATE_MANIFEST_PATH: /app/blockchain/deployments/localhost/governance.manifest.json

@@ -1,0 +1,15 @@
+﻿npm notice run frontend@0.0.0 build
+npm notice run tsc -b && vite build
+[36mvite v8.3.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+Ô£ô 1781 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                      0.55 kB Ôöé gzip:   0.33 kB
+dist/assets/index-DI3c7NT8.css       1.60 kB Ôöé gzip:   0.70 kB
+dist/assets/utils-Bpv4vmSW.js        2.19 kB Ôöé gzip:   0.97 kB
+dist/assets/ccip-U-9VSqsX.js         6.82 kB Ôöé gzip:   2.80 kB
+dist/assets/secp256k1-Foa9Q2pK.js   26.35 kB Ôöé gzip:  10.21 kB
+dist/assets/index-DpOoEMRm.js      453.58 kB Ôöé gzip: 139.38 kB
+
+[32mÔ£ô built in 355ms[39m

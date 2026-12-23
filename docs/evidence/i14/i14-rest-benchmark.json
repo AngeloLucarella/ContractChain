@@ -1,0 +1,28 @@
+{
+  "timestamp_utc": "2026-12-23T12:13:40.224585+00:00",
+  "target": "REST real backend on isolated Hardhat 31337 + SQLite + EIP712 notary",
+  "operations_per_document": 50,
+  "concurrency": 5,
+  "analysis": {
+    "samples": 100,
+    "mean_ms": 1659.0,
+    "p50_ms": 1662.42,
+    "p95_ms": 1714.92,
+    "max_ms": 1843.39,
+    "threshold_ms": 2000,
+    "pass": true
+  },
+  "report_retrieval": {
+    "samples": 100,
+    "mean_ms": 56.6,
+    "p50_ms": 56.47,
+    "p95_ms": 68.63,
+    "max_ms": 72.33,
+    "threshold_ms": 1000,
+    "pass": true
+  },
+  "rate_limits": "raised to 1000/min for isolated benchmark only",
+  "scope": "HTTP + authentication + blockchain reads + OpenAPI checker + EIP712 + SQLite + artifact persistence",
+  "sample_api_id": "0x66a28a643c9eabe9af4174b7ee991d4a4f3bb6372029b34650f2a79530c7dd7b",
+  "baseline_registration_tx": "0x593d4a3f5715da9d791ddf205415272e7c45512f122ca588700c3b513bf2a2ef"
+}

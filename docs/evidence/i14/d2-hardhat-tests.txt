@@ -1,0 +1,33 @@
+﻿No contracts to compile
+
+Running node:test tests
+
+  APIGovernance
+    Ô£ö deploya correttamente e inizializza policy e notaio attivo
+    Ô£ö rifiuta registerBaseline se il registry non ├¿ collegato (NotBound)
+    Ô£ö registra una baseline e valida il nome API
+    Ô£ö approva immediatamente una proposta fast-track (hasBreaking = false)
+    Ô£ö blocca nonce riusato, firma non valida e attestation scaduta
+    Ô£ö gestisce finestra di obiezione e rifiuta la breaking change al raggiungimento della soglia
+    Ô£ö approva una breaking change se le obiezioni sono sotto la soglia (140ms)
+    Ô£ö aggiorna la compatibility policy e incrementa policyVersion (97ms)
+    Ô£ö gestisce rotazione, revoca e attivazione standby del notaio (79ms)
+
+  APIGovernance ÔÇö E-02 edge cases & invariants
+    Ô£ö snapshot immutability: removed consumer keeps right, added consumer does not
+    Ô£ö zero consumers + breaking change approves on permissionless finalization
+    Ô£ö blocks duplicate pending proposal, invalid slugs, unauthorized admin calls, and retired notary reuse
+
+
+  12 passing (1355ms)
+
+
+docker.exe : WARNING: hre.network.connect() is deprecated and will be removed in 
+a future version. Use hre.network.create() or hre.network.getOrCreate() instead.
+In riga:1 car:13
++ $hhOutput = & docker compose `
++             ~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: hre.ne...eate() instead.:St 
+   ring) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

@@ -1,3 +1,24 @@
+<!-- I14-E3-CONSOLIDATION-20261223 -->
+## 23 dicembre 2026 (I-14) - Consolidamento benchmark, NFR e regressione (E.3)
+
+### Evidenze sperimentali e verifica dei requisiti
+
+- **I-14.14 / C.1:** benchmark REST su specifiche OpenAPI con 50 operazioni, 5 richieste concorrenti e 100 campioni per metrica; P95 analisi **1714,92 ms** (soglia 2000 ms) e P95 recupero report **68,63 ms** (soglia 1000 ms). Risultati in `docs/evidence/i14/i14-rest-benchmark.json`. Il benchmark preliminare del Checker (600 analisi) resta distinto da quello REST.
+- **I-14.15 / C.2:** consolidati i consumi gas delle sei operazioni governance gia' misurate in I-04.20; risultati storici su Hardhat locale, non ripetuti in I-14. Evidenza `docs/evidence/i14/c2-gas-benchmark.md`.
+- **I-14.16 / C.3:** 30 verifiche positive del Deployment Gate via RPC reale nell'ambiente isolato; P50 **20,50 ms**, P95 **32,20 ms**, massimo **39,72 ms**. Rifiuto Fail-Closed di OpenAPI manomessa: PASS. La metrica misura il Gate durante startup applicativo, non il provisioning Docker. Evidenza `docs/evidence/i14/c3-gate-startup.json`.
+- **I-14.17 / D.1-D.7:** NFR-01â€“NFR-09 verificati con esito PASS negli scenari dichiarati. NFR-03 include il rifiuto dell'opposizione notarile non eleggibile; NFR-04 include una terza Strategy introdotta soltanto in container temporaneo, senza modifiche REST/Solidity; NFR-05 verifica **80/80** risposte corrette verso Payment v1 prima/durante/dopo il tentativo di avvio v2 bloccato; NFR-09 verifica Fail-Closed in caso di RPC non disponibile, continuita' v1 e nuovo avvio esplicito dopo ripristino. Matrice in `docs/evidence/i14/d1-nfr-traceability.csv`.
+- **I-14.18 / E.1:** regressione generale PASS per Python pytest, Hardhat Node.js, npm ci, frontend npm test e npm build. Evidenza `docs/evidence/i14/e1-regression-summary.json`.
+- **I-14.19 / E.2:** audit del worktree di validazione: 34 percorsi inizialmente non tracciati, 0 conflitti, diff check PASS, 0 evidenze obbligatorie mancanti. Revisione dei contenuti e staging selettivo restano da completare.
+
+### Limiti e attivita' ancora aperte
+
+- La validazione si riferisce ai carichi e agli scenari sperimentali locali; non prova garanzie generali in produzione.
+- Il consumo gas e' misurato su fixture limitata: la crescita rispetto al numero di Consumer non e' caratterizzata sistematicamente.
+- NFR-04 e' stato dimostrato in estensione temporanea: attualmente nuove strategie richiedono aggiornamenti a registro, schema e validazione del report; non e' stata integrata una terza strategia permanente nel codice di produzione.
+- Non sono stati verificati con queste evidenze gli esiti definitivi della proposta #3 e della sua PR nella demo originale, ne' il caso mirato di fallback `merge_commit_sha` menzionato nella sezione di stabilizzazione precedente.
+- Prima del commit: effettuare scansione dei contenuti sensibili, revisione di artefatti/script/Compose e staging esplicito; non modificare o riavviare la demo originale. Nessun merge e' stato eseguito.
+
+Riepilogo sperimentale: `docs/evidence/i14/e3-i14-validation-summary.md`.
 ## 23 dicembre 2026 (I-14) - Stabilizzazione demo integrata
 
 ### Governance, frontend e interoperabilità

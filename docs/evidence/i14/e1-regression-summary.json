@@ -1,0 +1,71 @@
+﻿[
+    {
+        "Name":  "Python pytest complessivo",
+        "ExitCode":  0,
+        "Log":  "C:\\Users\\angel\\Desktop\\SAPD Project\\ContractChain-I14-Validation\\docs\\evidence\\i14\\e1-python-regression.txt",
+        "Tail":  [
+                     "........................................................................ [ 68%]",
+                     "........................................................................ [ 73%]",
+                     "........................................................................ [ 79%]",
+                     "........................................................................ [ 85%]",
+                     "........................................................................ [ 91%]",
+                     "........................................................................ [ 96%]",
+                     ".........................................                                [100%]",
+                     "1261 passed, 4 skipped in 13.04s"
+                 ]
+    },
+    {
+        "Name":  "Hardhat suite nodejs",
+        "ExitCode":  0,
+        "Log":  "C:\\Users\\angel\\Desktop\\SAPD Project\\ContractChain-I14-Validation\\docs\\evidence\\i14\\e1-hardhat-regression.txt",
+        "Tail":  [
+                     "    Ô£ö Should emit the Increment event when calling the inc() function",
+                     "    Ô£ö The sum of the Increment events should match the current value",
+                     "",
+                     "",
+                     "  69 passing (2503ms)",
+                     "",
+                     "",
+                     "WARNING: hre.network.connect() is deprecated and will be removed in a future version. Use hre.network.create() or hre.network.getOrCreate() instead."
+                 ]
+    },
+    {
+        "Name":  "Frontend npm ci (solo worktree)",
+        "ExitCode":  0,
+        "Log":  "C:\\Users\\angel\\Desktop\\SAPD Project\\ContractChain-I14-Validation\\docs\\evidence\\i14\\e1-frontend-install.txt",
+        "Tail":  [
+                     "",
+                     "added 48 packages in 18s"
+                 ]
+    },
+    {
+        "Name":  "Frontend npm test",
+        "ExitCode":  0,
+        "Log":  "C:\\Users\\angel\\Desktop\\SAPD Project\\ContractChain-I14-Validation\\docs\\evidence\\i14\\e1-frontend-tests.txt",
+        "Tail":  [
+                     "Ôä╣ tests 5",
+                     "Ôä╣ suites 0",
+                     "Ôä╣ pass 5",
+                     "Ôä╣ fail 0",
+                     "Ôä╣ cancelled 0",
+                     "Ôä╣ skipped 0",
+                     "Ôä╣ todo 0",
+                     "Ôä╣ duration_ms 114.5537"
+                 ]
+    },
+    {
+        "Name":  "Frontend npm build",
+        "ExitCode":  0,
+        "Log":  "C:\\Users\\angel\\Desktop\\SAPD Project\\ContractChain-I14-Validation\\docs\\evidence\\i14\\e1-frontend-build.txt",
+        "Tail":  [
+                     "dist/index.html                      0.55 kB Ôöé gzip:   0.33 kB",
+                     "dist/assets/index-DI3c7NT8.css       1.60 kB Ôöé gzip:   0.70 kB",
+                     "dist/assets/utils-Bpv4vmSW.js        2.19 kB Ôöé gzip:   0.97 kB",
+                     "dist/assets/ccip-U-9VSqsX.js         6.82 kB Ôöé gzip:   2.80 kB",
+                     "dist/assets/secp256k1-Foa9Q2pK.js   26.35 kB Ôöé gzip:  10.21 kB",
+                     "dist/assets/index-DpOoEMRm.js      453.58 kB Ôöé gzip: 139.38 kB",
+                     "",
+                     "\u001b[32mÔ£ô built in 355ms\u001b[39m"
+                 ]
+    }
+]

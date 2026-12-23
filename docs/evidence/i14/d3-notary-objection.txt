@@ -1,0 +1,12 @@
+﻿No contracts to compile
+
+Running node:test tests
+
+  I-14 NFR-03: Notary cannot object as a non-consumer
+    Ô£ö rejects notary and outsider, but accepts eligible Consumer (664ms)
+
+
+  1 passing (898ms)
+
+
+WARNING: hre.network.connect() is deprecated and will be removed in a future version. Use hre.network.create() or hre.network.getOrCreate() instead.

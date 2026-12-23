@@ -1,0 +1,103 @@
+﻿No contracts to compile
+
+Running node:test tests
+
+  APIGovernance ÔÇö E-02 edge cases & invariants
+    Ô£ö snapshot immutability: removed consumer keeps right, added consumer does not
+    Ô£ö zero consumers + breaking change approves on permissionless finalization
+    Ô£ö blocks duplicate pending proposal, invalid slugs, unauthorized admin calls, and retired notary reuse
+
+[GAS BENCHMARK I-04.20] {
+  registerBaseline: '176415',
+  createProposalFastTrack: '481587',
+  createProposalBreaking: '678468',
+  submitObjection: '77203',
+  finalizeProposal: '129606',
+  setCompatibilityPolicy: '36499'
+}
+  APIGovernance ÔÇö I-04.20 gas benchmark & invariants
+    Ô£ö benchmarks core governance operations and asserts gas ceilings
+    Ô£ö verifies protocol invariants across lifecycle, policy updates, and notary rotation
+
+  APIGovernance
+    Ô£ö deploya correttamente e inizializza policy e notaio attivo
+    Ô£ö rifiuta registerBaseline se il registry non ├¿ collegato (NotBound)
+    Ô£ö registra una baseline e valida il nome API
+    Ô£ö approva immediatamente una proposta fast-track (hasBreaking = false)
+    Ô£ö blocca nonce riusato, firma non valida e attestation scaduta
+    Ô£ö gestisce finestra di obiezione e rifiuta la breaking change al raggiungimento della soglia
+    Ô£ö approva una breaking change se le obiezioni sono sotto la soglia
+    Ô£ö aggiorna la compatibility policy e incrementa policyVersion
+    Ô£ö gestisce rotazione, revoca e attivazione standby del notaio
+
+  ConsumerDependencyRegistry
+    A ÔÇö Deployment e Access Control
+      Ô£ö T-01: deployment con amministratore valido
+      Ô£ö T-02: deployment con amministratore nullo fa revert con ZeroAddress
+      Ô£ö T-03: verifica del ruolo amministrativo assegnato al deployer/admin
+      Ô£ö T-04: indirizzo Governance iniziale ├¿ zeroAddress
+      Ô£ö T-05: binding da account non autorizzato fa revert con AccessControlUnauthorizedAccount (82ms)
+      Ô£ö T-06: registrazione da account non autorizzato fa revert con AccessControlUnauthorizedAccount
+      Ô£ö T-07: rimozione da account non autorizzato fa revert con AccessControlUnauthorizedAccount
+    B ÔÇö One-Time Binding
+      Ô£ö T-08: binding con Governance valido riesce
+      Ô£ö T-09: binding con indirizzo nullo fa revert con ZeroAddress
+      Ô£ö T-10: binding con indirizzo EOA privo di codice fa revert con InvalidBinding
+      Ô£ö T-11: binding con contratto privo del getter richiesto fa revert con InvalidBinding
+      Ô£ö T-12: Governance associato a un Registry differente fa revert con InvalidBinding
+      Ô£ö T-13: getter che restituisce dati ABI non validi fa revert con InvalidBinding
+      Ô£ö T-14: secondo tentativo di binding dopo un successo fa revert con AlreadyBound
+      Ô£ö T-15: verifica dell'evento GovernanceBound e del suo argomento
+      Ô£ö T-16: tentativo di binding valido dopo un binding fallito riesce
+    C ÔÇö Operazioni prima del binding
+      Ô£ö T-17: registrazione Consumer prima del binding fa revert con NotBound
+      Ô£ö T-18: rimozione Consumer prima del binding fa revert con NotBound
+      Ô£ö T-19: enumerazione Consumer prima del binding fa revert con NotBound
+      Ô£ö T-20: consultazione cardinalit├á prima del binding fa revert con NotBound
+      Ô£ö T-21: consultazione membership prima del binding restituisce false
+    D ÔÇö Registrazione delle dipendenze
+      Ô£ö T-22: registrazione Consumer valido riesce
+      Ô£ö T-23: registrazione di pi├╣ Consumer riesce
+      Ô£ö T-24: registrazione duplicata fa revert con DuplicateConsumer
+      Ô£ö T-25: registrazione per API inesistente fa revert con ApiNotFound
+      Ô£ö T-26: registrazione indirizzo nullo fa revert con ZeroAddress
+      Ô£ö T-27: Provider registrato come proprio Consumer fa revert con ProviderAsConsumer
+      Ô£ö T-28: Provider di un'altra API pu├▓ essere registrato come Consumer
+      Ô£ö T-29: verifica evento ConsumerRegistered e argomenti
+    E ÔÇö Rimozione delle dipendenze
+      Ô£ö T-30: rimozione Consumer esistente riesce
+      Ô£ö T-31: rimozione Consumer inesistente fa revert con DependencyNotFound
+      Ô£ö T-32: rimozione per API inesistente fa revert con ApiNotFound
+      Ô£ö T-33: seconda rimozione dello stesso Consumer fa revert con DependencyNotFound
+      Ô£ö T-34: nuova registrazione dopo la rimozione riesce
+      Ô£ö T-35: rimozione dell'ultimo Consumer lascia l'insieme vuoto
+      Ô£ö T-36: verifica evento ConsumerRemoved e argomenti
+    F ÔÇö Membership, enumerazione e cardinalit├á
+      Ô£ö T-37: membership di un Consumer registrato restituisce true
+      Ô£ö T-38: membership di un Consumer non registrato restituisce false
+      Ô£ö T-39: membership di un Consumer rimosso restituisce false
+      Ô£ö T-40: membership per API inesistente restituisce false
+      Ô£ö T-41: enumerazione per API senza Consumer restituisce array vuoto
+      Ô£ö T-42: enumerazione con pi├╣ Consumer restituisce l'insieme corretto (indipendente dall'ordine)
+      Ô£ö T-43: cardinalit├á iniziale ├¿ 0
+      Ô£ö T-44: cardinalit├á viene incrementata dopo ogni registrazione
+      Ô£ö T-45: cardinalit├á viene decrementata dopo ogni rimozione
+      Ô£ö T-46: enumerazione per API inesistente fa revert con ApiNotFound
+      Ô£ö T-47: cardinalit├á per API inesistente fa revert con ApiNotFound
+    G ÔÇö Isolamento e consistenza dello stato
+      Ô£ö T-48: stesso Consumer registrato per due API diverse riesce
+      Ô£ö T-49: rimozione da una API lascia l'altra API invariata
+      Ô£ö T-50: registrazione fallita lascia lo stato invariato
+      Ô£ö T-51: rimozione fallita lascia lo stato invariato
+      Ô£ö T-52: binding fallito lascia l'indirizzo Governance invariato (zeroAddress)
+      Ô£ö T-53: binding ripetuto fallito conserva il collegamento originale
+
+  Counter
+    Ô£ö Should emit the Increment event when calling the inc() function
+    Ô£ö The sum of the Increment events should match the current value
+
+
+  69 passing (2503ms)
+
+
+WARNING: hre.network.connect() is deprecated and will be removed in a future version. Use hre.network.create() or hre.network.getOrCreate() instead.

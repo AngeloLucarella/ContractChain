@@ -1,0 +1,3 @@
+D.4 v2 - strategy, registry, schema and report validation extension; no REST/Solidity edits
+...............................                                          [100%]
+31 passed in 1.29s

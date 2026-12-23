@@ -24,6 +24,8 @@ KNOWN_GOVERNANCE_EVENTS = frozenset(
         "NotaryKeyRetired",
         "NotaryRotated",
         "NotaryRevoked",
+        "RoleGranted",
+        "RoleRevoked",
     }
 )
 
@@ -32,6 +34,8 @@ KNOWN_REGISTRY_EVENTS = frozenset(
         "GovernanceBound",
         "ConsumerRegistered",
         "ConsumerRemoved",
+        "RoleGranted",
+        "RoleRevoked",
     }
 )
 

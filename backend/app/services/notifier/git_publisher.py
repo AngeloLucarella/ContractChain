@@ -347,7 +347,7 @@ class GitPublisher:
             historical = self.git.read_file(f"{spec.namespace}/versions/{spec.version}.json", main)
             if historical != spec.readable_json():
                 raise PublicationError("GITHUB_CONTENT_MISMATCH", "Merged historical artifact mismatch")
-            return PublicationResult(status="MERGED", merge_commit_sha=pr.get("merge_commit_sha"),
+            return PublicationResult(status="MERGED", merge_commit_sha=self._resolve_merge_commit(spec, pr, main, publication.commit_sha),
                                      **{k: getattr(publication, k) for k in (
                                          "branch_name", "base_commit_sha", "commit_sha", "pull_request_number", "pull_request_url")})
         if pr["state"] != "open":
@@ -379,7 +379,28 @@ class GitPublisher:
             raise PublicationError("GITHUB_STATE_UNCERTAIN", "Merge outcome unverified")
         main_after = self.git.ref("main")
         self._verify_files(spec, main_after)
-        return PublicationResult(status="MERGED", merge_commit_sha=check.get("merge_commit_sha"),
+        return PublicationResult(status="MERGED", merge_commit_sha=self._resolve_merge_commit(spec, check, main_after, publication.commit_sha),
                                  **{k: getattr(publication, k) for k in (
                                      "branch_name", "base_commit_sha", "commit_sha", "pull_request_number", "pull_request_url")})
-    
+
+    def _resolve_merge_commit(self, spec: PublicationSpec, pr: dict, main_sha: str, expected_head_sha: str) -> str:
+        if not pr.get("merged_at"):
+            raise PublicationError(
+                "GITHUB_STATE_UNCERTAIN",
+                "Pull request not merged",
+            )
+        sha = pr.get("merge_commit_sha")
+        if sha is None:
+            sha = main_sha
+        commit = self.git.commit(sha)
+        parents = {
+            parent["sha"]
+            for parent in commit["parents"]
+        }
+        if expected_head_sha not in parents:
+            raise PublicationError(
+                "GITHUB_STATE_UNCERTAIN",
+                "Cannot verify merge commit ancestry",
+            )
+        self._verify_files(spec, sha)
+        return sha    

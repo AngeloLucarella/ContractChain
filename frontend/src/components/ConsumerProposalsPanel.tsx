@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Hex } from "viem";
-import { useConfig, useWriteContract } from "wagmi";
+import { useBlock, useConfig, useWriteContract } from "wagmi";
 import { API_GOVERNANCE_ABI, GOVERNANCE_ADDRESS } from "../contracts/apiGovernance";
 import { formatTxError, waitForReceiptWithFeedback } from "../lib/txFeedback";
 import type { ProposalItem } from "../types/governance";
@@ -25,6 +25,8 @@ export function ConsumerProposalsPanel({ proposals, onTxConfirmed }: ConsumerPro
   const [confirming, setConfirming] = useState(false);
 
   const config = useConfig();
+  const { data: latestBlock } = useBlock({ watch: true });
+  const chainTime = latestBlock ? Number(latestBlock.timestamp) : null;
   const { writeContractAsync, isPending } = useWriteContract();
   const busy = isPending || confirming;
 
@@ -94,14 +96,14 @@ export function ConsumerProposalsPanel({ proposals, onTxConfirmed }: ConsumerPro
                 <td className="row-actions">
                   <button
                     type="button"
-                    disabled={busy || p.status !== "Pending" || !p.deadlineEpoch || p.deadlineEpoch <= Math.floor(Date.now()/1000)}
+                    disabled={busy || p.status !== "Pending" || !p.deadlineEpoch || (chainTime === null || p.deadlineEpoch <= chainTime)}
                     onClick={() => void sendProposalTx("submitObjection", p.proposalId)}
                   >
                     Opporsi
                   </button>
                   <button
                     type="button"
-                    disabled={busy || p.status !== "Pending" || !p.deadlineEpoch || p.deadlineEpoch > Math.floor(Date.now()/1000)}
+                    disabled={busy || p.status !== "Pending" || !p.deadlineEpoch || (chainTime === null || p.deadlineEpoch > chainTime)}
                     onClick={() => void sendProposalTx("finalizeProposal", p.proposalId)}
                   >
                     Finalizza

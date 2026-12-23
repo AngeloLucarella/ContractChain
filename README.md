@@ -8,9 +8,11 @@ The platform combines static OpenAPI compatibility analysis, EIP-712 attestation
 
 ## Project Status
 
-Architectural Design and Interface Design have been completed. The implementation and integration phases are pending.
+The ContractChain implementation has been integrated and demonstrated in a local development environment (Hardhat, Docker Compose, React/MetaMask, FastAPI, SQLite, GitHub and Mailpit).
 
-The current repository contains the project specifications and the initial development environment.
+The verified end-to-end demo covers OpenAPI compatibility checking, signed notarization, on-chain optimistic governance, Consumer objections, asynchronous GitHub/SMTP publication, fail-closed deployment authorization, and Blue/Green routing with rollback.
+
+The demo requires a matching local blockchain deployment, database bootstrap, credentials and worker configuration. A fresh clone and `docker compose up` alone do not reproduce the recorded blockchain state. Final NFR benchmarks and a clean-machine bootstrap should be considered separately from the verified demo.
 
 ## Documentation
 
@@ -23,6 +25,8 @@ The current repository contains the project specifications and the initial devel
 - [High-Level Architecture](docs/diagrams/high_level_architecture/ContractChain_HLA.pdf)
 - [Design Patterns Diagrams](docs/diagrams/design_patterns/)
 - [Project Progress](docs/PROGRESS.md)
+- [Verified End-to-End Demo (23 December 2026)](docs/DEMO_SESSION_2026-12-23.md)
+- [Demo Environment and Recovery Guide](docs/DEMO_GUIDE.md)
 - [Development Plan](docs/DEVELOPMENT_PLAN.md): da visionare per lo sviluppo dei componenti
 
 ## Development Environment

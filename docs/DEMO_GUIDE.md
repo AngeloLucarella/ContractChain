@@ -24,7 +24,7 @@ Browser (React / MetaMask)
                                   /       \
                           GitHub PR       SMTP -> Mailpit
 
-Order Service -> Nginx (Blue/Green) -> Payment v1 / v2b
+Order Service -> Nginx (Blue/Green) -> Payment v1 / v2a
                                           ^
                                    Deployment Gate
 ```
@@ -118,24 +118,25 @@ Il bootstrap completo **non è equivalente** al solo `docker compose up`: i cont
 7. Configurare il volume dati condiviso fra backend, Listener e Notifier; predisporre il token GitHub per il Notifier. Avviare backend e frontend senza ricreare Hardhat. Il frontend deve essere **ricompilato** con `VITE_GOVERNANCE_ADDRESS` uguale all'indirizzo del nuovo deployment, perché i valori Vite sono incorporati nella build.
 8. Solo dopo un bootstrap riuscito avviare `listener` e `notifier`, verificandone i log. Registrare la baseline on-chain con l'account Provider e collegare il Consumer tramite Registry prima di aprire una proposta con snapshot dei Consumer idonei.
 
-> **Attenzione agli slug:** nel `compose.yaml` della revisione consultata, i Payment Service usano `GATE_API_SLUG: payment-api`, mentre la sessione E2E documentata ha registrato `payments-api`. Correggere/allineare gli slug prima della dimostrazione del Gate. Inoltre la build frontend della revisione consultata non passa ancora `VITE_GOVERNANCE_ADDRESS` nei `build.args` di Compose: impostarlo esplicitamente.
+> **Configurazione demo:** il valore predefinito `GATE_API_SLUG` in `compose.yaml` e' `payment-api`, mentre l'API registrata nella sessione e' `payments-api`. Impostare `GATE_API_SLUG=payments-api` prima di creare i Payment Service. Per il frontend, impostare `VITE_GOVERNANCE_ADDRESS` sull'indirizzo del deployment locale prima della build Vite; il valore deve essere incluso nei `build.args`.
 
-## 5. Script narrativo della demo (sequenza consigliata)
+## 5. Sequenza della demo verificata il 23 dicembre 2026
 
-| Passo | Cosa mostrare | Prova di successo |
+Questa sezione documenta la **sessione effettivamente registrata**; non descrive un bootstrap automatico su una nuova macchina. Dettagli ed evidenze: [DEMO_SESSION_2026-12-23.md](DEMO_SESSION_2026-12-23.md).
+
+| Passo | Cosa e' stato mostrato | Risultato |
 |---|---|---|
-| 1 | Dashboard, MetaMask su Hardhat 31337 e servizi Docker | Backend, Listener e Notifier attivi |
-| 2 | API `payments-api`, baseline Payment v1 e Consumer registrato | Baseline on-chain, dipendenza Consumer visibile |
-| 3 | Caricamento e analisi di Payment v2a | Report di compatibilità con breaking changes ed attestazione notarile |
-| 4 | Firma Provider e apertura proposta v2 | Transazione confermata, proposta `Pending`, deadline e snapshot Consumer |
-| 5 | Osservazione automatica | Nuova PR GitHub e email di apertura su Mailpit, senza lanciare worker manuali |
-| 6 | Percorso `Approved` per silenzio-assenso | Nessuna obiezione; finalizzazione dopo la deadline; PR merged e baseline aggiornata |
-| 7 | Proposta successiva `Rejected` | Obiezione Consumer, finalizzazione `Rejected`, PR closed senza merge, baseline invariata |
-| 8 | Deployment Gate | Versione non autorizzata bloccata (Fail-Closed); release autorizzata avviabile |
-| 9 | Blue/Green e rollback | Order → Nginx → Payment v1, cutover alla release v2b autorizzata, rollback a v1 |
-| 10 | Audit | Proposte on-chain, storico SQLite/Outbox, PR GitHub, Mailpit e log |
+| 1 | Baseline autorizzata `payments-api`, Payment v2a | Versione on-chain `2`, hash baseline verificato |
+| 2 | Analisi della candidata Payment v3 (`merchantId` query obbligatorio) | BC-04, breaking change, review richiesta e attestazione notarile |
+| 3 | Firma Provider da MetaMask e proposta #4 | Stato `Pending`, un Consumer idoneo |
+| 4 | Listener/Transactional Outbox/Notifier | Pull Request GitHub #6 aperta, notifica Mailpit `SENT` |
+| 5 | Firma Consumer, obiezione e finalizzazione | Soglia `1/1`, `Rejected`, PR #6 chiusa senza merge, baseline v2a invariata |
+| 6 | Deployment Gate | v2a `ready=true`/HTTP 200; v2b respinta in startup (`Exited (3)`) |
+| 7 | Blue/Green Nginx e rollback | Order -> Payment v1, cutover a v2a, rollback a v1 |
 
-**Per il video:** privilegiare il percorso 1–5 con riprese in diretta e utilizzare evidenze registrate per le finalizzazioni che richiedono una scadenza blockchain. Se si accelera artificialmente il tempo della chain, farlo **solo dopo** la consegna dell'email durante la finestra `Pending` e dichiarare che si tratta di un'accelerazione per il collaudo.
+L'avanzamento del timestamp e' stato effettuato su Hardhat **locale** per simulare il termine della finestra di opposizione. La versione Payment v3 e' una **specifica OpenAPI candidata**, non un servizio Payment v3 implementato ed eseguibile. Payment v2b non era autorizzata nella sessione e non e' stata usata come release Green. Payment v1 e Payment v2a sono entrambe autorizzate ma le loro API non sono automaticamente compatibili: per il test Green e' stata usata una richiesta Order v2 contenente `currency`.
+
+La blockchain Hardhat di sviluppo mantiene lo stato in memoria: una nuova installazione non conservera' la proposta #4, le transazioni o le autorizzazioni della registrazione e richiede il bootstrap previsto nella sezione 4.
 
 ## 6. Requisiti prima di creare una nuova proposta
 
